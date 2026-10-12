@@ -23,6 +23,7 @@
 - [Combo Rules](combo_rules.md) — 11 regras ativas do ComboSystem e como adicionar novas
 - [Run Progression](run_progression.md) — atos, tipos de nó, fluxo entre batalhas, endless mode
 - [Balance Curves](balance_curves.md) — números-alvo (HP, dano, gold, raridade) por ato
+- [Auditoria carta a carta](card_audit.md) — test_card_audit: cada carta FAZ o que DIZ nos 5 idiomas (comportamento medido x dados x descrição), vocabulário canônico, como estender
 - [Archetypes](archetypes.md) — 10 builds viáveis com tags e cartas-âncora
 - [Pixel Art System](pixel_art_system.md) — arte procedural (Palette → CardFrame → CRTShader)
 - [UI Pixel Chrome](ui_pixel_system.md) — botões/menus pixel, Press Start 2P

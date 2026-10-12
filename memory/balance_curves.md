@@ -98,3 +98,23 @@ Baterias `love . autoplay` com o Piloto v5.17 (prior de defesa pra mago/ladino):
 - **Próximos levers monitorados**: conversão do ladino no boss final (morre lá 4/10);
   guerreiro se passar de 60% ("sofrido/turno 0.0" em atos inteiros é o sintoma —
   Onda de Ferro ×4-5 + Escudo de Espinhos + Muralha zera o dano inimigo).
+
+## Piloto v6 + deck por simulação (Out/2026)
+
+Relatório: `docs/balance/balance-report-2026-10.md`. Medido com inimigos ANTERIORES
+ao `01b0d94` (kit por criatura) — refazer a bateria antes de mexer em carta.
+
+| Bateria | Guerreiro | Mago | Ladino |
+|---|---|---|---|
+| piloto v5 (30/classe) | 7% | 0% | 0% |
+| v6 completo (40/classe, seed 620000) | 70% | 23% | 25% |
+| + reforço mago/ladino e passivas por ato (main) | 47% | ~28% | 43% |
+
+- **Lição**: o 0-7% era o PILOTO. Deck building por simulação (`autoplay.evalDeckSim`:
+  cada opção, inclusive pular, jogada contra o chefe do ato) multiplicou a vitória por 10.
+- Combate v6 (`tools/balance_ai.lua`, busca na mão pontuada em HP): banco de batalhas
+  11,0 → 8,1 HP/batalha vs v5. A/B: `love . balance_bench 6 all 700000 v5,v6`.
+- Bateria: `love . balance_sim 30 <classe> <seed>` — um processo por classe.
+- Amostra por carta é ruidosa (3-14 runs): reforço amplo por classe > nerf carta a carta.
+- Mexeu em número de carta → `love . test_one balance_sync_desc` (o `test_card_audit`
+  cobra o texto de reserva dos dados igual ao pt_BR).

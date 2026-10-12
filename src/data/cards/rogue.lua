@@ -44,7 +44,7 @@ return {
         -- Rebalance Jul/2026: FIX DESC — o descarte e aleatorio (love.math.random
         -- na mao) e a desc omitia.
         cost = 1, attack = 0, defense = 9,
-        description = "Ganha 9 de Bloqueio. Descarta 1 carta aleatoria.",
+        description = "Ganha 9 de Bloqueio. Descarta 1 carta aleatória.",
         image = "assets/cards/defense/ironShield.png",
         rarity = "common", class = "rogue",
         tags = { "defend", "armor", "discard", "cycle" },
@@ -157,7 +157,7 @@ return {
         -- Rebalance Jul/2026: FIX DESC — descarte aleatorio nao declarado.
         type = "effect", subtype = "skill",
         cost = 1, attack = 0, defense = 0,
-        description = "Compra 3 cartas. Descarta 1 carta aleatoria.",
+        description = "Compra 3 cartas. Descarta 1 carta aleatória.",
         image = "assets/cards/defense/ironShield.png",
         rarity = "uncommon", class = "rogue",
         tags = { "draw", "discard", "cycle" },
@@ -209,7 +209,7 @@ return {
         id = "rogue_calculated_gamble", name = "Aposta Calculada",
         type = "effect", subtype = "skill",
         cost = 0, attack = 0, defense = 0,
-        description = "Descarta 3 cartas aleatorias. Compra 3.",
+        description = "Descarta 3 cartas aleatórias. Compra 3.",
         image = "assets/cards/defense/ironShield.png",
         rarity = "uncommon", class = "rogue",
         tags = { "draw", "discard", "cycle", "zero_cost" },
@@ -261,7 +261,7 @@ return {
         id = "rogue_expose_weakness", name = "Expor Fraqueza",
         type = "effect", subtype = "skill",
         cost = 1, attack = 0, defense = 0,
-        description = "Aplica Vulneravel por 2 turnos. Compra 1 carta.",
+        description = "Aplica Vulnerável por 2 turnos. Compra 1 carta.",
         image = "assets/cards/effect/manaCrystal.png",
         rarity = "uncommon", class = "rogue",
         tags = { "vulnerable", "debuff", "draw" },

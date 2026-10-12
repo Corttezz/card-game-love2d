@@ -929,6 +929,21 @@ function M.descAudit()
         end
     end
     I18n.setLocale(saved, true)
+    -- (i) texto de RESERVA dos dados (`description`, so aparece se faltar a
+    -- traducao) = descricao pt_BR renderizada. Apodrecia a cada rebalance
+    -- ("7 de dano" com attack 8). Conserto: love . test_one balance_sync_desc
+    do
+        local want = require("tools.balance_sync_desc").expected()
+        I18n.setLocale(saved, true)
+        for _, id in ipairs(ids) do
+            local cd = all[id]
+            if want[id] and cd.description ~= want[id] then
+                issues[#issues + 1] = string.format(
+                    "%s: description dos dados \"%s\" difere do pt_BR \"%s\" (rode balance_sync_desc)",
+                    id, tostring(cd.description), want[id])
+            end
+        end
+    end
     -- (g) PARALELISMO entre idiomas: o mesmo conjunto de placeholders
     for _, id in ipairs(ids) do
         local base = rawByLocale.pt_BR and rawByLocale.pt_BR[id]

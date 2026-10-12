@@ -76,3 +76,7 @@ duram a batalha toda, repetir em umas cartas e nao em outras era ruido.
 ## Ligacoes
 
 [[balance_curves]] · [[defect_doctrine]] · [[i18n_discipline]] · [[card_database]]
+
+## Texto de reserva
+
+`description` nos dados = descricao pt_BR renderizada. Mexeu em numero: `love . test_one balance_sync_desc`; a trava acusa se esquecer.
