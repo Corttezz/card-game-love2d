@@ -28,6 +28,9 @@ local PropCut = {
     kinds = { tree = true, pine = true, deadtree = true, bush = true },
     nv = {}, EMPTY = {},
     anim = { fps = 5, pingpong = true }, frames = {},
+    animKinds = { tree = true, pine = true, deadtree = true, bush = true, rock = true,
+                  flowers = true, tuft = true, grass = true, reeds = true, blooms = true,
+                  embers = true },
     v4 = { 0, 1, 0, 0 }, v3 = { 0, 0, 0 }, td = {},
     STRIP_W = 400,
 }
@@ -426,7 +429,7 @@ local function luminaireFrames(bid, kind, variant)
 end
 
 function PropCut.treeFrames(bid, kind, variant)
-    if not PropCut.CREST.kinds[kind] then return nil end
+    if not PropCut.animKinds[kind] then return nil end
     local key = bid .. "_" .. kind .. "_" .. variant
     local hit = PropCut.frames[key]
     if hit ~= nil then return hit or nil end
@@ -482,9 +485,9 @@ function WorldRoad.postCenter(bid, kind, side, s, halfR, variant)
         flip = ((side < 0 and 1 or -1) == d.face) and 1 or -1
     end
     local inner
-    if anc.fL then
-        if side < 0 then inner = flip == 1 and anc.fR or -anc.fL
-        else inner = flip == 1 and anc.fL or -anc.fR end
+    if anc.cL then
+        if side < 0 then inner = flip == 1 and anc.cR or -anc.cL
+        else inner = flip == 1 and anc.cL or -anc.cR end
     else
         inner = (anc.offX or 0) * flip
     end
@@ -3033,11 +3036,11 @@ function LMG.marksFeasible(g, w, E, cam, self, cand)
     local placed = {}
     for _, d in ipairs({ 0, -1, 1 }) do
         local k0 = d * FORK_SPREAD
-        local n = math.floor(F.reach / F.step + 0.5)
+        local n = math.floor(0.25 / F.step + 0.5)
         local found = false
         for j = 0, 2 * n do
             local k = k0 + (j % 2 == 0 and 1 or -1) * math.floor((j + 1) / 2) * F.step
-            if (d == 0 and math.abs(k) <= F.centerMax) or (d ~= 0 and k * d >= F.sideMin) then
+            if (d == 0 and math.abs(k) <= F.centerMax) or (d ~= 0 and k * d >= F.sideMin and k * d <= 0.40) then
                 local off = k * w + wobM
                 local py = g.latY(off, tM)
                 local x1, x2 = g.cx + off - hw, g.cx + off + hw
@@ -3199,7 +3202,7 @@ function LMG.layoutMarks(f)
     local order = {}
     for i = 1, f.n do if f.dirs[i] == 0 then order[#order + 1] = i end end
     for i = 1, f.n do if f.dirs[i] ~= 0 then order[#order + 1] = i end end
-    local n = math.floor(F.reach / F.step + 0.5)
+    local n = math.floor(0.25 / F.step + 0.5)
     for _, i in ipairs(order) do
         local d = f.dirs[i]
         local k0 = d * FORK_SPREAD
@@ -3689,6 +3692,7 @@ function LMG.clutterEnv(g, x, w, camZ)
     e.screenK = WorldRoad.enemyScreenK(g.h)
     e.pixRef = PropCut.PIX.ref
     e.flipToSun = PropCut.flipToSun
+    e.frames, e.frameOf = PropCut.treeFrames, PropCut.frameOf
     e.sunRight = sunShadowDir(g, x, w, g.cx) < 0
     e.relMax = REL_CREST * (1 - Scene.Clutter.DATA.tMin ^ (1 / T_POW))
     e.fork = WorldRoad._fork ~= nil
@@ -4236,11 +4240,12 @@ local function drawProps(g, x, w, camZ)
                 love.graphics.setColor(math.min(1, pc[1] * vtR), math.min(1, pc[2] * vtG),
                     math.min(1, pc[3] * vtB), fadeA)
                 local dprev = nil
-                local tfr = (pv and not reduced) and PropCut.treeFrames(p.bid, p.kind, p.variant) or nil
+                local tfr = (not reduced) and PropCut.treeFrames(p.bid, p.kind, p.variant) or nil
                 if isTree then dprev = PropCut.beginDepth(img, t) end
                 PropCut.draw(img, p.kind, math.floor(pxX), math.floor(sy + sink2),
                     rot, s * lumFlip * vflip, s, gustKx * lumFlip * vflip,
-                    tfr and PropCut.frameOf(tfr, pv.windPhase / 6.2832) or nil)
+                    tfr and PropCut.frameOf(tfr, pv and pv.windPhase / 6.2832
+                        or Scene.Clutter.hash01(p.z * 0.731)) or nil)
                 PropCut.endDepth(dprev)
                 PropCut.mask(img, p.kind, math.floor(pxX), math.floor(sy + sink2),
                     rot, s * lumFlip * vflip, s, gustKx * lumFlip * vflip, t)
@@ -4803,7 +4808,7 @@ local function prewarmJobs(idx)
         end
     end
     for _, e in ipairs(Scene.Clutter.entries(bid) or PropCut.EMPTY) do
-        for v = 0, (e.n or 1) - 1 do getSprite(e.kind, v, bid) end
+        for v = 0, (e.n or 1) - 1 do getSprite(e.kind, v, bid); PropCut.treeFrames(bid, e.kind, v) end
         y()
     end
     PropCut.depthShader(); y()
