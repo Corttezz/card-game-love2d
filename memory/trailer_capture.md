@@ -1,0 +1,65 @@
+---
+name: trailer_capture
+description: Recording the real game frame by frame for the trailer and store (tools/trailer_record.lua) and editing it (tools/trailer_build.py) — how it works, how to film a new shot, and the four traps that cost time (CRT, virtual UI scale, clock, a fight left mid-turn)
+type: reference
+---
+
+# Trailer and store capture (Oct/2026)
+
+The trailer, GIFs and screenshots come from the REAL game, recorded offline at a steady 30 fps.
+There is no screen capture and no real time: the tool steps the game frame by frame and saves each one.
+
+## How to record
+
+```bash
+cd <checkout>
+CARDGAME_HEADLESS=1 CARDGAME_IDENTITY=card-game-trailer \
+  lovec . test_one trailer_record intro,menu,act1_mage,reward
+```
+
+- Frames go to `%APPDATA%/LOVE/card-game-trailer/trailer/<shot>/00001.tga…` (1920x1080).
+- The sounds the game played are logged in `trailer/audio.jsonl`: shot, frame, code, file path, volume, pitch.
+- The edit rebuilds the audio from that log, so it stays in sync without capturing real audio.
+- `TRAILER_SIZE=WxH` changes the resolution. `TRAILER_LOCALE` sets the language (default `en`). `TRAILER_TOASTS=1` shows achievement toasts, which are off by default because they clutter the shot.
+- Speed: about 25 to 30 frames per second of real time at 1080p. A 50 s shot takes about 1 min. One lovec at a time (see one-lovec-at-a-time).
+- The save is isolated (`card-game-trailer`). The cheat runs `isolate=false` because the identity is already isolated.
+
+## How it works
+
+1. **Boot:**
+   - `love.window.setMode` at the target size, off screen (`CARDGAME_HEADLESS`), followed by `HW.hide()`.
+   - Then `love.load({})` is called again, which boots the normal game the same way `test_cheat_mode` does.
+   - CheatMode is turned on, with its panel and `CheatMode.draw` set to no-op.
+2. **Each frame:** `love.update(1/30)`, then `love.draw()`, then `captureScreenshot` (TGA), then `present`.
+3. **Clock:** `love.timer.getTime` returns the SIMULATED time. Without this, shaders and animations driven by `getTime` run at the speed of the real clock while the capture runs at another speed.
+4. **Mouse:** `love.mouse.getPosition` returns the script's virtual cursor. Movements also call `love.mousemoved`. The cursor is drawn by the game itself (`CursorManager`), so it shows up in the video.
+5. **Shots:** each shot is a function in `SHOTS` (intro, menu, classsel, act1_mage, reward, hand_hover, fork, journal, montage, boss_carrion, bosses, shop, victory, collection).
+6. **Builds:** `BUILDS` sets the deck and jokers for the trailer (the mage is the most visual, with fire, lightning and orbs), plus 5 mana and god mode.
+7. **Forcing an enemy:** `forceEnemy(id)` wraps `EnemyRoster.pick`.
+
+## The 4 traps (each one cost a round)
+
+1. **The CRT bends the input.** The game turns the physical mouse into content coordinates with `CRTShader.screenToContent`. To aim at a point, invert it numerically (`toScreen`: fixed point, `p += alvo - screenToContent(p)`, which converges in about 5 iterations).
+2. **The UI lives in VIRTUAL space** (`UiScale`, k = 1.5 at 1080p). Hand cards, buttons, the menu, the shop and class selection are in virtual coordinates: multiply by `UiScale.k()` BEFORE inverting the CRT (`moveToContent`). The world (`WorldRoad`, fork marks) is drawn outside the scale: use `moveToReal` with no k.
+3. **Card hover** uses the card's `layoutX/layoutY` (top-left corner) times its size `image * targetScale`. Center = x + w/2.
+4. **Never leave a fight halfway.** Calling `goToAct`/`jumpTo` with a fight still on the enemy turn leaves `combatReady(true)` false forever, and the next shot waits out its full timeout (50 s of a frozen screen). Every shot ends with `closeBattle()`, which runs `winInstant` after the player turn and waits for the cash out.
+
+## How to review
+
+Build contact sheets (one frame per second) with a small PIL script before using a shot. The ffmpeg `drawtext` filter crashes on this machine because fontconfig is missing.
+
+Choosing enemies for the video: what reads best on screen (`scratchpad` sheet of 2026-10-20) per act:
+- Act 1: scarecrow, reaper, and the carrion king (who has a cinematic).
+- Act 2: gargoyle, griffin, lich.
+- Act 3: hellhound.
+- Act 4: ice wyrm and the monarch.
+- Act 5: spore mother.
+- Act 6: dullahan, fallen angel, and the eclipse queen.
+
+In the road scene the enemy takes up about 15% of the height: in the edit it gets a 1.3 to 1.5x crop.
+
+## Licensing
+
+- The ACE-Step boss tracks (`boss-carrion_king/tower_lich/winter_monarch/abyss_tyrant.mp3`) are local generations and can be used commercially.
+- The act music and the SFX come from the ElevenLabs free plan, which does NOT allow commercial use.
+- A published trailer can only go out after the license is sorted (see known_gaps).
