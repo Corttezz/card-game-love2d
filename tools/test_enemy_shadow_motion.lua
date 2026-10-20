@@ -133,6 +133,23 @@ function M.run()
         end
     end
 
+    do
+        EnemyRenderer.clearCache()
+        EnemyRenderer.resetRun()
+        local g = { enemy = { spriteId = "rot_colossus", isBoss = true, health = 10 } }
+        local alphas = {}
+        ShadowEngine.silhouette = function(x, y, o) alphas[#alphas + 1] = o.alphaK return true end
+        for _, a in ipairs({ 1, 0.5, 0 }) do
+            ShadowEngine.setFrame(cx - 600, W, 0.85, 0.8)
+            contact = nil
+            love.graphics.setCanvas(canvas)
+            EnemyRenderer.draw(g, cx, cy, { alpha = a })
+            love.graphics.setCanvas()
+            alphas[#alphas + 1] = contact and contact.a or -1
+        end
+        t:truthy(string.format("corpo esmaecendo leva sombra e contato junto (%.2f/%.2f/%.2f)", alphas[1], alphas[3], alphas[5]),
+            math.abs(alphas[3] - alphas[1] * 0.5) < 1e-6 and alphas[5] == 0 and math.abs(alphas[4] - alphas[2] * 0.5) < 1e-6)
+    end
     ShadowEngine.silhouette = origSil
     EnemyRenderer.drawFootContact = origContact
     IconLoader.get = origGet
@@ -153,6 +170,37 @@ function M.run()
     t:eq("flutuante pousado tem contato cheio", EnemyRenderer.contactK(true, "death", 1), 1)
     t:truthy("flutuante caindo: contato cresce com a queda",
         EnemyRenderer.contactK(true, "death", 0.5) < EnemyRenderer.contactK(true, "death", 0.9))
+    do
+        local LE = require("engine.LightEngine")
+        local SG = require("engine.SceneGrade")
+        local origAmb, origAct = LE.ambientColor, SG.isActive
+        SG.isActive = function() return true end
+        LE.ambientColor = function() return 1, 1, 1 end
+        local dia = EnemyRenderer.rimStrength()
+        LE.ambientColor = function() return 0.62, 0.40, 0.36 end
+        local noite = EnemyRenderer.rimStrength()
+        LE.ambientColor, SG.isActive = origAmb, origAct
+        t:eq("contorno de luz desligado com luz cheia", dia, 0)
+        t:truthy(string.format("contorno de luz acende no escuro (%.2f)", noite), noite > 0.1 and noite <= EnemyRenderer.RIM.max)
+    end
+    do
+        local nw, _, _, nt = EnemyRenderer.attackTiming("attack")
+        local sw, _, _, st = EnemyRenderer.attackTiming("strong")
+        t:truthy("golpe forte tem antecipacao mais longa que o comum", sw > nw + 0.1 and st > nt)
+        local sq, dk = EnemyRenderer.strongPose(sw - 0.05)
+        t:truthy(string.format("golpe forte agacha e escurece no preparo (squash %.2f, escuro %.2f)", sq, dk), sq > 0.05 and dk > 0.2)
+        local sq2, dk2 = EnemyRenderer.strongPose(st)
+        t:truthy("golpe forte volta ao normal no fim", sq2 == 0 and dk2 == 0)
+    end
+    do
+        local GS = require("src.scenes.GameplayScene")
+        love.timer.getTime = function() return clock + 50 end
+        t:falsy("salao sem frame de sombra cai na elipse", ShadowEngine.isActive())
+        GS.hallShadowFrame({ lightXr = 0.5 }, 1920)
+        t:truthy("salao do chefe liga a sombra de silhueta (luz atras do chefe)", ShadowEngine.isActive())
+        t:eq("luz do salao no centro: sombra cai reto pra frente", ShadowEngine.tipShiftAt(960), 0)
+        love.timer.getTime = realTime
+    end
     t:eq("apoiado sempre tem contato", EnemyRenderer.contactK(false, "idle", 0), 1)
     return t:done()
 end
