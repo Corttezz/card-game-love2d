@@ -63,3 +63,14 @@ In the road scene the enemy takes up about 15% of the height: in the edit it get
 - The ACE-Step boss tracks (`boss-carrion_king/tower_lich/winter_monarch/abyss_tyrant.mp3`) are local generations and can be used commercially.
 - The act music and the SFX come from the ElevenLabs free plan, which does NOT allow commercial use.
 - A published trailer can only go out after the license is sorted (see known_gaps).
+
+## Lessons from 20/Oct, second round (owner feedback on v3)
+
+1. **Record at 1920x1080, never at 4K.** Scanlines, the phosphor grid and the CRT aberration are drawn in SCREEN pixels. Captured in 4K and scaled down, they average out and vanish, and the owner reads that as "the screen effects disappeared". The game's identity is the CRT. Zoom in the edit at most about 1.3x.
+2. **Record the CURRENT code.** v3 came out of a branch based on a commit from days earlier, with older grass, tree bases and lighting. The owner saw it immediately ("the grass doesn't even seem fully rendered"). Rebase the trailer branch onto `main` before recording, and confirm `main` has no uncommitted changes.
+3. **No game TV frame:** `TRAILER_NOBEZEL=1` loads `crt.glsl` with `BEZEL_PX = 0.0` and the cabinet branch switched off, by substitution in `love.graphics.newShader`, so the game is untouched. All the effects stay (curvature, scanlines, aberration, glitches). The trailer frame is the editor's (`build/trailer/brand/tv_frame.png`).
+4. **Top bar off:** `TRAILER_NOTOPBAR=1`. World only (no hand or HUD): `GameplayScene.WORLD_ONLY`. Switch it on only AFTER the crossroads pick: the fork marks are part of what the scene draws, and with world-only on before the pick, the pick never happens.
+5. **Walking without a monster:** the rest node does not travel along the road (it opens the campfire straight away). Use a battle node with `EnemyRenderer.draw` and `getEncounterBillboard` stubbed out during the shot.
+6. **Higgsfield:** download from the CDN URL (1280x720, Veo 3.1). Do NOT re-pixelize to 400x225: the owner saw the quality drop. Use the original with a lanczos upscale to 1080.
+7. **Game sound in the edit:** block coins, gold, buttons, menus, purchases and achievements (`SFX_BLOCK` in `trailer_v3.py`); give each segment a `sfx_allow`. Ambient sound (rain, frogs, wind) is the star of the calm stretch.
+8. **Only assets in use** (see [[only-in-use-assets]] in the session memory): `assets/sprites/scenes/` has legacy scenes.

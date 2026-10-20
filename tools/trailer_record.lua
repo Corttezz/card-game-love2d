@@ -1,7 +1,8 @@
 local M = {}
 
-local FPS = 30
+local FPS = tonumber(os.getenv("TRAILER_FPS") or "") or 30
 local DT = 1 / FPS
+local PIPE = os.getenv("TRAILER_PIPE") == "1"
 
 local S = {
     t = 0, frame = 0, rec = false, shot = nil, shotFrame = 0,
@@ -82,8 +83,22 @@ local function installClock()
 end
 
 local function capture()
+    if S.pipe then
+        local pipe = S.pipe
+        love.graphics.captureScreenshot(function(img) pipe:write(img:getString()) end)
+        return
+    end
     local name = ("trailer/%s/%05d.tga"):format(S.shot, S.shotFrame)
     love.graphics.captureScreenshot(function(img) img:encode("tga", name) end)
+end
+
+local function openPipe(name)
+    local w, h = love.graphics.getPixelDimensions()
+    local dir = love.filesystem.getSaveDirectory() .. "/trailer"
+    local out = dir .. "/" .. name .. ".mkv"
+    local cmd = ('ffmpeg -y -v error -f rawvideo -pix_fmt rgba -s %dx%d -r %d -i - '
+        .. '-c:v libx264 -preset veryfast -crf 8 -pix_fmt yuv444p "%s"'):format(w, h, FPS, out)
+    return io.popen(cmd, "wb")
 end
 
 local function step()
@@ -112,13 +127,22 @@ end
 local function shotBegin(name)
     S.shot = name
     S.shotFrame = 0
-    love.filesystem.createDirectory("trailer/" .. name)
+    if PIPE then
+        S.pipe = openPipe(name)
+    else
+        love.filesystem.createDirectory("trailer/" .. name)
+    end
     S.rec = true
     writeLine("trailer/shots.txt", name .. " start")
 end
 
 local function shotEnd()
     if S.shot then
+        if S.pipe then
+            love.graphics.present()
+            S.pipe:close()
+            S.pipe = nil
+        end
         writeLine("trailer/shots.txt", S.shot .. " frames=" .. S.shotFrame)
         print(("[ok] shot %s: %d quadros"):format(S.shot, S.shotFrame))
     end
@@ -745,6 +769,300 @@ function SHOTS.export_cards()
     end
 end
 
+function SHOTS.quality()
+    local CheatMode = require("src.systems.CheatMode")
+    if not run() then toMenu() newRun("mage") end
+    CheatMode.goToAct(5, false)
+    wait(1)
+    forceEnemy("spore_mother")
+    CheatMode.jumpTo("mini_boss")
+    wait(45, function() return state() == "playing" and CheatMode.combatReady(true) end)
+    shotBegin("quality")
+    local h = hand()
+    if h[3] then
+        local cx, cy = cardCenter(h[3])
+        moveToContent(cx, cy - 10, 0.6)
+    end
+    wait(2.2)
+    shotEnd()
+    forceEnemy(nil)
+end
+
+local function worldOnly(on)
+    require("src.scenes.GameplayScene").WORLD_ONLY = on and true or false
+    if on then S.mx, S.my = -200, -200 end
+end
+
+function SHOTS.intro2()
+    shotBegin("intro2")
+    wait(9)
+    key("return")
+    wait(6)
+    if state() == "boot" then key("return") end
+    wait(30, function() return state() == "menu" end)
+    wait(3)
+    shotEnd()
+end
+
+local JOURNEY = {
+    { 1, "cursed_scarecrow" }, { 2, "moon_gargoyle" }, { 3, "hellhound" },
+    { 4, "frost_wolf" }, { 5, "plague_toad" }, { 6, "dusk_shade" },
+}
+
+function SHOTS.journey()
+    local CheatMode = require("src.systems.CheatMode")
+    if not run() then toMenu() newRun("mage") end
+    for _, j in ipairs(JOURNEY) do
+        local act, eid = j[1], j[2]
+        CheatMode.goToAct(act, false)
+        wait(1.5)
+        worldOnly(true)
+        forceEnemy(eid)
+        CheatMode.jumpTo("battle")
+        shotBegin("journey_a" .. act)
+        wait(40, function()
+            return state() == "playing" and CheatMode.combatReady(true)
+        end)
+        wait(3.5)
+        shotEnd()
+        worldOnly(false)
+        forceEnemy(nil)
+        closeBattle()
+    end
+end
+
+local BEASTS = {
+    { 1, "elite", "harvest_reaper" }, { 2, "elite", "spectral_knight" },
+    { 2, "mini_boss", "storm_griffin" }, { 3, "mini_boss", "abyss_watcher" },
+    { 3, "elite", "obsidian_sentinel" }, { 4, "mini_boss", "ice_wyrm" },
+    { 4, "elite", "glacier_knight" }, { 5, "mini_boss", "spore_mother" },
+    { 5, "elite", "mire_hag" }, { 6, "elite", "dullahan" },
+    { 6, "mini_boss", "fallen_angel" }, { 6, "elite", "blood_duke" },
+}
+
+function SHOTS.bestiary()
+    local CheatMode = require("src.systems.CheatMode")
+    if not run() then toMenu() newRun("mage") end
+    for _, b in ipairs(BEASTS) do
+        local act, nt, eid = b[1], b[2], b[3]
+        if run().actNumber ~= act then CheatMode.goToAct(act, false) wait(1.5) end
+        forceEnemy(eid)
+        CheatMode.jumpTo(nt)
+        wait(45, function() return state() == "playing" and CheatMode.combatReady(true) end)
+        worldOnly(true)
+        shotBegin("beast_" .. eid)
+        wait(3.0)
+        worldOnly(false)
+        S.mx, S.my = 960, 900
+        wait(0.6)
+        fight(1)
+        wait(1.0)
+        shotEnd()
+        forceEnemy(nil)
+        closeBattle()
+    end
+end
+
+function SHOTS.cards()
+    local CheatMode = require("src.systems.CheatMode")
+    if not run() then toMenu() newRun("mage") end
+    CheatMode.goToAct(5, false)
+    wait(1.5)
+    forceEnemy("croc_warrior")
+    CheatMode.jumpTo("elite")
+    wait(45, function() return state() == "playing" and CheatMode.combatReady(true) end)
+    shotBegin("cards_close")
+    wait(0.5)
+    for _, c in ipairs(hand()) do
+        local cx, cy = cardCenter(c)
+        moveToContent(cx, cy - 10, 0.7)
+        wait(1.2)
+    end
+    fight(3)
+    wait(1.5)
+    shotEnd()
+    forceEnemy(nil)
+    closeBattle()
+end
+
+function SHOTS.pack()
+    local CheatMode = require("src.systems.CheatMode")
+    if not run() then toMenu() newRun("mage") end
+    CheatMode.jumpTo("shop")
+    wait(25, function()
+        local sc = api().screens().reward
+        return state() == "cardReward" and sc:isVisible() and sc.mode == "shop"
+    end)
+    wait(1.0)
+    local BPS = require("src.systems.BoosterPackSystem")
+    local r = run()
+    for _, kind in ipairs({ "Arcana", "Buffoon" }) do
+        local pack = BPS.expandPackRecord({ id = "trailer_" .. kind, kind = kind, size = 4, choose = 1 },
+            r.classId, { runManager = game().runManager, actNumber = r.actNumber or 1 })
+        shotBegin("pack_" .. kind:lower())
+        S.mx, S.my = 1920 * 0.8, 1080 * 0.85
+        _G.openBoosterPack(pack, function() end)
+        wait(5.5)
+        local po = api().screens().packOpen
+        local fp = po and po._finalCardPositions
+        local pos = fp and (fp[2] or fp[1])
+        if pos then
+            local z = po:_computeZones()
+            moveToContent(pos.x + z.cardW / 2, pos.y + z.cardH / 2, 0.6)
+            wait(0.9)
+            click()
+        end
+        wait(3.5)
+        shotEnd()
+        wait(1.5)
+    end
+end
+
+local BOSSES = { { 1, "boss_carrion2" }, { 2, "boss_lich2" }, { 3, "boss_tyrant2" },
+                 { 4, "boss_monarch2" }, { 5, "boss_colossus2" } }
+
+function SHOTS.bosses2()
+    if not run() then toMenu() newRun("mage") end
+    for _, b in ipairs(BOSSES) do
+        bossShot(b[2], b[1], 3, {})
+    end
+end
+
+function SHOTS.finale()
+    local CheatMode = require("src.systems.CheatMode")
+    if not run() then toMenu() newRun("mage") end
+    CheatMode.goToAct(6, true)
+    shotBegin("finale")
+    wait(60, function()
+        local rr = run()
+        return state() == "playing" and rr and rr.currentNode and rr.currentNode.type == "boss"
+            and CheatMode.combatReady(true)
+    end)
+    wait(1.0)
+    local g = game()
+    g.enemy.health = math.min(g.enemy.health, 60)
+    g.enemy.armor = 0
+    g.player.mana = 5
+    local picks = pickPlay(attackFirst)
+    for _, c in ipairs(picks) do selectCard(c, 0.5) end
+    wait(2.5)
+    pressPlay()
+    wait(40, function() return state() == "roundEval" or state() == "victory" end)
+    wait(1.0)
+    shotEnd()
+end
+
+local WALK = {}
+for a in (os.getenv("TRAILER_WALK") or "1,2,3,4,5,6"):gmatch("%d") do WALK[#WALK + 1] = tonumber(a) end
+
+function SHOTS.walk()
+    local CheatMode = require("src.systems.CheatMode")
+    local ER = require("src.ui.EnemyRenderer")
+    if not run() then toMenu() newRun("mage") end
+    for _, act in ipairs(WALK) do
+        CheatMode.goToAct(act, false)
+        wait(2.0)
+        local WorldRoad = require("src.ui.WorldRoad")
+        local realDraw, realBill = ER.draw, ER.getEncounterBillboard
+        ER.draw = function() return nil end
+        ER.getEncounterBillboard = function() return nil end
+        CheatMode.jumpTo("battle")
+        wait(15, function() return WorldRoad.isTraveling() end)
+        worldOnly(true)
+        wait(0.05)
+        shotBegin("walk_a" .. act)
+        wait(20, function() return not WorldRoad.isTraveling() end)
+        wait(1.5)
+        shotEnd()
+        worldOnly(false)
+        ER.draw, ER.getEncounterBillboard = realDraw, realBill
+        closeBattle()
+    end
+end
+
+function SHOTS.inspect()
+    dropRun()
+    require("src.systems.UnlockSystem").setRevealAll(true)
+    local menu = api().screens().menu
+    local b = menu and menu.buttons and menu.buttons.collection
+    if b then
+        moveToContent(b.x + b.width / 2, b.y + b.height / 2, 0.3)
+        click()
+    end
+    wait(4)
+    local sc = api().screens().collection
+    for _ = 1, 400 do
+        if sc._buildDone then break end
+        sc:_buildInstances(1)
+    end
+    sc:_applyFilter()
+    local want = { "joker_boss_eclipse", "mage_meteor_strike", "warrior_demon_form",
+                   "joker_boss_carrion", "rogue_storm_of_steel" }
+    for k, id in ipairs(want) do
+        local target
+        for _, inst in ipairs(sc.filtered or {}) do
+            if inst.id == id then target = inst end
+        end
+        if not target then
+            for _, f in ipairs({ "all", "jokers", "mage", "warrior", "rogue" }) do
+                sc.filter = f
+                sc:_applyFilter()
+                for _, inst in ipairs(sc.filtered or {}) do
+                    if inst.id == id then target = inst end
+                end
+                if target then break end
+            end
+        end
+        if target then
+            sc.inspectedCard = target
+            sc.inspectAnim = 0
+            S.mx, S.my = 700, 540
+            wait(0.6)
+            if k == 1 then shotBegin("inspect") end
+            local cx, cy = 640, 540
+            local pts = { { cx - 160, cy - 200 }, { cx + 170, cy - 140 }, { cx + 150, cy + 200 },
+                          { cx - 170, cy + 160 }, { cx, cy } }
+            for _, pt in ipairs(pts) do moveTo(pt[1], pt[2], 0.55) end
+            wait(0.5)
+        end
+    end
+    shotEnd()
+    sc.inspectedCard = nil
+end
+
+function SHOTS.boss_carrion3()
+    if not run() then toMenu() newRun("mage") end
+    bossShot("boss_carrion3", 1, 2, { kill = true, tail = 5 })
+end
+
+function SHOTS.poweron()
+    local CheatMode = require("src.systems.CheatMode")
+    local ER = require("src.ui.EnemyRenderer")
+    local CRT = require("src.ui.CRTShader")
+    local WorldRoad = require("src.ui.WorldRoad")
+    if not run() then toMenu() newRun("mage") end
+    CheatMode.goToAct(1, false)
+    wait(2.0)
+    local realDraw, realBill = ER.draw, ER.getEncounterBillboard
+    ER.draw = function() return nil end
+    ER.getEncounterBillboard = function() return nil end
+    CheatMode.jumpTo("battle")
+    wait(15, function() return WorldRoad.isTraveling() end)
+    worldOnly(true)
+    CRT.setPower(0, 1)
+    wait(0.3)
+    shotBegin("poweron")
+    wait(1.0)
+    CRT.powerOn(1.8)
+    require("src.systems.Sfx").play("bootTvPowerOn")
+    wait(20, function() return not WorldRoad.isTraveling() end)
+    wait(1.0)
+    shotEnd()
+    worldOnly(false)
+    ER.draw, ER.getEncounterBillboard = realDraw, realBill
+    closeBattle()
+end
+
 function SHOTS.victory()
     local CheatMode = require("src.systems.CheatMode")
     if not run() then toMenu() newRun("mage") end
@@ -782,6 +1100,27 @@ local function boot()
     HW._hidden = false
     HW.hide()
     installClock()
+    if os.getenv("TRAILER_NOBEZEL") == "1" then
+        local newShader = love.graphics.newShader
+        love.graphics.newShader = function(a, ...)
+            if a == "shaders/crt.glsl" then
+                local src = love.filesystem.read(a)
+                src = src:gsub("const float BEZEL_PX = 20%.0;", "const float BEZEL_PX = 0.0;")
+                src = src:gsub("if %(dTube > 0%.0%) {", "if (dTube > 1e9) {")
+                return newShader(src, ...)
+            end
+            return newShader(a, ...)
+        end
+    end
+    if os.getenv("TRAILER_INTRO") == "1" then
+        local BS = require("src.scenes.BootScene")
+        local bsInit = BS.init
+        BS.init = function(cb)
+            cb = cb or {}
+            if cb.intro == nil then cb.intro = true end
+            return bsInit(cb)
+        end
+    end
     local GS = require("src.scenes.GameplayScene")
     local gsInit = GS.init
     GS.init = function(deps)
@@ -793,6 +1132,10 @@ local function boot()
     hookAudio()
     hookRoster()
     pcall(function() require("src.i18n.I18n").setLocale(os.getenv("TRAILER_LOCALE") or "en") end)
+    if os.getenv("TRAILER_NOTOPBAR") == "1" and _G.topBar then
+        _G.topBar.height = 0
+        _G.topBar.draw = function() end
+    end
     if os.getenv("TRAILER_CRT") == "0" then
         local CRT = require("src.ui.CRTShader")
         CRT.setEnabled(false)

@@ -1,0 +1,587 @@
+import json
+import math
+import os
+import random
+import re
+import subprocess
+import sys
+
+import numpy as np
+from PIL import Image, ImageDraw, ImageFilter
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+import store_art
+
+SRC = os.environ.get("TRAILER_SRC") or os.path.join(
+    os.environ.get("APPDATA", ""), "LOVE", "card-game-trailer-1080", "trailer")
+AI = os.path.join(ROOT, "build", "trailer", "ai")
+ORIG = os.path.join(ROOT, "build", "trailer", "ai_orig")
+BRAND = os.path.join(ROOT, "build", "trailer", "brand")
+SFX_BLOCK = re.compile(r"gold|coin|cash|button|menu|purchase|achiev|shop[A-Z]|cardDeal|narrator|blip|tick$", re.I)
+OUT = os.path.join(ROOT, "build", "trailer")
+W, H, FPS = 1920, 1080, 60
+SR = 48000
+SRC_FPS = 60
+
+PARCH = (244, 226, 188)
+INK = (16, 10, 10)
+GOLD = (236, 190, 96)
+VHS = (232, 236, 240)
+
+
+def src_path(name):
+    if name.startswith("ai:"):
+        return os.path.join(AI, name[3:] + ".mp4")
+    if name.startswith("orig:"):
+        return os.path.join(ORIG, name[5:] + ".mp4")
+    if name.startswith("brand:"):
+        return os.path.join(BRAND, name[6:] + ".mp4")
+    return os.path.join(SRC, name + ".mkv")
+
+
+_fps_cache = {}
+
+
+def src_fps(name):
+    if name in _fps_cache:
+        return _fps_cache[name]
+    out = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+                          "stream=r_frame_rate", "-of", "csv=p=0", src_path(name)],
+                         capture_output=True, text=True).stdout.strip()
+    a, b = (out.split("/") + ["1"])[:2]
+    f = float(a) / float(b or 1)
+    _fps_cache[name] = f
+    return f
+
+
+def probe_size(path):
+    out = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+                          "stream=width,height", "-of", "csv=p=0", path],
+                         capture_output=True, text=True).stdout.strip()
+    w, h = out.split(",")[:2]
+    return int(w), int(h)
+
+
+def clip_frames(seg):
+    name = seg["src"]
+    path = src_path(name)
+    sf = src_fps(name)
+    a, b = seg["a"], seg["b"]
+    sp = seg.get("speed", 1.0)
+    dur_out = (b - a) / sf / sp
+    n = int(round(dur_out * FPS))
+    iw, ih = probe_size(path)
+    z0, z1 = seg.get("z", 1.0), seg.get("z2", seg.get("z", 1.0))
+    c0 = seg.get("c", (0.5, 0.5))
+    c1 = seg.get("c2", c0)
+    zexp = "%f+(%f)*(1-cos(PI*on/%d))/2" % (z0, z1 - z0, max(1, n - 1))
+    cx = "(%f+(%f)*(1-cos(PI*on/%d))/2)" % (c0[0], c1[0] - c0[0], max(1, n - 1))
+    cy = "(%f+(%f)*(1-cos(PI*on/%d))/2)" % (c0[1], c1[1] - c0[1], max(1, n - 1))
+    xexp = "max(0,min(iw-iw/zoom,iw*%s-iw/zoom/2))" % cx
+    yexp = "max(0,min(ih-ih/zoom,ih*%s-ih/zoom/2))" % cy
+    flags = "neighbor" if name.startswith("ai:") else "lanczos"
+    vf = ("setpts=PTS/%f,fps=%d,scale=%d:%d:flags=%s,zoompan=z='%s':x='%s':y='%s':d=1:s=%dx%d:fps=%d"
+          % (sp, FPS, W * 2, H * 2, flags, zexp, xexp, yexp, W, H, FPS))
+    cmd = ["ffmpeg", "-v", "error", "-ss", "%.4f" % (a / sf), "-i", path, "-frames:v", str(n),
+           "-vf", vf, "-f", "rawvideo", "-pix_fmt", "rgb24", "-"]
+    p = subprocess.Popen(cmd, stdout=subprocess.PIPE, bufsize=W * H * 3 * 4)
+    size = W * H * 3
+    got = 0
+    last = None
+    while got < n:
+        buf = p.stdout.read(size)
+        if len(buf) < size:
+            break
+        last = Image.frombytes("RGB", (W, H), buf)
+        got += 1
+        yield last
+    p.stdout.close()
+    p.wait()
+    while got < n:
+        got += 1
+        yield last if last is not None else Image.new("RGB", (W, H))
+
+
+def glyph_text(text, scale, color=PARCH, outline=INK, shadow=True):
+    m = store_art.glyph_mask(text)
+    pad = 3
+    base = np.zeros((m.shape[0] + pad * 2, m.shape[1] + pad * 2), bool)
+    base[pad:pad + m.shape[0], pad:pad + m.shape[1]] = m
+    o1 = store_art.dilate(base) & ~base
+    rgba = np.zeros(base.shape + (4,), np.uint8)
+    if shadow:
+        sil = base | o1
+        sh = np.roll(np.roll(sil, 1, 0), 1, 1) & ~sil
+        rgba[sh] = (0, 0, 0, 170)
+    if outline is not None:
+        rgba[o1] = outline + (255,)
+    rgba[base] = color + (255,)
+    img = Image.fromarray(rgba)
+    img = img.crop(img.getbbox())
+    return img.resize((img.width * scale, img.height * scale), Image.NEAREST)
+
+
+def wrap_lines(text, max_chars):
+    words, lines, cur = text.split(), [], ""
+    for w in words:
+        if len(cur) + len(w) + (1 if cur else 0) > max_chars:
+            lines.append(cur)
+            cur = w
+        else:
+            cur = (cur + " " + w) if cur else w
+    if cur:
+        lines.append(cur)
+    return lines
+
+
+_layers = {}
+
+
+def layer_caption(text, pos="low", scale=5, sub=None, color=PARCH):
+    key = ("cap", text, pos, scale, sub, color)
+    if key in _layers:
+        return _layers[key]
+    lay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    t = glyph_text(text, scale, color)
+    s = glyph_text(sub, max(2, scale - 2), GOLD) if sub else None
+    th = t.height + ((s.height + 20) if s else 0)
+    y = {"center": (H - th) // 2, "top": 110}.get(pos, H - th - 140)
+    band = Image.new("L", (W, th + 140), 0)
+    d = ImageDraw.Draw(band)
+    for i in range(band.height):
+        a = 1 - abs((i - band.height / 2) / (band.height / 2))
+        d.line([(0, i), (W, i)], fill=int(160 * min(1, a * 1.7)))
+    shade = Image.new("RGBA", (W, band.height), (6, 3, 5, 255))
+    shade.putalpha(band)
+    lay.alpha_composite(shade, (0, max(0, y - 70)))
+    lay.alpha_composite(t, ((W - t.width) // 2, y))
+    if s:
+        lay.alpha_composite(s, ((W - s.width) // 2, y + t.height + 20))
+    _layers[key] = lay
+    return lay
+
+
+def layer_label(text, x, y, scale=3, color=GOLD):
+    key = ("lab", text, x, y, scale, color)
+    if key in _layers:
+        return _layers[key]
+    lay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    t = glyph_text(text, scale, color)
+    lay.alpha_composite(t, (int(x * W - t.width / 2), int(y * H - t.height / 2)))
+    _layers[key] = lay
+    return lay
+
+
+def layer_osd(text, corner="tl"):
+    key = ("osd", text, corner)
+    if key in _layers:
+        return _layers[key]
+    lay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    t = glyph_text(text, 4, VHS, outline=None, shadow=True)
+    pos = {"tl": (90, 70), "tr": (W - t.width - 90, 70), "bl": (90, H - t.height - 70)}[corner]
+    lay.alpha_composite(t, pos)
+    _layers[key] = lay
+    return lay
+
+
+def quote_frame(text, source, t, dur):
+    key = ("quote", text, source)
+    if key not in _layers:
+        img = Image.new("RGB", (W, H), (8, 6, 8))
+        lines = wrap_lines('"' + text + '"', 26)
+        rendered = [glyph_text(l, 5, PARCH, outline=None, shadow=False) for l in lines]
+        src = glyph_text(source, 3, GOLD, outline=None, shadow=False)
+        total = sum(r.height for r in rendered) + 26 * (len(rendered) - 1) + 50 + src.height
+        y = (H - total) // 2
+        for r in rendered:
+            img.paste(r, ((W - r.width) // 2, y), r)
+            y += r.height + 26
+        y += 24
+        img.paste(src, ((W - src.width) // 2, y), src)
+        _layers[key] = img
+    base = _layers[key]
+    fa = min(1.0, t / 0.35, (dur - t) / 0.35)
+    return Image.blend(Image.new("RGB", (W, H)), base, max(0, fa))
+
+
+def scanlines(im, strength=0.12):
+    a = np.asarray(im).astype(np.float32)
+    a[1::3] *= (1 - strength)
+    return Image.fromarray(a.clip(0, 255).astype(np.uint8))
+
+
+def vhs_noise(t, seed=0, base=None, amount=1.0):
+    rng = np.random.default_rng(seed + int(t * 1000))
+    small = rng.integers(0, 255, (H // 6, W // 6), dtype=np.uint8)
+    noise = Image.fromarray(small, "L").resize((W, H), Image.NEAREST).convert("RGB")
+    if base is None:
+        img = noise
+    else:
+        img = Image.blend(base, noise, min(1, 0.55 * amount))
+    a = np.asarray(img).copy()
+    roll = int((t * 997) % H)
+    band = 40
+    a[roll:roll + band] = (a[roll:roll + band] * 0.4 + 140).clip(0, 255)
+    shift = int(rng.integers(-40, 40) * amount)
+    for y0 in rng.integers(0, H - 20, 6):
+        a[y0:y0 + 14] = np.roll(a[y0:y0 + 14], shift, axis=1)
+    return Image.fromarray(a.astype(np.uint8))
+
+
+def chroma(im, px=4):
+    r, g, b = im.split()
+    r = r.transform(im.size, Image.AFFINE, (1, 0, px, 0, 1, 0))
+    b = b.transform(im.size, Image.AFFINE, (1, 0, -px, 0, 1, 0))
+    return Image.merge("RGB", (r, g, b))
+
+
+def shake(im, t, amp):
+    if amp <= 0:
+        return im
+    dx = int(math.sin(t * 91.0) * amp)
+    dy = int(math.cos(t * 73.0) * amp)
+    return im.transform(im.size, Image.AFFINE, (1, 0, dx, 0, 1, dy), fillcolor=(0, 0, 0))
+
+
+def tv_on(base, u):
+    img = Image.new("RGB", (W, H))
+    d = ImageDraw.Draw(img)
+    if u < 0.12:
+        k = u / 0.12
+        r = int(2 + 5 * k)
+        d.ellipse([W // 2 - r, H // 2 - r, W // 2 + r, H // 2 + r], fill=(255, 255, 255))
+    elif u < 0.38:
+        k = (u - 0.12) / 0.26
+        w = int(12 + (W - 12) * (k ** 0.6))
+        d.rectangle([(W - w) // 2, H // 2 - 2, (W + w) // 2, H // 2 + 2], fill=(255, 255, 255))
+    else:
+        k = min(1.0, (u - 0.38) / 0.5)
+        h = max(4, int(H * (k ** 1.6)))
+        sq = base.resize((W, h), Image.BILINEAR)
+        bright = Image.blend(sq, Image.new("RGB", (W, h), (255, 255, 255)), max(0.0, 1 - k * 1.3))
+        img.paste(bright, (0, (H - h) // 2))
+    return img
+
+
+_frame = {}
+
+
+def frame_assets():
+    if "f" not in _frame:
+        fp = os.path.join(BRAND, "tv_frame.png")
+        jp = os.path.join(BRAND, "tv_frame_screen.json")
+        if os.path.exists(fp) and os.path.exists(jp):
+            r = json.load(open(jp, encoding="utf-8"))
+            if isinstance(r, dict) and "x" not in r:
+                r = r.get("opening") or r.get("screen") or r
+            gp = os.path.join(BRAND, "tv_glass.png")
+            _frame["f"] = (Image.open(fp).convert("RGBA"), (int(r["x"]), int(r["y"]), int(r["w"]), int(r["h"])),
+                           Image.open(gp).convert("RGBA") if os.path.exists(gp) else None)
+        else:
+            _frame["f"] = None
+    return _frame["f"]
+
+
+def in_frame(im):
+    fa = frame_assets()
+    if not fa:
+        return im
+    frame, (x, y, w, h), glass = fa
+    out = Image.new("RGBA", (W, H), (6, 4, 6, 255))
+    out.paste(im.resize((w, h), Image.LANCZOS), (x, y))
+    if glass is not None:
+        out.alpha_composite(glass)
+    out.alpha_composite(frame)
+    return out.convert("RGB")
+
+
+def tv_off(base, u):
+    img = Image.new("RGB", (W, H))
+    if u < 0.55:
+        k = u / 0.55
+        h = max(4, int(H * (1 - k) ** 2))
+        squashed = base.resize((W, h), Image.BILINEAR)
+        bright = Image.blend(squashed, Image.new("RGB", (W, h), (255, 255, 255)), min(1, k * 1.4))
+        img.paste(bright, (0, (H - h) // 2))
+    elif u < 0.9:
+        k = (u - 0.55) / 0.35
+        w = max(6, int(W * (1 - k) ** 3))
+        d = ImageDraw.Draw(img)
+        d.rectangle([(W - w) // 2, H // 2 - 2, (W + w) // 2, H // 2 + 2], fill=(255, 255, 255))
+    else:
+        k = (u - 0.9) / 0.1
+        r = int(6 * (1 - k)) + 1
+        d = ImageDraw.Draw(img)
+        d.ellipse([W // 2 - r, H // 2 - r, W // 2 + r, H // 2 + r], fill=(255, 255, 255))
+    return img
+
+
+def endcard(t, dur, tagline, cta, bg=None):
+    key = ("end", tagline, cta)
+    if key not in _layers:
+        img = Image.new("RGBA", (W, H), (8, 5, 9, 255))
+        lg = store_art.logo(scale=9)
+        img.alpha_composite(lg, ((W - lg.width) // 2, int(H * 0.30)))
+        if tagline:
+            tg = glyph_text(tagline, 5, PARCH)
+            img.alpha_composite(tg, ((W - tg.width) // 2, int(H * 0.30) + lg.height + 46))
+        if cta:
+            ct = glyph_text(cta, 6, GOLD)
+            img.alpha_composite(ct, ((W - ct.width) // 2, int(H * 0.74)))
+        _layers[key] = img.convert("RGB")
+    base = _layers[key]
+    fa = min(1.0, t / 0.5)
+    out = Image.blend(Image.new("RGB", (W, H)), base, fa)
+    return scanlines(out, 0.10)
+
+
+def apply_overlays(im, tt, overlays):
+    for ov in overlays:
+        if not (ov["t"] <= tt < ov["t"] + ov["dur"]):
+            continue
+        lt = tt - ov["t"]
+        kind = ov.get("kind", "caption")
+        if kind == "caption":
+            lay = layer_caption(ov["text"], ov.get("pos", "low"), ov.get("scale", 5), ov.get("sub"))
+        elif kind == "label":
+            lay = layer_label(ov["text"], ov.get("x", 0.5), ov.get("y", 0.2), ov.get("scale", 3))
+        elif kind == "osd":
+            if int(lt * 2) % 2 == 1 and ov.get("blink"):
+                continue
+            lay = layer_osd(ov["text"], ov.get("corner", "tl"))
+        else:
+            continue
+        fade = ov.get("fade", 0.25)
+        fa = min(1, lt / fade if fade else 1, (ov["dur"] - lt) / fade if fade else 1)
+        if fa < 1:
+            lay = lay.copy()
+            lay.putalpha(lay.getchannel("A").point(lambda v: int(v * max(0, fa))))
+        im = Image.alpha_composite(im.convert("RGBA"), lay).convert("RGB")
+    return im
+
+
+def resolve(v, starts):
+    if isinstance(v, str) and v.startswith("seg:"):
+        m = re.match(r"^seg:(-?\d+)([+-][\d.]+)?$", v)
+        return starts[int(m.group(1))] + (float(m.group(2)) if m.group(2) else 0.0)
+    return v
+
+
+def seg_dur(seg):
+    if "src" in seg:
+        n = int(round((seg["b"] - seg["a"]) / src_fps(seg["src"]) / seg.get("speed", 1.0) * FPS))
+        return n / FPS
+    return int(round(seg["dur"] * FPS)) / FPS
+
+
+def plan(edl):
+    starts, t = [], 0.0
+    for s in edl:
+        starts.append(t)
+        t += seg_dur(s)
+    starts.append(t)
+    return starts, t
+
+
+def render(spec, out_mp4):
+    edl = spec["edl"]
+    starts, total = plan(edl)
+    overlays = [dict(o, t=resolve(o["t"], starts)) for o in spec.get("overlays", [])]
+    enc = subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24",
+                            "-s", "%dx%d" % (W, H), "-r", str(FPS), "-i", "-",
+                            "-c:v", "libx264", "-preset", "slow", "-crf", "14", "-pix_fmt", "yuv420p",
+                            "-tune", "animation", out_mp4], stdin=subprocess.PIPE)
+    last = Image.new("RGB", (W, H))
+    last_clip = last
+    for i, seg in enumerate(edl):
+        if seg.get("kind") == "tvon" and i + 1 < len(edl) and "src" in edl[i + 1]:
+            nx = dict(edl[i + 1], b=edl[i + 1]["a"] + 1)
+            seg["_next"] = next(clip_frames(nx))
+        t0 = starts[i]
+        n = int(round(seg_dur(seg) * FPS))
+        kind = seg.get("kind", "clip" if "src" in seg else "black")
+        frames = clip_frames(seg) if kind == "clip" else None
+        for k in range(n):
+            lt = k / FPS
+            tt = t0 + lt
+            if kind == "clip":
+                im = next(frames)
+            elif kind == "static":
+                im = vhs_noise(tt, seed=i, base=last if seg.get("over") else None, amount=1.0)
+            elif kind == "quote":
+                im = quote_frame(seg["text"], seg["source"], lt, seg["dur"])
+            elif kind == "tvon":
+                nxt = seg.get("_next")
+                im = tv_on(nxt if nxt is not None else Image.new("RGB", (W, H)), lt / max(0.01, seg["dur"]))
+            elif kind == "tvoff":
+                im = tv_off(last_clip, lt / max(0.01, seg["dur"]))
+            elif kind == "end":
+                im = endcard(lt, seg["dur"], seg.get("tagline"), seg.get("cta"))
+            else:
+                im = Image.new("RGB", (W, H))
+            if kind == "clip":
+                fx = seg.get("fx", {})
+                if fx.get("flash_in") and lt < fx["flash_in"]:
+                    f = 1 - lt / fx["flash_in"]
+                    im = Image.blend(im, Image.new("RGB", (W, H), (255, 246, 226)), f * 0.85)
+                if fx.get("static_in") and lt < fx["static_in"]:
+                    im = vhs_noise(tt, seed=i, base=im, amount=1 - lt / fx["static_in"])
+                if fx.get("static_out") and lt > n / FPS - fx["static_out"]:
+                    u = (lt - (n / FPS - fx["static_out"])) / fx["static_out"]
+                    im = vhs_noise(tt, seed=i, base=im, amount=u)
+                if fx.get("fade_in") and lt < fx["fade_in"]:
+                    im = Image.blend(Image.new("RGB", (W, H)), im, lt / fx["fade_in"])
+                if fx.get("fade_out") and lt > n / FPS - fx["fade_out"]:
+                    im = Image.blend(Image.new("RGB", (W, H)), im, max(0, (n / FPS - lt) / fx["fade_out"]))
+                if fx.get("shake"):
+                    a0, a1, amp = fx["shake"]
+                    if a0 <= lt <= a1:
+                        im = shake(im, tt, amp * (1 - (lt - a0) / max(0.01, a1 - a0)))
+                if fx.get("chroma"):
+                    im = chroma(im, fx["chroma"])
+            im = apply_overlays(im, tt, overlays)
+            if spec.get("frame") and not seg.get("noframe"):
+                im = in_frame(im)
+            enc.stdin.write(im.tobytes())
+            last = im
+            if kind == "clip":
+                last_clip = im
+        print("[ok] trecho %d/%d %s %.2fs" % (i + 1, len(edl), seg.get("src", kind), n / FPS), flush=True)
+    enc.stdin.close()
+    enc.wait()
+    return starts, total
+
+
+_dec = {}
+
+
+def decode(path):
+    if path in _dec:
+        return _dec[path]
+    full = path if os.path.isabs(path) else os.path.join(ROOT, path)
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", full, "-f", "f32le", "-ac", "2", "-ar", str(SR), "-"],
+                         capture_output=True).stdout
+    a = np.frombuffer(raw, np.float32).reshape(-1, 2).copy()
+    _dec[path] = a
+    return a
+
+
+def place(mix, clip, t, gain=1.0, pitch=1.0):
+    if pitch and abs(pitch - 1) > 0.005:
+        idx = np.arange(0, len(clip) - 1, pitch)
+        clip = np.stack([np.interp(idx, np.arange(len(clip)), clip[:, c]) for c in (0, 1)], 1)
+    i0 = int(t * SR)
+    if i0 < 0 or i0 >= len(mix):
+        return
+    n = min(len(clip), len(mix) - i0)
+    mix[i0:i0 + n] += clip[:n] * gain
+
+
+def env_gain(points, t):
+    if t <= points[0][0]:
+        return 10 ** (points[0][1] / 20)
+    for (ta, da), (tb, db) in zip(points, points[1:]):
+        if ta <= t <= tb:
+            u = (t - ta) / max(1e-6, tb - ta)
+            return 10 ** ((da + (db - da) * u) / 20)
+    return 10 ** (points[-1][1] / 20)
+
+
+def load_events():
+    ev = {}
+    p = os.path.join(SRC, "audio.jsonl")
+    if not os.path.exists(p):
+        return ev
+    for line in open(p, encoding="utf-8"):
+        try:
+            e = json.loads(line)
+        except Exception:
+            continue
+        ev.setdefault(e["shot"], []).append(e)
+    return ev
+
+
+def mix_audio(spec, starts, total):
+    mix = np.zeros((int(total * SR) + SR, 2), np.float32)
+    ev = load_events()
+    for i, seg in enumerate(spec["edl"]):
+        if "src" not in seg or ":" in seg["src"] or seg.get("mute"):
+            continue
+        a, b, sp = seg["a"], seg["b"], seg.get("speed", 1.0)
+        g = seg.get("sfx", 1.0) * spec.get("sfx_gain", 0.8)
+        for e in ev.get(seg["src"], []):
+            if e.get("kind") != "sfx" or not e.get("rec"):
+                continue
+            f = e["f"]
+            if f < a or f >= b or e.get("group") == "music":
+                continue
+            vol = e.get("volume", -1)
+            vol = e.get("base", 1) if vol is None or vol < 0 else vol
+            vol *= e.get("gain", 1) or 0
+            if e.get("group") == "ambient":
+                vol = max(vol, e.get("base", 0.04)) * spec.get("ambient_gain", 0.4) * 4
+            if vol <= 0:
+                continue
+            code = e.get("code", "")
+            allow = seg.get("sfx_allow")
+            if allow and not re.search(allow, code):
+                continue
+            if not allow and SFX_BLOCK.search(code):
+                continue
+            if e.get("group") == "ambient" and seg.get("ambient", 1.0) <= 0:
+                continue
+            if e.get("group") == "ambient":
+                vol *= seg.get("ambient", 1.0)
+            pitch = e.get("pitch", -1)
+            pitch = 1.0 if pitch is None or pitch <= 0 else pitch
+            try:
+                place(mix, decode(e["path"]), starts[i] + (f - a) / SRC_FPS / sp, vol * g, pitch)
+            except Exception:
+                pass
+    for st in spec.get("stingers", []):
+        place(mix, decode(st["path"]), resolve(st["t"], starts), 10 ** (st.get("db", 0) / 20), st.get("pitch", 1))
+    for m in spec.get("music", []):
+        clip = decode(m["path"])[int(m.get("from", 0) * SR):]
+        t0 = resolve(m["t"], starts)
+        n = min(len(clip), len(mix) - int(t0 * SR))
+        if n <= 0:
+            continue
+        seg = clip[:n].copy()
+        env = [(resolve(a, starts), b) for a, b in m["env"]]
+        ts = t0 + np.arange(0, n, 480) / SR
+        g = np.repeat(np.array([env_gain(env, x) for x in ts], np.float32), 480)[:n]
+        seg *= g[:, None]
+        place(mix, seg, t0)
+    mix = mix[:int(total * SR)]
+    peak = np.max(np.abs(mix)) or 1
+    return np.tanh(mix / peak * 1.3) / np.tanh(1.3) * 0.92
+
+
+def build(name, spec):
+    os.makedirs(OUT, exist_ok=True)
+    tmp = os.path.join(OUT, name + "_v.mp4")
+    starts, total = render(spec, tmp)
+    audio = mix_audio(spec, starts, total)
+    wav = os.path.join(OUT, name + ".f32")
+    audio.astype(np.float32).tofile(wav)
+    out = os.path.join(OUT, name + ".mp4")
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", tmp, "-f", "f32le", "-ar", str(SR), "-ac", "2", "-i", wav,
+                    "-c:v", "copy", "-af", "loudnorm=I=-14:TP=-1.0:LRA=11", "-ar", str(SR),
+                    "-c:a", "aac", "-b:a", "320k", "-shortest", "-movflags", "+faststart", out], check=True)
+    os.remove(wav)
+    os.remove(tmp)
+    web = os.path.join(OUT, name + "_review.mp4")
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", out, "-c:v", "libx264", "-preset", "slow",
+                    "-b:v", "1500k", "-maxrate", "2000k", "-bufsize", "4000k", "-vf", "scale=1920:1080",
+                    "-r", "30", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", web], check=True)
+    print("[ok] %s %.1fs -> %s" % (name, total, out))
+    return out
+
+
+if __name__ == "__main__":
+    import importlib
+    mod = importlib.import_module(os.environ.get("TRAILER_CUT", "trailer_v3_cut"))
+    names = sys.argv[1:] or list(mod.CUTS)
+    for n in names:
+        build(n, mod.CUTS[n])
