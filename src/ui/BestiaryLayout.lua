@@ -11,6 +11,7 @@ L.HEADER_H = 30
 L.ACT_GAP = 14
 L.NAME_H = 22
 L.CELL_PAD = 6
+L.SPRITE_INSET = 4
 L.CHIP_H = 26
 L.CHIP_Y = 70
 
@@ -45,7 +46,7 @@ function L.grid(sw, sh, top, bottom, k, actCounts)
     local cols = L.COLS
     local availW = sw - 2 * L.MARGIN
     local cellW = math.min(L.CELL_MAX, math.floor((availW - (cols - 1) * L.GAP) / cols))
-    local s, p = L.spriteScale(cellW - 2 * L.CELL_PAD, 1e9, k)
+    local s, p = L.spriteScale(cellW - 2 * L.SPRITE_INSET, 1e9, k)
     local spriteH = math.ceil(L.REF_H * s) + 4
     local cellH = L.CELL_PAD + spriteH + L.NAME_H
     local rowW = cols * cellW + (cols - 1) * L.GAP
@@ -100,7 +101,7 @@ function L.validateGrid(G, sw, sh)
             end
         end
     end
-    if G.spriteS * L.REF_W > G.cellW - 2 * L.CELL_PAD + 0.5 then
+    if G.spriteS * L.REF_W > G.cellW - 2 * L.SPRITE_INSET + 0.5 then
         problems[#problems + 1] = ("sprite %.2fx nao cabe na celula de %d"):format(G.spriteS, G.cellW)
     end
     for a, ch in ipairs(G.chips) do
@@ -113,10 +114,25 @@ end
 
 local function fh(size) return FontManager.getFont(size):getHeight() end
 
+L.LINE = 1.5
+
 local function wrapH(text, size, w)
     local f = FontManager.getFont(size)
     local _, lines = f:getWrap(text or "", w)
-    return #lines * f:getHeight(), #lines
+    local n = #lines
+    if n == 0 then return 0, 0 end
+    local lh = math.floor(f:getHeight() * L.LINE)
+    return (n - 1) * lh + f:getHeight(), n
+end
+L.wrapH = wrapH
+
+function L.printWrapped(text, x, y, w, size, align)
+    local f = FontManager.getFont(size)
+    local prev = f:getLineHeight()
+    f:setLineHeight(math.floor(f:getHeight() * L.LINE) / f:getHeight())
+    love.graphics.setFont(f)
+    love.graphics.printf(text or "", x, y, w, align or "left")
+    f:setLineHeight(prev)
 end
 
 local function fitWrap(text, size, minSize, w, maxH)
@@ -168,7 +184,7 @@ function L.card(sw, sh, k, texts)
     local bodyBottom = py + ph - pad
     local leftW = math.floor(innerW * 0.40)
     local gutter = 26
-    local statsH = fh(L.FONT.stat) + 8 + fh(L.FONT.statLabel) * 2 + 18
+    local statsH = fh(L.FONT.stat) + 8 + math.floor(fh(L.FONT.statLabel) * L.LINE) + fh(L.FONT.statLabel) + 18
     C.portrait = { x = innerX, y = bodyTop, w = leftW, h = bodyBottom - bodyTop - statsH - 12 }
     C.stats = { x = innerX, y = C.portrait.y + C.portrait.h + 12, w = leftW, h = statsH }
     C.statCells = {}
@@ -188,19 +204,19 @@ function L.card(sw, sh, k, texts)
     local nMoves = math.max(1, texts.moveCount or 4)
     local moveCols = 2
     local moveRows = math.ceil(nMoves / moveCols)
-    local bodySize = L.FONT.body
+    local bodySize = 10
     local lineH = fh(bodySize) + 6
-    local movesH = headH + moveRows * lineH + ((texts.movesHint and (fh(bodySize) * 2 + 8)) or 0)
+    local movesH = headH + moveRows * lineH + ((texts.movesHint and (wrapH(texts.movesHint, bodySize, rw) + 10)) or 0)
     local sigText = texts.signature
     local sigH = 0
     local sigSize = bodySize
     if sigText and sigText ~= "" then
         local h
-        sigSize, h = fitWrap(sigText, bodySize, L.FONT_MIN.body, rw - 16, math.floor(avail * 0.34))
+        sigSize, h = fitWrap(sigText, 10, L.FONT_MIN.body, rw - 16, math.floor(avail * 0.34))
         sigH = headH + h + 16 + 14
     end
     local loreMax = avail - movesH - sigH - 18
-    local loreSize, loreH = fitWrap(texts.lore, 10, L.FONT_MIN.body, rw, math.max(fh(8), loreMax - headH))
+    local loreSize, loreH = fitWrap(texts.lore, 12, L.FONT_MIN.body, rw, math.max(fh(8), loreMax - headH))
     C.fonts.lore, C.fonts.signature, C.fonts.body = loreSize, sigSize, bodySize
     local ry = bodyTop
     C.loreHead = { x = rx, y = ry, w = rw, h = headH }
@@ -224,7 +240,7 @@ function L.card(sw, sh, k, texts)
         C.moveCells[i] = { x = rx + c * (mcw + 12), y = ry + r * lineH, w = mcw, h = lineH }
     end
     if texts.movesHint then
-        C.movesHint = { x = rx, y = ry + moveRows * lineH + 4, w = rw, h = fh(bodySize) * 2 + 4 }
+        C.movesHint = { x = rx, y = ry + moveRows * lineH + 6, w = rw, h = wrapH(texts.movesHint, bodySize, rw) }
     end
     return C
 end
@@ -272,6 +288,11 @@ function L.validateCard(C, sw, sh, texts)
     if texts.signature and texts.signature ~= "" and C.signature then
         local sh2 = wrapH(texts.signature, C.fonts.signature, C.signature.w)
         if sh2 > C.signature.h + 0.5 then problems[#problems + 1] = "assinatura nao cabe" end
+    end
+    for i, label in ipairs(texts.statLabels or {}) do
+        local r = C.statCells[i]
+        local _, n = wrapH(label, L.FONT.statLabel, r.w - 8)
+        if n > 2 then problems[#problems + 1] = "rotulo de estatistica em mais de 2 linhas: " .. label end
     end
     local bottom = C.page.y + C.page.h - C.pad + 0.5
     local last = C.movesHint or C.moves

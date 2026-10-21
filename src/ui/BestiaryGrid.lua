@@ -59,8 +59,8 @@ function Grid:layout()
     if self.layoutKey ~= key then
         self.G = Layout.grid(sw, sh, Grid.TOP, sh - Grid.BOTTOM_PAD, self.k, self.actCounts or {})
         self.layoutKey = key
-        self.scrollY = math.max(0, math.min(self.G.maxScroll, self.scrollY))
     end
+    self.scrollY = math.max(0, math.min(self.G.maxScroll, self.scrollY))
     return self.G
 end
 
@@ -277,11 +277,30 @@ function Grid:currentAct()
     return best
 end
 
+local NUMERALS = { "I", "II", "III", "IV", "V", "VI", "VII", "VIII" }
+
+function Grid:chipStyle()
+    local G = self:layout()
+    local key = (self.layoutKey or "") .. (I18n.current or "")
+    if self._chipKey == key then return self._chipSize, self._chipNumW end
+    local f = FontManager.getFont(10)
+    local numW = 0
+    for a = 1, #G.chips do numW = math.max(numW, f:getWidth(NUMERALS[a] or tostring(a))) end
+    local size = 10
+    for a, ch in ipairs(G.chips) do
+        local _, _, sz = TextFit.fit(TextCase.upper(Card.biomeName(a)), 10, ch.w - numW - 28, 6)
+        size = math.min(size, sz)
+    end
+    self._chipKey, self._chipSize, self._chipNumW = key, size, numW
+    return size, numW
+end
+
 function Grid:drawChips()
     local G = self:layout()
     local NavCursor = require("src.ui.NavCursor")
     local cur = self:currentAct()
     local mx, my = love.mouse.getPosition()
+    local size, numW = self:chipStyle()
     for a, ch in ipairs(G.chips) do
         local active = a == cur
         local hot = Card.hit(ch, mx, my) and not self.openIdx
@@ -289,17 +308,16 @@ function Grid:drawChips()
         love.graphics.rectangle("fill", ch.x, ch.y, ch.w, ch.h, 4, 4)
         rgba(hot and Palette.AGED_GOLD_LIGHT or Palette.PARCHMENT_DARK)
         love.graphics.rectangle("line", ch.x, ch.y, ch.w, ch.h, 4, 4)
-        local label = TextCase.upper(I18n.t("acts.act" .. a, nil, tostring(a)))
-        local numeral = ({ "I", "II", "III", "IV", "V", "VI", "VII", "VIII" })[a] or tostring(a)
-        rgba(active and Palette.INK or Palette.AGED_GOLD_LIGHT)
+        local label = TextCase.upper(Card.biomeName(a))
+        local numeral = NUMERALS[a] or tostring(a)
         local f = FontManager.getFont(10)
         love.graphics.setFont(f)
-        local nx = ch.x + 8
-        love.graphics.print(numeral, nx, ch.y + math.floor((ch.h - f:getHeight()) / 2) + 1)
-        local nw = f:getWidth(numeral) + 8
+        rgba(active and Palette.INK or Palette.AGED_GOLD_LIGHT)
+        love.graphics.print(numeral, ch.x + 8, ch.y + math.floor((ch.h - f:getHeight()) / 2) + 1)
+        local lf = FontManager.getFont(size)
         rgba(active and Palette.INK or Palette.PARCHMENT_LIGHT)
-        TextFit.print(label, nx + nw, ch.y + math.floor((ch.h - f:getHeight()) / 2) + 1,
-            { size = 10, maxW = ch.w - nw - 16, minSize = 6 })
+        TextFit.print(label, ch.x + 8 + numW + 10, ch.y + math.floor((ch.h - lf:getHeight()) / 2) + 1,
+            { size = size, maxW = ch.w - numW - 28, minSize = 6 })
         if self:actHasNew(a) then
             require("src.ui.DiscoveryMark").drawAlert(ch.x + ch.w - 4, ch.y - 2)
         end

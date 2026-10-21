@@ -3,7 +3,7 @@ local Palette = require("src.ui.Palette")
 local I18n = require("src.i18n.I18n")
 local TextCase = require("src.i18n.TextCase")
 local TextFit = require("src.ui.TextFit")
-local GrimoirePage = require("src.ui.GrimoirePage")
+local Ink = require("src.ui.RunJournalInk")
 local Layout = require("src.ui.BestiaryLayout")
 local Sprites = require("src.ui.BestiarySprites")
 local Bestiary = require("src.systems.Bestiary")
@@ -31,8 +31,19 @@ function BestiaryCard.tierLabel(tier)
     return I18n.t("bestiary.ui.tier." .. tostring(tier), nil, tier)
 end
 
+function BestiaryCard.biomeId(act)
+    local ok, biomes = pcall(require, "src.data.biomes")
+    local bm = ok and type(biomes) == "table" and biomes[act] or nil
+    return bm and bm.id or nil
+end
+
+function BestiaryCard.biomeName(act)
+    local id = BestiaryCard.biomeId(act)
+    return id and I18n.t("bestiary.ui.biome." .. id, nil, id) or ""
+end
+
 function BestiaryCard.actLabel(act)
-    local biome = I18n.t("acts.act" .. act, nil, "")
+    local biome = BestiaryCard.biomeName(act)
     return I18n.t("bestiary.ui.act_header", { n = act, biome = biome },
         I18n.t("acts.fallback", { n = act }) .. " · " .. biome)
 end
@@ -72,6 +83,11 @@ function BestiaryCard.texts(entry)
         moveCount = #moves,
         moves = {},
         defeated = defeated,
+        statLabels = {
+            TextCase.upper(I18n.t("bestiary.ui.stat_seen")),
+            TextCase.upper(I18n.t("bestiary.ui.stat_defeated")),
+            TextCase.upper(I18n.t("bestiary.ui.stat_killed_you")),
+        },
     }
     for i, mid in ipairs(moves) do
         t.moves[i] = defeated and I18n.t("enemy_kit.moves." .. mid .. ".name", nil, mid)
@@ -177,10 +193,9 @@ local function drawStats(C, entry)
         TextFit.print(tostring(vals[i] or 0), r.x, r.y + 8,
             { size = Layout.FONT.stat, maxW = r.w, align = "center", minSize = 8 })
         rgba(Palette.PARCHMENT_DARK)
-        local f = FontManager.getFont(Layout.FONT.statLabel)
-        love.graphics.setFont(f)
-        love.graphics.printf(TextCase.upper(I18n.t(keys[i])), r.x + 4,
-            r.y + 8 + FontManager.getFont(Layout.FONT.stat):getHeight() + 8, r.w - 8, "center")
+        Layout.printWrapped(TextCase.upper(I18n.t(keys[i])), r.x + 4,
+            r.y + 8 + FontManager.getFont(Layout.FONT.stat):getHeight() + 8, r.w - 8,
+            Layout.FONT.statLabel, "center")
     end
 end
 
@@ -222,7 +237,7 @@ function BestiaryCard.draw(C, texts, entry, opts)
     local lift = math.floor((1 - anim) * 18)
     love.graphics.push()
     love.graphics.translate(0, lift)
-    GrimoirePage.draw(p.x, p.y, p.w, p.h, 11 + (entry.act or 1))
+    Ink.drawSheet(Ink.paper(p.w, p.h, 7), p.x, p.y)
     local mx, my = opts.mx or -1, (opts.my or -1) - lift
 
     rgba(Palette.INK)
@@ -230,8 +245,7 @@ function BestiaryCard.draw(C, texts, entry, opts)
     love.graphics.print(texts.name, C.name.x, C.name.y)
     if texts.epithet ~= "" then
         rgba(Palette.RUST)
-        love.graphics.setFont(FontManager.getFont(C.fonts.epithet))
-        love.graphics.printf(texts.epithet, C.epithet.x, C.epithet.y, C.epithet.w)
+        Layout.printWrapped(texts.epithet, C.epithet.x, C.epithet.y, C.epithet.w, C.fonts.epithet)
     end
     local meta = BestiaryCard.actLabel(entry.act) .. "  ·  " .. BestiaryCard.tierLabel(entry.tier)
     rgba(BestiaryCard.TIER_INK[entry.tier] or Palette.PARCHMENT_DARK)
@@ -246,8 +260,7 @@ function BestiaryCard.draw(C, texts, entry, opts)
 
     heading(C.loreHead, I18n.t("bestiary.ui.lore"))
     rgba(Palette.INK)
-    love.graphics.setFont(FontManager.getFont(C.fonts.lore))
-    love.graphics.printf(texts.lore, C.lore.x, C.lore.y, C.lore.w)
+    Layout.printWrapped(texts.lore, C.lore.x, C.lore.y, C.lore.w, C.fonts.lore)
 
     if C.sigBox then
         local r = C.sigBox
@@ -259,8 +272,7 @@ function BestiaryCard.draw(C, texts, entry, opts)
         love.graphics.rectangle("fill", r.x, r.y, 3, r.h)
         heading(C.sigHead, I18n.t("bestiary.ui.signature"), Palette.BLOOD)
         rgba(Palette.INK)
-        love.graphics.setFont(FontManager.getFont(C.fonts.signature))
-        love.graphics.printf(texts.signature, C.signature.x, C.signature.y, C.signature.w)
+        Layout.printWrapped(texts.signature, C.signature.x, C.signature.y, C.signature.w, C.fonts.signature)
     end
 
     heading(C.movesHead, I18n.t("bestiary.ui.moves"))
@@ -276,8 +288,7 @@ function BestiaryCard.draw(C, texts, entry, opts)
     end
     if C.movesHint then
         rgba(Palette.PARCHMENT_DARK)
-        love.graphics.setFont(bf)
-        love.graphics.printf(texts.movesHint, C.movesHint.x, C.movesHint.y, C.movesHint.w)
+        Layout.printWrapped(texts.movesHint, C.movesHint.x, C.movesHint.y, C.movesHint.w, C.fonts.body)
     end
 
     local canNav = opts.canNav ~= false
