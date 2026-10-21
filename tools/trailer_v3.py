@@ -405,10 +405,55 @@ def plan(edl):
     return starts, t
 
 
+def zoom_img(im, z, cx=0.5, cy=0.5):
+    if abs(z - 1) < 1e-3:
+        return im
+    if z > 1:
+        cw, ch = W / z, H / z
+        x0 = min(max(cx * W - cw / 2, 0), W - cw)
+        y0 = min(max(cy * H - ch / 2, 0), H - ch)
+        return im.resize((W, H), Image.BILINEAR, box=(x0, y0, x0 + cw, y0 + ch))
+    sm = im.resize((max(1, int(W * z)), max(1, int(H * z))), Image.BILINEAR)
+    out = Image.new("RGB", (W, H))
+    out.paste(sm, ((W - sm.width) // 2, (H - sm.height) // 2))
+    return out
+
+
+def transition(prev, cur, u, kind, tt):
+    e = u * u * (3 - 2 * u)
+    if kind == "dissolve":
+        return Image.blend(prev, cur, e)
+    if kind == "flash":
+        white = Image.new("RGB", (W, H), (255, 244, 222))
+        if u < 0.35:
+            return Image.blend(prev, white, (u / 0.35) * 0.9)
+        return Image.blend(white, cur, min(1, (u - 0.35) / 0.65) * 0.9 + 0.1)
+    if kind == "glitch":
+        base = prev if u < 0.5 else cur
+        amt = 1 - abs(u - 0.5) * 2
+        im = vhs_noise(tt, seed=int(tt * 7), base=base, amount=0.85 * amt)
+        return chroma(im, int(10 * amt) * max(1, K))
+    if kind == "zoom":
+        a = zoom_img(prev, 1 + 0.35 * e)
+        b = zoom_img(cur, 1.25 - 0.25 * e)
+        return Image.blend(a, b, e)
+    return cur
+
+
+def punch_at(tt, punches):
+    z = 1.0
+    for p in punches:
+        dt = tt - p
+        if 0 <= dt < 0.45:
+            z = max(z, 1 + 0.045 * math.exp(-dt * 9))
+    return z
+
+
 def render(spec, out_mp4):
     edl = spec["edl"]
     starts, total = plan(edl)
     overlays = [dict(o, t=resolve(o["t"], starts)) for o in spec.get("overlays", [])]
+    punches = [resolve(p, starts) for p in spec.get("punches", [])]
     enc = subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24",
                             "-s", "%dx%d" % (W, H), "-r", str(FPS), "-i", "-",
                             "-c:v", "libx264", "-preset", "slow", "-crf", "14", "-pix_fmt", "yuv420p",
@@ -423,6 +468,14 @@ def render(spec, out_mp4):
         n = int(round(seg_dur(seg) * FPS))
         kind = seg.get("kind", "clip" if "src" in seg else "black")
         frames = clip_frames(seg) if kind == "clip" else None
+        tr = seg.get("tr")
+        tail = None
+        if tr and i > 0 and "src" in edl[i - 1]:
+            pv = edl[i - 1]
+            spf = src_fps(pv["src"]) * pv.get("speed", 1.0)
+            tail = clip_frames(dict(pv, a=pv["b"], b=pv["b"] + int(tr["d"] * spf) + 2))
+        elif tr:
+            tail = "still"
         for k in range(n):
             lt = k / FPS
             tt = t0 + lt
@@ -441,6 +494,13 @@ def render(spec, out_mp4):
                 im = endcard(lt, seg["dur"], seg.get("tagline"), seg.get("cta"))
             else:
                 im = Image.new("RGB", (W, H))
+            if tr and lt < tr["d"]:
+                pf = last if tail == "still" else next(tail, last)
+                im = transition(pf, im, lt / tr["d"], tr.get("type", "dissolve"), tt)
+            if punches:
+                pz = punch_at(tt, punches)
+                if pz > 1.0005:
+                    im = zoom_img(im, pz)
             if kind == "clip":
                 fx = seg.get("fx", {})
                 if fx.get("flash_in") and lt < fx["flash_in"]:
@@ -598,6 +658,12 @@ def build(name, spec):
                     "-c:a", "aac", "-b:a", "320k", "-shortest", "-movflags", "+faststart", out], check=True)
     os.remove(wav)
     os.remove(tmp)
+    if spec.get("upscale4k"):
+        out4k = os.path.join(OUT, name + "_4k.mp4")
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", out, "-vf", "scale=3840:2160:flags=neighbor",
+                        "-c:v", "libx264", "-preset", "slow", "-crf", "16", "-pix_fmt", "yuv420p",
+                        "-c:a", "copy", "-movflags", "+faststart", out4k], check=True)
+        print("[ok] %s" % out4k)
     web = os.path.join(OUT, name + "_review.mp4")
     subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", out, "-c:v", "libx264", "-preset", "slow",
                     "-b:v", "1500k", "-maxrate", "2000k", "-bufsize", "4000k", "-vf", "scale=1920:1080",

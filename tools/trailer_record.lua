@@ -1101,6 +1101,8 @@ function SHOTS.night()
     for _, act in ipairs(NIGHT_ACTS) do
         CheatMode.goToAct(act, false)
         wait(1.0)
+        wait(15, function() return WorldRoad.isPrewarmed(WorldRoad._biomeIndex) end)
+        wait(0.5)
         CheatMode.advanceFloor()
         wait(10, function()
             local f = WorldRoad._fork
@@ -1265,6 +1267,66 @@ function SHOTS.boss_carrion4()
     shotEnd()
     CRT.setPower(1, 1)
     moodOff()
+end
+
+function SHOTS.collection2()
+    dropRun()
+    require("src.systems.UnlockSystem").setRevealAll(true)
+    local menu = api().screens().menu
+    local b = menu and menu.buttons and menu.buttons.collection
+    if b then
+        moveToContent(b.x + b.width / 2, b.y + b.height / 2, 0.3)
+        click()
+    end
+    wait(3)
+    local sc = api().screens().collection
+    for _ = 1, 400 do
+        if sc._buildDone then break end
+        sc:_buildInstances(1)
+    end
+    sc:_applyFilter()
+    wait(1.0)
+    local kx = love.graphics.getWidth() / 1920
+    S.mx, S.my = 500 * kx, 420 * kx
+    shotBegin("collection2")
+    for i = 1, 8 do
+        moveTo((420 + (i % 4) * 300) * kx, (380 + math.floor(i / 4) * 230) * kx, 0.35)
+        wait(0.25)
+    end
+    for _ = 1, 10 do
+        if love.wheelmoved then love.wheelmoved(0, -1) end
+        wait(0.18)
+    end
+    wait(0.8)
+    shotEnd()
+    local want = {}
+    for id in (os.getenv("TRAILER_INSPECT") or "warrior_bloodletting,attack_002,rogue_blur,warrior_helm_of_valor,effect_healing_potion"):gmatch("[^,]+") do
+        want[#want + 1] = id
+    end
+    for k, id in ipairs(want) do
+        local target
+        for _, f in ipairs({ sc.filter or "all", "all", "warrior", "mage", "rogue", "jokers" }) do
+            sc.filter = f
+            sc:_applyFilter()
+            for _, inst in ipairs(sc.filtered or {}) do
+                if inst.id == id then target = inst end
+            end
+            if target then break end
+        end
+        if target then
+            sc.inspectedCard = target
+            sc.inspectAnim = 0
+            S.mx, S.my = 700 * kx, 540 * kx
+            wait(0.5)
+            shotBegin("card_" .. k)
+            local cx, cy = 640, 540
+            local pts = { { cx - 150, cy - 190 }, { cx + 160, cy - 130 }, { cx + 140, cy + 190 }, { cx, cy } }
+            for _, pt in ipairs(pts) do moveTo(pt[1] * kx, pt[2] * kx, 0.5) end
+            wait(0.4)
+            shotEnd()
+        end
+    end
+    sc.inspectedCard = nil
 end
 
 function SHOTS.victory()

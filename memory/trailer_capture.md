@@ -74,3 +74,13 @@ In the road scene the enemy takes up about 15% of the height: in the edit it get
 6. **Higgsfield:** download from the CDN URL (1280x720, Veo 3.1). Do NOT re-pixelize to 400x225: the owner saw the quality drop. Use the original with a lanczos upscale to 1080.
 7. **Game sound in the edit:** block coins, gold, buttons, menus, purchases and achievements (`SFX_BLOCK` in `trailer_v3.py`); give each segment a `sfx_allow`. Ambient sound (rain, frogs, wind) is the star of the calm stretch.
 8. **Only assets in use** (see [[only-in-use-assets]] in the session memory): `assets/sprites/scenes/` has legacy scenes.
+
+## Round three (21/Oct, v6): what settled the quality problem
+
+- **Grass at 4K comes out sparse.** The GrassField density is calculated per screen pixel, so a 4K capture makes the tufts proportionally smaller and the scenery looks bare. The owner spotted it right away. Record at **1920x1080** (identical to what the owner sees when playing), with the game's own bezel (do not use `TRAILER_NOBEZEL` again), and export 4K with **nearest neighbour 2x** (`upscale4k` in the cut). That keeps the CRT and the grass identical to the game and leaves the pixels sharp.
+- **Wait for `WorldRoad.isPrewarmed(WorldRoad._biomeIndex)`** after `goToAct` before recording any act.
+- **Night:** `TRAILER_NIGHT=0.85`. Full night (1.0) flattens the grass and the owner felt the shadows were missing.
+- **Fork without labels:** `WorldRoad.hideForkLabels = true` (a switch in the game, used only by the recorder).
+- **Transitions:** `tr = {type = dissolve|flash|glitch|zoom, d}` per segment, plus beat punches (`punches`) in `trailer_v3.py`. The owner rejected dry cuts.
+- **Music:** the owner prefers T4 (ACE-Step, `build/trailer/music/trailer_T4.wav`, 100 BPM; beats at 4.77 + 0.6k of the track; drop at 59.91). Do NOT use the game's music in the trailer (tested in v5 and rejected). Cut on the beat.
+- The final boss (Eclipse Queen) never appears in the trailer.
