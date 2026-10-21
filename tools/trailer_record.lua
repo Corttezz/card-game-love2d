@@ -101,7 +101,16 @@ local function openPipe(name)
     return io.popen(cmd, "wb")
 end
 
+local function applyMood()
+    if not S.night then return end
+    local WorldRoad = require("src.ui.WorldRoad")
+    WorldRoad._timeOfDay, WorldRoad._timeOfDayTarget = S.night, S.night
+    local WE = require("engine.WeatherEngine")
+    WE.setProgressOverride(S.weather or 0.9)
+end
+
 local function step()
+    applyMood()
     love.update(DT)
     S.t = S.t + DT
     S.frame = S.frame + 1
@@ -351,6 +360,8 @@ end
 
 local toMenu
 local dropRun
+local moveToReal
+local moodOn, moodOff
 local SHOTS = {}
 
 local BUILDS = {
@@ -586,7 +597,7 @@ function SHOTS.shop()
     shotEnd()
 end
 
-local function moveToReal(x, y, secs)
+moveToReal = function(x, y, secs)
     local px, py = toScreen(x, y)
     moveTo(px, py, secs)
 end
@@ -996,8 +1007,10 @@ function SHOTS.inspect()
         sc:_buildInstances(1)
     end
     sc:_applyFilter()
-    local want = { "joker_boss_eclipse", "mage_meteor_strike", "warrior_demon_form",
-                   "joker_boss_carrion", "rogue_storm_of_steel" }
+    local want = {}
+    for id in (os.getenv("TRAILER_INSPECT") or "mage_meteor_strike,rogue_storm_of_steel,joker_003"):gmatch("[^,]+") do
+        want[#want + 1] = id
+    end
     for k, id in ipairs(want) do
         local target
         for _, inst in ipairs(sc.filtered or {}) do
@@ -1016,13 +1029,14 @@ function SHOTS.inspect()
         if target then
             sc.inspectedCard = target
             sc.inspectAnim = 0
-            S.mx, S.my = 700, 540
+            local kx = love.graphics.getWidth() / 1920
+            S.mx, S.my = 700 * kx, 540 * kx
             wait(0.6)
             if k == 1 then shotBegin("inspect") end
             local cx, cy = 640, 540
             local pts = { { cx - 160, cy - 200 }, { cx + 170, cy - 140 }, { cx + 150, cy + 200 },
                           { cx - 170, cy + 160 }, { cx, cy } }
-            for _, pt in ipairs(pts) do moveTo(pt[1], pt[2], 0.55) end
+            for _, pt in ipairs(pts) do moveTo(pt[1] * kx, pt[2] * kx, 0.55) end
             wait(0.5)
         end
     end
@@ -1036,6 +1050,7 @@ function SHOTS.boss_carrion3()
 end
 
 function SHOTS.poweron()
+    moodOn()
     local CheatMode = require("src.systems.CheatMode")
     local ER = require("src.ui.EnemyRenderer")
     local CRT = require("src.ui.CRTShader")
@@ -1061,6 +1076,195 @@ function SHOTS.poweron()
     worldOnly(false)
     ER.draw, ER.getEncounterBillboard = realDraw, realBill
     closeBattle()
+end
+
+moodOn = function()
+    S.night = tonumber(os.getenv("TRAILER_NIGHT") or "1") or 1
+    S.weather = tonumber(os.getenv("TRAILER_WEATHER") or "0.92") or 0.92
+    require("src.ui.WorldRoad").hideForkLabels = true
+end
+
+moodOff = function()
+    S.night = nil
+    require("engine.WeatherEngine").setProgressOverride(nil)
+end
+
+local NIGHT_ACTS = {}
+for a in (os.getenv("TRAILER_ACTS") or "1,2,3,4,5,6"):gmatch("%d") do NIGHT_ACTS[#NIGHT_ACTS + 1] = tonumber(a) end
+
+function SHOTS.night()
+    local CheatMode = require("src.systems.CheatMode")
+    local ER = require("src.ui.EnemyRenderer")
+    local WorldRoad = require("src.ui.WorldRoad")
+    if not run() then toMenu() newRun("mage") end
+    moodOn()
+    for _, act in ipairs(NIGHT_ACTS) do
+        CheatMode.goToAct(act, false)
+        wait(1.0)
+        CheatMode.advanceFloor()
+        wait(10, function()
+            local f = WorldRoad._fork
+            return f and (f.animIn or 0) >= 1 and f.markBoxes and f.markBoxes[1] ~= nil
+        end)
+        wait(0.3)
+        S.mx, S.my = -300, -300
+        shotBegin("fork_a" .. act)
+        wait(1.4)
+        local f = WorldRoad._fork
+        for i = 1, (f and f.n or 0) do
+            local bx = f.markBoxes[i]
+            if bx then
+                moveToReal((bx.x1 + bx.x2) / 2, (bx.y1 + bx.y2) / 2, 0.7)
+                wait(1.0)
+            end
+        end
+        moveTo(-300, S.my, 0.6)
+        wait(0.6)
+        shotEnd()
+        local realDraw, realBill = ER.draw, ER.getEncounterBillboard
+        ER.draw = function() return nil end
+        ER.getEncounterBillboard = function() return nil end
+        CheatMode.jumpTo("battle")
+        wait(15, function() return WorldRoad.isTraveling() end)
+        worldOnly(true)
+        wait(0.05)
+        shotBegin("night_a" .. act)
+        wait(20, function() return not WorldRoad.isTraveling() end)
+        wait(1.5)
+        shotEnd()
+        worldOnly(false)
+        ER.draw, ER.getEncounterBillboard = realDraw, realBill
+        closeBattle()
+    end
+    moodOff()
+end
+
+local function boostGold(n)
+    local g = game()
+    if g and g.economy and g.economy.addGold then pcall(g.economy.addGold, g.economy, n)
+    elseif g and g.player then g.player.gold = (g.player.gold or 0) + n end
+    local CheatMode = require("src.systems.CheatMode")
+    for _ = 1, 3 do CheatMode.addGold() end
+end
+
+function SHOTS.shop_arrive()
+    local CheatMode = require("src.systems.CheatMode")
+    local WorldRoad = require("src.ui.WorldRoad")
+    if not run() then toMenu() newRun("mage") end
+    moodOn()
+    CheatMode.goToAct(1, false)
+    wait(1.0)
+    boostGold(400)
+    CheatMode.jumpTo("shop")
+    shotBegin("shop_arrive")
+    wait(15, function() return WorldRoad.isTraveling() end)
+    worldOnly(true)
+    wait(25, function()
+        local sc = api().screens().reward
+        return state() == "cardReward" and sc:isVisible() and sc.mode == "shop"
+    end)
+    worldOnly(false)
+    wait(2.0)
+    local sc = api().screens().reward
+    local offers = sc.shopOffers or {}
+    for i = 1, math.min(3, #offers) do
+        local inst = offers[i].instance or offers[i].card or offers[i].inst
+        if inst and inst.x then
+            local cx, cy = cardCenter(inst)
+            moveToContent(cx, cy, 0.45)
+            wait(0.7)
+        end
+    end
+    local pack
+    for i, o in ipairs(offers) do
+        if o.type == "booster_pack" then pack = { o = o, i = i } end
+    end
+    if pack then
+        sc:purchaseOffer(pack.o, pack.i)
+        wait(5.5)
+        local po = api().screens().packOpen
+        local fp = po and po._finalCardPositions
+        local pos = fp and (fp[2] or fp[1])
+        if pos then
+            local z = po:_computeZones()
+            moveToContent(pos.x + z.cardW / 2, pos.y + z.cardH / 2, 0.5)
+            wait(0.7)
+            click()
+        end
+        wait(3.0)
+    end
+    shotEnd()
+    moodOff()
+end
+
+function SHOTS.cards_fast()
+    local CheatMode = require("src.systems.CheatMode")
+    if not run() then toMenu() newRun("mage") end
+    moodOn()
+    CheatMode.goToAct(2, false)
+    wait(1.5)
+    forceEnemy("spectral_knight")
+    CheatMode.jumpTo("elite")
+    wait(45, function() return state() == "playing" and CheatMode.combatReady(true) end)
+    shotBegin("cards_fast")
+    wait(0.4)
+    for _ = 1, 3 do
+        if state() ~= "playing" then break end
+        local g = game()
+        if not g or not g.enemy or g.enemy.health <= 0 then break end
+        if not CheatMode.combatReady(true) then waitPlayerTurn(20) end
+        g.player.mana = 5
+        local cards = pickPlay(attackFirst)
+        for _, c in ipairs(cards) do selectCard(c, 0.22) end
+        wait(0.15)
+        pressPlay()
+        wait(0.4)
+        waitPlayerTurn(25)
+    end
+    wait(0.5)
+    shotEnd()
+    forceEnemy(nil)
+    closeBattle()
+    moodOff()
+end
+
+function SHOTS.boss_carrion4()
+    local CheatMode = require("src.systems.CheatMode")
+    local CRT = require("src.ui.CRTShader")
+    if not run() then toMenu() newRun("mage") end
+    moodOn()
+    CheatMode.goToAct(1, true)
+    shotBegin("boss_carrion4")
+    wait(60, function()
+        local r = run()
+        return state() == "playing" and r and r.currentNode and r.currentNode.type == "boss"
+            and CheatMode.combatReady(true)
+    end)
+    wait(0.6)
+    for _ = 1, 2 do
+        local g = game()
+        if not g or g.enemy.health <= 0 then break end
+        if not CheatMode.combatReady(true) then waitPlayerTurn(20) end
+        g.player.mana = 5
+        local cards = pickPlay(attackFirst)
+        for _, c in ipairs(cards) do selectCard(c, 0.25) end
+        wait(0.15)
+        pressPlay()
+        wait(0.4)
+        waitPlayerTurn(25)
+    end
+    CheatMode.kill()
+    wait(12, function()
+        local BC = require("src.ui.BossCinematic")
+        return BC.phase and BC.phase() == "death"
+    end)
+    wait(4.5)
+    CRT.powerOff(0.7)
+    require("src.systems.Sfx").play("bootTvPowerOn", { pitch = 0.8 })
+    wait(1.6)
+    shotEnd()
+    CRT.setPower(1, 1)
+    moodOff()
 end
 
 function SHOTS.victory()

@@ -20,7 +20,9 @@ ORIG = os.path.join(ROOT, "build", "trailer", "ai_orig")
 BRAND = os.path.join(ROOT, "build", "trailer", "brand")
 SFX_BLOCK = re.compile(r"gold|coin|cash|button|menu|purchase|achiev|shop[A-Z]|cardDeal|narrator|blip|tick$", re.I)
 OUT = os.path.join(ROOT, "build", "trailer")
-W, H, FPS = 1920, 1080, 60
+W, H = (int(v) for v in os.environ.get("TRAILER_OUT", "1920x1080").split("x"))
+FPS = 60
+K = W // 1920
 SR = 48000
 SRC_FPS = 60
 
@@ -35,6 +37,8 @@ def src_path(name):
         return os.path.join(AI, name[3:] + ".mp4")
     if name.startswith("orig:"):
         return os.path.join(ORIG, name[5:] + ".mp4")
+    if name.startswith("4k:"):
+        return os.path.join(ROOT, "build", "trailer", "ai_4k", name[3:] + ".mp4")
     if name.startswith("brand:"):
         return os.path.join(BRAND, name[6:] + ".mp4")
     return os.path.join(SRC, name + ".mkv")
@@ -80,9 +84,10 @@ def clip_frames(seg):
     cy = "(%f+(%f)*(1-cos(PI*on/%d))/2)" % (c0[1], c1[1] - c0[1], max(1, n - 1))
     xexp = "max(0,min(iw-iw/zoom,iw*%s-iw/zoom/2))" % cx
     yexp = "max(0,min(ih-ih/zoom,ih*%s-ih/zoom/2))" % cy
-    flags = "neighbor" if name.startswith("ai:") else "lanczos"
+    flags = "neighbor" if (name.startswith("ai:") or name.startswith("brand:")) else "lanczos"
+    big = 1 if (iw >= W and z0 <= 1.0001 and z1 <= 1.0001) else 2
     vf = ("setpts=PTS/%f,fps=%d,scale=%d:%d:flags=%s,zoompan=z='%s':x='%s':y='%s':d=1:s=%dx%d:fps=%d"
-          % (sp, FPS, W * 2, H * 2, flags, zexp, xexp, yexp, W, H, FPS))
+          % (sp, FPS, W * big, H * big, flags, zexp, xexp, yexp, W, H, FPS))
     cmd = ["ffmpeg", "-v", "error", "-ss", "%.4f" % (a / sf), "-i", path, "-frames:v", str(n),
            "-vf", vf, "-f", "rawvideo", "-pix_fmt", "rgb24", "-"]
     p = subprocess.Popen(cmd, stdout=subprocess.PIPE, bufsize=W * H * 3 * 4)
@@ -142,22 +147,23 @@ def layer_caption(text, pos="low", scale=5, sub=None, color=PARCH):
     key = ("cap", text, pos, scale, sub, color)
     if key in _layers:
         return _layers[key]
+    scale = scale * K
     lay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     t = glyph_text(text, scale, color)
-    s = glyph_text(sub, max(2, scale - 2), GOLD) if sub else None
-    th = t.height + ((s.height + 20) if s else 0)
-    y = {"center": (H - th) // 2, "top": 110}.get(pos, H - th - 140)
-    band = Image.new("L", (W, th + 140), 0)
+    s = glyph_text(sub, max(2, scale - 2 * K), GOLD) if sub else None
+    th = t.height + ((s.height + 20 * K) if s else 0)
+    y = {"center": (H - th) // 2, "top": 110 * K}.get(pos, H - th - 140 * K)
+    band = Image.new("L", (W, th + 140 * K), 0)
     d = ImageDraw.Draw(band)
     for i in range(band.height):
         a = 1 - abs((i - band.height / 2) / (band.height / 2))
         d.line([(0, i), (W, i)], fill=int(160 * min(1, a * 1.7)))
     shade = Image.new("RGBA", (W, band.height), (6, 3, 5, 255))
     shade.putalpha(band)
-    lay.alpha_composite(shade, (0, max(0, y - 70)))
+    lay.alpha_composite(shade, (0, max(0, y - 70 * K)))
     lay.alpha_composite(t, ((W - t.width) // 2, y))
     if s:
-        lay.alpha_composite(s, ((W - s.width) // 2, y + t.height + 20))
+        lay.alpha_composite(s, ((W - s.width) // 2, y + t.height + 20 * K))
     _layers[key] = lay
     return lay
 
@@ -167,7 +173,7 @@ def layer_label(text, x, y, scale=3, color=GOLD):
     if key in _layers:
         return _layers[key]
     lay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    t = glyph_text(text, scale, color)
+    t = glyph_text(text, scale * K, color)
     lay.alpha_composite(t, (int(x * W - t.width / 2), int(y * H - t.height / 2)))
     _layers[key] = lay
     return lay
@@ -190,19 +196,22 @@ def quote_frame(text, source, t, dur):
     if key not in _layers:
         img = Image.new("RGB", (W, H), (8, 6, 8))
         lines = wrap_lines('"' + text + '"', 26)
-        rendered = [glyph_text(l, 5, PARCH, outline=None, shadow=False) for l in lines]
-        src = glyph_text(source, 3, GOLD, outline=None, shadow=False)
-        total = sum(r.height for r in rendered) + 26 * (len(rendered) - 1) + 50 + src.height
+        rendered = [glyph_text(l, 5 * K, PARCH, outline=None, shadow=False) for l in lines]
+        src = glyph_text(source, 3 * K, GOLD, outline=None, shadow=False)
+        total = sum(r.height for r in rendered) + 26 * K * (len(rendered) - 1) + 50 * K + src.height
         y = (H - total) // 2
         for r in rendered:
             img.paste(r, ((W - r.width) // 2, y), r)
-            y += r.height + 26
-        y += 24
+            y += r.height + 26 * K
+        y += 24 * K
         img.paste(src, ((W - src.width) // 2, y), src)
         _layers[key] = img
     base = _layers[key]
-    fa = min(1.0, t / 0.35, (dur - t) / 0.35)
-    return Image.blend(Image.new("RGB", (W, H)), base, max(0, fa))
+    fa = min(1.0, t / 0.12, (dur - t) / 0.3)
+    out = Image.blend(Image.new("RGB", (W, H)), base, max(0, fa))
+    if t < 0.14:
+        out = Image.blend(out, Image.new("RGB", (W, H), (70, 52, 30)), 0.5 * (1 - t / 0.14))
+    return scanlines(out, 0.12)
 
 
 def scanlines(im, strength=0.12):
@@ -294,6 +303,18 @@ def in_frame(im):
         out.alpha_composite(glass)
     out.alpha_composite(frame)
     return out.convert("RGB")
+
+
+def glass_over(im):
+    if "g" not in _frame:
+        g = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        d = ImageDraw.Draw(g)
+        step = 4 * max(1, K)
+        for i in range(0, int(W * 0.42), step):
+            a = int(16 * (1 - i / (W * 0.42)))
+            d.line([(i, 0), (0, int(i * 0.9))], fill=(255, 240, 220, a), width=step)
+        _frame["g"] = g
+    return Image.alpha_composite(im.convert("RGBA"), _frame["g"]).convert("RGB")
 
 
 def tv_off(base, u):
@@ -443,6 +464,8 @@ def render(spec, out_mp4):
             im = apply_overlays(im, tt, overlays)
             if spec.get("frame") and not seg.get("noframe"):
                 im = in_frame(im)
+            if spec.get("glass") and "src" in seg and not seg["src"].startswith("brand:"):
+                im = glass_over(im)
             enc.stdin.write(im.tobytes())
             last = im
             if kind == "clip":
@@ -542,7 +565,11 @@ def mix_audio(spec, starts, total):
     for st in spec.get("stingers", []):
         place(mix, decode(st["path"]), resolve(st["t"], starts), 10 ** (st.get("db", 0) / 20), st.get("pitch", 1))
     for m in spec.get("music", []):
-        clip = decode(m["path"])[int(m.get("from", 0) * SR):]
+        clip = decode(m["path"])
+        if m.get("loop"):
+            reps = int(total / max(1.0, len(clip) / SR)) + 2
+            clip = np.concatenate([clip] * reps)
+        clip = clip[int(m.get("from", 0) * SR):]
         t0 = resolve(m["t"], starts)
         n = min(len(clip), len(mix) - int(t0 * SR))
         if n <= 0:
