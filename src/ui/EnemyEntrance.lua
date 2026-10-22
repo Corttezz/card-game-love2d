@@ -1725,7 +1725,7 @@ function EE.drawUnder(e, g, w, cx, sy, s, t, lift)
         end
     end
     if spec.fogbank and S.fogA then
-        fogBand(cx, sy - ih * 1.05, math.max(iw * 3, w * 0.4), ih * 1.1, S.fogA)
+        EE.fogBand(cx, sy - ih * 1.05, math.max(iw * 3, w * 0.4), ih * 1.1, S.fogA)
     end
     if S.passK >= 0 then
         local pk = S.passK
@@ -1847,7 +1847,7 @@ end
 local fogCfg = { alpha = 0.85, drift = 0.015 }
 EE.FOG_FROM = 25
 
-local function fogBand(cx, yTop, bw, bh, a)
+function EE.fogBand(cx, yTop, bw, bh, a)
     if a <= 0.01 then return end
     require("engine.WeatherEngine").drawLowFog(math.floor(cx - bw / 2), math.floor(yTop), math.floor(bw), math.floor(bh), fogCfg, a)
 end
@@ -1858,7 +1858,7 @@ function EE.drawOver(e, s, dx0, dy0)
     local spec = S.spec
     if spec.fogbank and S.fogA then
         local iw, ih = e.iw * s, e.ih * s
-        fogBand(dx0 + iw / 2, dy0 + ih * 0.55, iw * 2.2, ih * 0.5, S.fogA * 0.8)
+        EE.fogBand(dx0 + iw / 2, dy0 + ih * 0.55, iw * 2.2, ih * 0.5, S.fogA * 0.8)
     end
     if not spec.wisps or S.red then return end
     local n = spec.wisps

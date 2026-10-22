@@ -152,7 +152,6 @@ Design: `docs/superpowers/specs/2026-10-22-entradas-inimigos-design.md`. Pedido 
   - Golem: o quadro 0 do `assemble` (pilha de entulho, lia como um bloco) virou 7 FRAGMENTOS irregulares (Voronoi com ruido
     sobre os pixels do proprio quadro, `EE.fragments`) que rolam das bordas girando em passos de 90 graus e se encaixam
     exatamente no quadro 0 na parada; o corpo so aparece ali.
-  - Cavaleiro espectral sem o clipe form (a pluma aparecia de repente): idle com alpha continuo.
   - Sentinela: plinto na BEIRA (`at = "side"`), desce e salta para o centro como o espantalho.
   - Troll: `sit = { clip, stand, inset }` (`sitFlank`): sentado/agachado ao lado do monte (quadro 0 do emerge ate a arte
     entregar `sit`), na parada levanta (35 % do assentamento), anda ao centro e ruge no `stop`. Lado fixo pela pose da arte:

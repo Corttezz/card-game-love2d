@@ -66,7 +66,7 @@ E.BY_ID = {
         glow = { 0.4, 0.8, 1.0 },
         fx = { mid = { "dust", "shake1" }, stop = { "dust", "shake2", "light" } },
         sfx = { mid = { "entrance_rune_golem_mid", "sceneStoneThud" }, stop = { "entrance_rune_golem_stop", "colossusAssemble", "bossRuneIgnite", "impactArcane" } } },
-    spectral_knight = { kind = "condensar", clips = {}, extra = 1, settle = 0,
+    spectral_knight = { kind = "condensar", clips = { "form" }, extra = 1, settle = 0,
         lantern = { 1.0, 0.85, 0.5 },
         fx = { stop = { "light" } },
         sfx = { form = { "entrance_spectral_knight_stop", "sceneStoneThud" } } },
