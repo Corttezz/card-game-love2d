@@ -84,3 +84,14 @@ In the road scene the enemy takes up about 15% of the height: in the edit it get
 - **Transitions:** `tr = {type = dissolve|flash|glitch|zoom, d}` per segment, plus beat punches (`punches`) in `trailer_v3.py`. The owner rejected dry cuts.
 - **Music:** the owner prefers T4 (ACE-Step, `build/trailer/music/trailer_T4.wav`, 100 BPM; beats at 4.77 + 0.6k of the track; drop at 59.91). Do NOT use the game's music in the trailer (tested in v5 and rejected). Cut on the beat.
 - The final boss (Eclipse Queen) never appears in the trailer.
+
+## Round four (21/Oct, v7): the owner's point-by-point review of v6
+
+Design in `docs/steam/trailer-v7-design.md`. What changed in the tools:
+
+- **The bezel is sacred.** Any whole-frame zoom (punches, the `zoom` transition) cut the game's CRT frame and the owner saw it at once. `tools/trailer_bezel.py` builds `build/trailer/brand/bezel_mask.png` + `bezel_ring.png` from pixels that are identical across six very different frames; `keep_bezel()` in `trailer_v3.py` pastes the ring back after every effect (`"bezel": True` in the cut, `bezel=False` on the TV-off `poweron` shot). The 4K Higgsfield halls go under the same ring, so the TV never disappears.
+- **Impact inside the screen, not outside:** `hits` (times from the audio log) do a short brightness pulse + 5 px shake (`hit_fx`), `punch` is 0.03 at most. No more outer zoom.
+- **Text in-world:** overlay kind `rune` (noise-threshold dissolve, chroma shift, embers) over the footage. Black quote cards and all PLACEHOLDER copy are gone; copy is the game's promise.
+- **Beat grid from the log:** the cut reads `audio.jsonl` (`events()`/`first()`/`impacts()`) to anchor segments on `buttonClick`, `castleGateOpen`, `bossRevealSting`, and the music offset is derived from the plan (`OFFSET = DROP - plan_t(REVEAL)`), so the drop lands on the boss name whatever the edit before it. Combat speed in the recorder (`CombatBeats.speed`, a real game option: `0.72` for the deck block, `0.54` for the boss) makes impacts land ~1 beat apart. Note: `speed` MULTIPLIES the holds, so < 1 is faster.
+- **One music, no stitch:** T4 plays whole from offset ~18.6 s; its silence covers the door, the drop is the reveal, and its natural end (69.5 s) is the last blow. The owner called the v6 switch to the T1 tail "quebrada".
+- **No death:** the boss shot `boss5` records the entrance and two fast turns, never the kill. Jokers are objects (Rune of Power, Sage's Gem, Winter Aegis): the owner rejected the face jokers (Eclipse Halo, Blade Rain, Vampire Lord). The arsenal is six object cards via `TRAILER_INSPECT`; the Seer's Reliquary pack and the collection grid are out.

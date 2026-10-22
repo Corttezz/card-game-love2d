@@ -369,7 +369,7 @@ local BUILDS = {
         deck = { "mage_fireball", "mage_meteor_strike", "mage_ball_lightning", "mage_lightning",
                  "mage_twin_bolts", "mage_blizzard", "mage_fireball", "mage_frost_nova",
                  "mage_zap", "mage_magic_barrier", "mage_flame_tongue", "mage_arcane_torrent" },
-        jokers = { "joker_boss_eclipse", "joker_combo_volley", "joker_003" },
+        jokers = { "mage_rune_of_power", "mage_sages_gem", "joker_boss_winter" },
     },
     warrior = {
         deck = { "warrior_immolate", "warrior_colossus_blow", "warrior_twin_strike",
@@ -1226,6 +1226,65 @@ function SHOTS.cards_fast()
     wait(0.5)
     shotEnd()
     forceEnemy(nil)
+    closeBattle()
+    moodOff()
+end
+
+local function fastTurns(turns, speed, selectSecs)
+    local CheatMode = require("src.systems.CheatMode")
+    local CB = require("src.systems.CombatBeats")
+    local old = CB.speed
+    CB.speed = speed or 1
+    for _ = 1, turns do
+        if state() ~= "playing" then break end
+        local g = game()
+        if not g or not g.enemy or g.enemy.health <= 0 then break end
+        if not CheatMode.combatReady(true) then waitPlayerTurn(20) end
+        g.player.mana = 5
+        local cards = pickPlay(attackFirst)
+        for _, c in ipairs(cards) do selectCard(c, selectSecs or 0.22) end
+        wait(0.15)
+        pressPlay()
+        wait(0.4)
+        waitPlayerTurn(25)
+    end
+    CB.speed = old
+end
+
+function SHOTS.deck()
+    local CheatMode = require("src.systems.CheatMode")
+    if not run() then toMenu() newRun("mage") end
+    moodOn()
+    CheatMode.goToAct(2, false)
+    wait(1.5)
+    forceEnemy(os.getenv("TRAILER_DECK_ENEMY") or "spectral_knight")
+    CheatMode.jumpTo("elite")
+    wait(45, function() return state() == "playing" and CheatMode.combatReady(true) end)
+    shotBegin("deck")
+    wait(0.4)
+    fastTurns(3, tonumber(os.getenv("TRAILER_DECK_SPEED") or "0.72"), 0.2)
+    wait(0.8)
+    shotEnd()
+    forceEnemy(nil)
+    closeBattle()
+    moodOff()
+end
+
+function SHOTS.boss5()
+    local CheatMode = require("src.systems.CheatMode")
+    if not run() then toMenu() newRun("mage") end
+    moodOn()
+    CheatMode.goToAct(1, true)
+    shotBegin("boss5")
+    wait(60, function()
+        local r = run()
+        return state() == "playing" and r and r.currentNode and r.currentNode.type == "boss"
+            and CheatMode.combatReady(true)
+    end)
+    wait(0.6)
+    fastTurns(tonumber(os.getenv("TRAILER_BOSS_TURNS") or "2"), tonumber(os.getenv("TRAILER_BOSS_SPEED") or "0.54"), 0.22)
+    wait(2.5)
+    shotEnd()
     closeBattle()
     moodOff()
 end

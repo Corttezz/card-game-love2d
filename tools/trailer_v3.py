@@ -357,12 +357,115 @@ def endcard(t, dur, tagline, cta, bg=None):
     return scanlines(out, 0.10)
 
 
+_bezel = {}
+
+
+def bezel_assets():
+    if "m" not in _bezel:
+        mp = os.path.join(BRAND, "bezel_mask.png")
+        rp = os.path.join(BRAND, "bezel_ring.png")
+        if os.path.exists(mp) and os.path.exists(rp):
+            m = np.asarray(Image.open(mp).convert("L").resize((W, H), Image.NEAREST)) > 127
+            ring = np.asarray(Image.open(rp).convert("RGB").resize((W, H), Image.NEAREST))
+            _bezel["m"] = (m[:, :, None], ring)
+        else:
+            _bezel["m"] = None
+    return _bezel["m"]
+
+
+def keep_bezel(im):
+    ba = bezel_assets()
+    if not ba:
+        return im
+    m, ring = ba
+    a = np.asarray(im)
+    return Image.fromarray(np.where(m, ring, a))
+
+
+def hit_fx(im, tt, hits):
+    best = None
+    for h in hits:
+        dt = tt - h
+        if 0 <= dt < 0.3 and (best is None or dt < best):
+            best = dt
+    if best is None:
+        return im
+    k = math.exp(-best * 14)
+    a = np.asarray(im).astype(np.int16)
+    a = (a + int(70 * k)).clip(0, 255).astype(np.uint8)
+    out = Image.fromarray(a)
+    amp = 5 * K * math.exp(-best * 9)
+    if amp >= 1:
+        out = shake(out, tt, amp)
+    return out
+
+
+_noise = {}
+
+
+def rune_noise(key):
+    if key not in _noise:
+        rng = np.random.default_rng(abs(hash(key)) % (2 ** 32))
+        n = rng.random((H // 8, W // 8)).astype(np.float32)
+        img = Image.fromarray((n * 255).astype(np.uint8), "L").resize((W, H), Image.BILINEAR)
+        img = img.filter(ImageFilter.GaussianBlur(3 * K))
+        _noise[key] = np.asarray(img).astype(np.float32) / 255.0
+    return _noise[key]
+
+
+def embers(tt, key, y0, y1, n=36):
+    lay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(lay)
+    rng = np.random.default_rng(abs(hash(key)) % (2 ** 32))
+    xs = rng.random(n)
+    ph = rng.random(n)
+    sp = 0.4 + rng.random(n) * 0.8
+    for i in range(n):
+        u = ((tt * sp[i] * 0.25) + ph[i]) % 1.0
+        x = int((xs[i] + 0.03 * math.sin(tt * 2 + ph[i] * 9)) * W) % W
+        y = int(y1 - u * (y1 - y0))
+        a = int(200 * (1 - u) * min(1, u * 6))
+        s = 2 * K if ph[i] > 0.5 else 3 * K
+        d.rectangle([x, y, x + s, y + s], fill=(255, 170 + int(60 * ph[i]), 60, a))
+    return lay
+
+
+def rune_caption(ov, lt, tt):
+    lay = layer_caption(ov["text"], ov.get("pos", "low"), ov.get("scale", 5), ov.get("sub"))
+    fin = ov.get("fade", 0.45)
+    dur = ov["dur"]
+    u = min(1.0, lt / fin) if fin else 1.0
+    v = min(1.0, (dur - lt) / fin) if fin else 1.0
+    key = ("rn", ov["text"])
+    noise = rune_noise(key)
+    alpha = np.asarray(lay.getchannel("A")).astype(np.float32) / 255.0
+    thr = u * 1.15 - 0.15
+    reveal = np.clip((thr - noise) / 0.12, 0, 1)
+    out_thr = v * 1.15 - 0.15
+    hide = np.clip((out_thr - noise) / 0.12, 0, 1)
+    a = (alpha * reveal * hide * 255).astype(np.uint8)
+    rgb = np.asarray(lay.convert("RGB"))
+    res = Image.fromarray(np.dstack([rgb, a]), "RGBA")
+    if u < 1.0:
+        res = Image.merge("RGBA", (*chroma(res.convert("RGB"), int(6 * (1 - u)) * K).split(), res.getchannel("A")))
+    bb = lay.getbbox()
+    if bb:
+        em = embers(tt, key, bb[1] - 40 * K, bb[3] + 40 * K)
+        ea = em.getchannel("A").point(lambda p: int(p * min(u, v)))
+        em.putalpha(ea)
+        res = Image.alpha_composite(res, em)
+    return res
+
+
 def apply_overlays(im, tt, overlays):
     for ov in overlays:
         if not (ov["t"] <= tt < ov["t"] + ov["dur"]):
             continue
         lt = tt - ov["t"]
         kind = ov.get("kind", "caption")
+        if kind == "rune":
+            im = Image.alpha_composite(im.convert("RGBA"), rune_caption(ov, lt, tt)).convert("RGB")
+            continue
         if kind == "caption":
             lay = layer_caption(ov["text"], ov.get("pos", "low"), ov.get("scale", 5), ov.get("sub"))
         elif kind == "label":
@@ -428,11 +531,12 @@ def transition(prev, cur, u, kind, tt):
         if u < 0.35:
             return Image.blend(prev, white, (u / 0.35) * 0.9)
         return Image.blend(white, cur, min(1, (u - 0.35) / 0.65) * 0.9 + 0.1)
-    if kind == "glitch":
+    if kind in ("glitch", "glitch_soft"):
         base = prev if u < 0.5 else cur
         amt = 1 - abs(u - 0.5) * 2
-        im = vhs_noise(tt, seed=int(tt * 7), base=base, amount=0.85 * amt)
-        return chroma(im, int(10 * amt) * max(1, K))
+        top = 0.85 if kind == "glitch" else 0.45
+        im = vhs_noise(tt, seed=int(tt * 7), base=base, amount=top * amt)
+        return chroma(im, int((10 if kind == "glitch" else 5) * amt) * max(1, K))
     if kind == "zoom":
         a = zoom_img(prev, 1 + 0.35 * e)
         b = zoom_img(cur, 1.25 - 0.25 * e)
@@ -440,12 +544,12 @@ def transition(prev, cur, u, kind, tt):
     return cur
 
 
-def punch_at(tt, punches):
+def punch_at(tt, punches, amt=0.045):
     z = 1.0
     for p in punches:
         dt = tt - p
         if 0 <= dt < 0.45:
-            z = max(z, 1 + 0.045 * math.exp(-dt * 9))
+            z = max(z, 1 + amt * math.exp(-dt * 9))
     return z
 
 
@@ -454,6 +558,8 @@ def render(spec, out_mp4):
     starts, total = plan(edl)
     overlays = [dict(o, t=resolve(o["t"], starts)) for o in spec.get("overlays", [])]
     punches = [resolve(p, starts) for p in spec.get("punches", [])]
+    hits = [resolve(h, starts) for h in spec.get("hits", [])]
+    punch_amt = spec.get("punch", 0.045)
     enc = subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24",
                             "-s", "%dx%d" % (W, H), "-r", str(FPS), "-i", "-",
                             "-c:v", "libx264", "-preset", "slow", "-crf", "14", "-pix_fmt", "yuv420p",
@@ -498,9 +604,11 @@ def render(spec, out_mp4):
                 pf = last if tail == "still" else next(tail, last)
                 im = transition(pf, im, lt / tr["d"], tr.get("type", "dissolve"), tt)
             if punches:
-                pz = punch_at(tt, punches)
+                pz = punch_at(tt, punches, punch_amt)
                 if pz > 1.0005:
                     im = zoom_img(im, pz)
+            if hits and kind == "clip":
+                im = hit_fx(im, tt, hits)
             if kind == "clip":
                 fx = seg.get("fx", {})
                 if fx.get("flash_in") and lt < fx["flash_in"]:
@@ -522,6 +630,8 @@ def render(spec, out_mp4):
                 if fx.get("chroma"):
                     im = chroma(im, fx["chroma"])
             im = apply_overlays(im, tt, overlays)
+            if spec.get("bezel") and kind == "clip" and seg.get("bezel", not seg["src"].startswith("brand:")):
+                im = keep_bezel(im)
             if spec.get("frame") and not seg.get("noframe"):
                 im = in_frame(im)
             if spec.get("glass") and "src" in seg and not seg["src"].startswith("brand:"):
@@ -610,6 +720,9 @@ def mix_audio(spec, starts, total):
             allow = seg.get("sfx_allow")
             if allow and not re.search(allow, code):
                 continue
+            for rx, db in (spec.get("sfx_boost") or {}).items():
+                if re.search(rx, code):
+                    vol *= 10 ** (db / 20)
             if not allow and SFX_BLOCK.search(code):
                 continue
             if e.get("group") == "ambient" and seg.get("ambient", 1.0) <= 0:
