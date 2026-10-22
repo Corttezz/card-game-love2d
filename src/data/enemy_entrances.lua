@@ -16,6 +16,7 @@ E.CLIPS = {
     walk = true, charge = true, emerge = true, awaken = true, swoop = true, land = true,
     form = true, trot = true, howl = true, hop = true, crawl = true, assemble = true, descend = true,
     roar = true, rear = true, gaze = true, spread = true, rise = true, sit = true, stand = true,
+    laugh = true, cackle = true,
 }
 
 E.ANCHOR_DIR = "assets/sprites/world/anchors/"
@@ -115,7 +116,8 @@ E.BY_ID = {
     glacier_knight = { kind = "andar", clips = { "walk" }, extra = 2, settle = 0.8, steps = 3, fogbank = true,
         fx = { step = { "frost", "snow", "shake1" }, stop = { "frost", "shake1" } },
         sfx = { step = { "entrance_glacier_knight_step", "sceneStoneThud" }, stop = { "entrance_glacier_knight_stop", "sceneStoneThud" } } },
-    frost_troll = { kind = "flanco", clips = { "emerge" }, extra = 3, settle = 2.5, side = "left", sit = { clip = "sit", stand = "stand", inset = 0.85 },
+    frost_troll = { kind = "flanco", clips = { "stand", "walk" }, extra = 3, settle = 3, side = "left",
+        sit = { clip = "sit", stand = "stand", walk = "walk", inset = 0.85 },
         anchor = { name = "snowmound", at = "side" },
         fx = { start = { "snow", "shake2" }, stop = { "snow", "shake1" } },
         sfx = { start = { "entrance_frost_troll_start", "bossFrostShatter", "impactIce" }, stop = { "entrance_frost_troll_stop", "enemyBuffRoar" } } },
@@ -136,7 +138,7 @@ E.BY_ID = {
         anchor = { name = "pool", at = "stage" },
         fx = { rise = { "splash" }, stop = { "splash" } },
         sfx = { rise = { "entrance_leech_horror_rise", "impactPoison" } } },
-    mire_hag = { kind = "andar", clips = { "walk" }, extra = 2, settle = 1.2, steps = 2, stepSfx = { "sceneRustle" },
+    mire_hag = { kind = "andar", clips = { "walk", "cackle" }, stopClip = "cackle", extra = 2.5, settle = 1.5, steps = 2, stepSfx = { "sceneRustle" },
         lantern = { 0.6, 1.0, 0.5 }, wisps = 5, dimTravel = true, flash = { 0.45, 0.9, 0.4 }, flashK = 0.18,
         fx = { step = { "splash", "grass" }, stop = { "splash", "gust" } },
         sfx = { stop = { "entrance_mire_hag_stop", "sceneRustle" } } },
@@ -164,7 +166,7 @@ E.BY_ID = {
         flash = { 0.85, 0.05, 0.08 }, flashK = 0.3,
         fx = { start = { "dim" }, stop = { "blood", "dark", "flourish", "gust", "undim" } },
         sfx = { start = { "bossWingPass" }, stop = { "entrance_blood_duke_stop", "bossWingPass", "impactDark" } } },
-    dullahan = { kind = "andar", clips = { "walk" }, extra = 2, settle = 1, steps = 3, trail = "ghostfire", stepSfx = { "sceneStoneThud" },
+    dullahan = { kind = "andar", clips = { "walk", "laugh" }, stopClip = "laugh", extra = 2.5, settle = 1.5, steps = 3, trail = "ghostfire", stepSfx = { "sceneStoneThud" },
         glow = { 0.4, 1.0, 0.5 }, flash = { 0.55, 0.3, 0.95 }, flashK = 0.22,
         fx = { step = { "dust", "shake1" }, stop = { "ghostfire", "light" } },
         sfx = { stop = { "entrance_dullahan_stop", "impactDark" } } },

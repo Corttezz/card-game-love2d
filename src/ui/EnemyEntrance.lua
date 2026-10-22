@@ -891,7 +891,7 @@ function EE.begin(enc, opts)
         S.clips[name] = loadClip(id, name)
     end
     if spec.sit then
-        for _, name in ipairs({ spec.sit.clip, spec.sit.stand }) do
+        for _, name in ipairs({ spec.sit.clip, spec.sit.stand, spec.sit.walk }) do
             if name and SpriteAnimation.exists(id, name, "south") then S.clips[name] = loadClip(id, name) end
         end
     end
@@ -969,10 +969,16 @@ function K.andar(S, dt)
     local f = 1 - (1 - u) * (1 - u)
     S.pose.relOff = D * (1 - f)
     local cyc = legCycles(S, D) * f
+    local stopClip = spec.stopClip and S.clips[spec.stopClip]
     if walk and u < 1 then
         S.img = loopFrame(walk, cyc)
         S.used.walk = true
         S.view.currentFrame = 1
+    elseif stopClip and S.stopped then
+        S.img = clipFrame(stopClip, S.sKL)
+        S.used[spec.stopClip] = true
+        S.view.currentFrame = 1
+        if S.sKL >= 1 then S.endFrame1 = true end
     elseif walk then
         S.img = idleFrame1(S)
         S.endFrame1 = true
@@ -1316,7 +1322,7 @@ function K.condensar(S, dt)
     end
 end
 
-EE.SIT_STAND = 0.35
+EE.SIT_STAND = 0.5
 
 local function sitFlank(S, dt)
     local spec = S.spec
@@ -1353,12 +1359,20 @@ local function sitFlank(S, dt)
         end
         return
     end
-    S.img = idleFrame1(S)
-    S.endFrame1 = true
     local m = clamp01((k - EE.SIT_STAND) / (1 - EE.SIT_STAND))
     local me = easeInOut(m)
     S.sideFrac = 1 - me
-    walkFeel(S, 6 * m * (1 - m), legCycles(S, spec.flankDist or 4) * me)
+    local cyc = legCycles(S, spec.flankDist or 4) * me
+    local wc = sit.walk and S.clips[sit.walk]
+    if wc and m < 1 then
+        S.img = loopFrame(wc, cyc)
+        S.used[sit.walk] = true
+        S.view.currentFrame = 1
+    else
+        S.img = idleFrame1(S)
+        S.endFrame1 = true
+    end
+    walkFeel(S, 6 * m * (1 - m), wc and cyc or nil)
     if m >= 1 then
         S.sideFrac = 0
         pick(S, "stop")

@@ -153,9 +153,12 @@ Design: `docs/superpowers/specs/2026-10-22-entradas-inimigos-design.md`. Pedido 
     sobre os pixels do proprio quadro, `EE.fragments`) que rolam das bordas girando em passos de 90 graus e se encaixam
     exatamente no quadro 0 na parada; o corpo so aparece ali.
   - Sentinela: plinto na BEIRA (`at = "side"`), desce e salta para o centro como o espantalho.
-  - Troll: `sit = { clip, stand, inset }` (`sitFlank`): sentado/agachado ao lado do monte (quadro 0 do emerge ate a arte
-    entregar `sit`), na parada levanta (35 % do assentamento), anda ao centro e ruge no `stop`. Lado fixo pela pose da arte:
-    troll vem da esquerda, lobo e crocodilo da direita.
+  - Troll: `sit = { clip, stand, walk, inset }` (`sitFlank`): sentado de pernas cruzadas ao lado do monte (quadro 0 do
+    `stand` da frente de arte; `sit` se um dia existir), na parada levanta e ruge no `stand` (50 % do assentamento), anda
+    ao centro com o `walk` pela distancia e o `stop` toca o rugido. Lado fixo pela pose da arte: troll vem da esquerda,
+    lobo e crocodilo da direita.
+  - `stopClip` (andar): clipe tocado no assentamento depois da caminhada: `laugh` do dullahan (ergue a cabeca e ri),
+    `cackle` da bruxa (gargalha de mao erguida).
   - Cavaleiro da geleira refeito (`fogbank`): nevasca grossa na viagem, silhueta escura que ganha cor e opacidade andando,
     rodamoinho de geada e grama cutucada, 3 passos com geada e tremor, nevasca afina na parada e fica uma nevoa de geada.
   - Bruxa: `wisps` (fogos-fatuos em pixel, aditivo, orbitando o corpo, `EE.drawOver` depois do corpo) que mergulham na mao
