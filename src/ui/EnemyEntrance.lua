@@ -1246,7 +1246,7 @@ function K.mergulho(S, dt)
         S.view.currentFrame = 1
         if d >= 1 then S.endFrame1 = true end
     elseif swoop and not landing and chain then
-        S.img = clipFrame(swoop, d / landAt)
+        S.img = spec.swoopLoop and loopFrame(swoop, (S.t - u0) * 1.5) or clipFrame(swoop, d / landAt)
         S.used[S.clips.swoop and "swoop" or "descend"] = true
         S.view.currentFrame = 1
     elseif swoop and not landing then

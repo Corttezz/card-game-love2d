@@ -174,7 +174,7 @@ Design: `docs/superpowers/specs/2026-10-22-entradas-inimigos-design.md`. Pedido 
     (`EE.skipCard`). Corpo 15 % maior (`EE.sizeK`: billboard, batalha, sombra e HUD juntos); cavaleiro da geleira +10 %.
   - **Cadeia de clipes** (`chain = true`, contrato com a frente de arte): `clips` ordenada, so o ultimo termina no idle 0 e
     `last(i) == first(i+1)` (trava). `chainFrame` toca a cadeia por fase; no mergulho com cadeia o 1o clipe toca UMA vez no
-    ar, o pouso comeca em 60 % e o toque no chao em 70 % (beat `touch`).
+    ar (em laco com `swoopLoop = true`, voo loopavel da harpia e do morcego), o pouso comeca em 60 % e o toque no chao em 70 % (beat `touch`).
 
 ## Ancoras
 - Prop `kind = "anchor"` em `WorldRoad._props` criado no `begin` em `stopZ + BATTLE_REL + 0.25` (atras do bicho na
