@@ -1082,10 +1082,12 @@ moodOn = function()
     S.night = tonumber(os.getenv("TRAILER_NIGHT") or "1") or 1
     S.weather = tonumber(os.getenv("TRAILER_WEATHER") or "0.92") or 0.92
     require("src.ui.WorldRoad").hideForkLabels = true
+    require("src.ui.BossCinematic").hideSkipHint = true
 end
 
 moodOff = function()
     S.night = nil
+    require("src.ui.BossCinematic").hideSkipHint = nil
     require("engine.WeatherEngine").setProgressOverride(nil)
 end
 
@@ -1476,6 +1478,118 @@ toMenu = function()
     wait(2, function() return state() ~= "boot" end)
     key("return")
     wait(8, function() return state() == "menu" end)
+end
+
+local function logMark(code, extra)
+    logAudio("mark", code, extra)
+end
+
+local function tierOf(id)
+    local R = require("src.data.enemies").ROSTER
+    for act = 1, 6 do
+        for _, nt in ipairs({ "battle", "elite", "mini_boss" }) do
+            for _, eid in ipairs(R[act][nt] or {}) do
+                if eid == id then return act, nt end
+            end
+        end
+    end
+end
+
+local function freshRun(class)
+    if run() then dropRun() end
+    if state() ~= "menu" then toMenu() end
+    newRun(class)
+end
+
+local function settleAct(act)
+    local CheatMode = require("src.systems.CheatMode")
+    local WorldRoad = require("src.ui.WorldRoad")
+    if run().actNumber ~= act then
+        CheatMode.goToAct(act, false)
+        wait(1.0)
+    end
+    wait(15, function() return WorldRoad.isPrewarmed(WorldRoad._biomeIndex) end)
+    wait(0.5)
+end
+
+function SHOTS.entrances()
+    local CheatMode = require("src.systems.CheatMode")
+    local WorldRoad = require("src.ui.WorldRoad")
+    local ER = require("src.ui.EnemyRenderer")
+    freshRun(os.getenv("TRAILER_CLASS") or "warrior")
+    moodOn()
+    local ids = os.getenv("TRAILER_ENTRANCES")
+        or "cursed_scarecrow,harvest_reaper,rune_golem,storm_griffin,hellhound,obsidian_sentinel,ice_wyrm,frost_troll,mire_hag,spore_mother,blood_duke,fallen_angel"
+    for id in ids:gmatch("[^,]+") do
+        local act, nt = tierOf(id)
+        if act then
+            settleAct(act)
+            forceEnemy(id)
+            CheatMode.jumpTo(nt)
+            wait(15, function() return WorldRoad.isTraveling() end)
+            worldOnly(true)
+            wait(0.05)
+            shotBegin("entr_" .. id)
+            logMark("travel", { act = act, node = nt })
+            wait(30, function() return not WorldRoad.isTraveling() end)
+            logMark("handoff")
+            wait(10, function() return not ER.isArriving() end)
+            logMark("arrived")
+            wait(1.5)
+            shotEnd()
+            worldOnly(false)
+            forceEnemy(nil)
+            closeBattle()
+        end
+    end
+    moodOff()
+end
+
+function SHOTS.deck8()
+    local CheatMode = require("src.systems.CheatMode")
+    local WorldRoad = require("src.ui.WorldRoad")
+    freshRun(os.getenv("TRAILER_DECK_CLASS") or "rogue")
+    moodOn()
+    local id = os.getenv("TRAILER_DECK_ENEMY") or "pit_brute"
+    local act, nt = tierOf(id)
+    settleAct(act or 3)
+    forceEnemy(id)
+    CheatMode.jumpTo(nt or "elite")
+    wait(15, function() return WorldRoad.isTraveling() end)
+    wait(0.05)
+    shotBegin("deck8")
+    logMark("travel")
+    wait(30, function() return not WorldRoad.isTraveling() end)
+    logMark("handoff")
+    wait(45, function() return state() == "playing" and CheatMode.combatReady(true) end)
+    logMark("ready")
+    wait(0.4)
+    fastTurns(tonumber(os.getenv("TRAILER_DECK_TURNS") or "2"), tonumber(os.getenv("TRAILER_DECK_SPEED") or "0.72"), 0.2)
+    wait(1.5)
+    shotEnd()
+    forceEnemy(nil)
+    closeBattle()
+    moodOff()
+end
+
+function SHOTS.boss8()
+    local CheatMode = require("src.systems.CheatMode")
+    freshRun(os.getenv("TRAILER_BOSS_CLASS") or "warrior")
+    moodOn()
+    CheatMode.goToAct(tonumber(os.getenv("TRAILER_BOSS_ACT") or "1"), true)
+    shotBegin("boss8")
+    wait(60, function()
+        local r = run()
+        return state() == "playing" and r and r.currentNode and r.currentNode.type == "boss"
+            and CheatMode.combatReady(true)
+    end)
+    logMark("ready")
+    wait(0.6)
+    fastTurns(tonumber(os.getenv("TRAILER_BOSS_TURNS") or "2"), tonumber(os.getenv("TRAILER_BOSS_SPEED") or "0.54"), 0.22)
+    wait(2.5)
+    shotEnd()
+    closeBattle()
+    moodOff()
 end
 
 function M.run(which)
