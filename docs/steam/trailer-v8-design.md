@@ -27,20 +27,27 @@ Regravacao do jogo atual (entradas por criatura, estados visuais, estradas refei
 | 0,0 a 3,0 | | TV liga (som da TV + ambiente, SEM musica) | `poweron` 30 a 210 |
 | 3,0 | 16,0 | musica entra (fade 0,6 s) sobre a estrada | `poweron` 210+ |
 | 4,0 | 17,00 | castelo + encruzilhada, SIX ACTS | `fork_a1` 100+ |
-| 7,5 | 20,50 | estrada a noite 1,5x | `night_a1` |
-| 11,0 a 20,6 | 23,99 / 26,11 / 29,17 / 31,40 | encruzilhadas atos 2 a 5 | `fork_a2..a5` |
-| 20,6 | 33,60 drop 1 | grifo da tempestade (relampago, mergulho, pouso) | `entr_storm_griffin` |
-| 25,6 | 38,62 | cao infernal (investida, derrapada) | `entr_hellhound` |
-| 27,9 | 40,85 | serpente de gelo (sai do monte, ergue, sopro) | `entr_ice_wyrm` |
-| 31,2 | 44,20 | anjo caido (desce, pousa em 45,74) | `entr_fallen_angel` |
-| 35,0 | 48,03 | ladino joga: clique no grave, golpes em 48,57 / 49,5 / 50,5, bruto envenenado | `deck8` 1,17x |
-| 39,6 | 52,55 | porta: castleGateOpen EM 53,91 (+7 dB), silencio da faixa, entrada do rei 1,25x | `boss8` |
+| 6,5 | 19,50 | cartas logo de cara: mao dada no salao de lava, ladino escolhe, JOGAR no grave 23,99, 3 golpes (26,1 / 26,5), bruto envenenado; BUILD A LIVING DECK | `deck8` 561 a 1141 |
+| 16,2 / 18,4 | 29,17 / 31,40 | encruzilhadas dos atos 2 e 4 | `fork_a2`, `fork_a4` |
+| 20,6 | 33,60 drop 1 | os 5 saloes do Higgsfield, um por grave (33,60 / 34,61 / 35,24 / 36,67 / 38,62), nome do chefe em cada um | 4K hall1..5 |
+| 26,4 | 39,43 | grifo da tempestade (relampago no corte, mergulho, pouso); YOUR CARDS DECIDE WHAT SURVIVES | `entr_storm_griffin` |
+| 30,4 | 43,42 | anjo caido (pousa no grave 45,74) | `entr_fallen_angel` |
+| 32,7 | 45,74 | serpente de gelo (sai do monte, ergue, sopro) | `entr_ice_wyrm` |
+| 35,0 / 37,5 | 48,03 / 50,54 | duas telas pretas com frase entre aspas (sem autor) | `quote` |
+| 39,8 | 52,83 | porta: castleGateOpen EM 53,91 (+6 dB), silencio da faixa, entrada do rei 1,25x; EVERY BOSS IS A PUZZLE | `boss8` |
 | 46,9 | 59,94 drop 2 | nome do chefe | `boss8` sting |
-| 48,2 / 49,1 | 61,20 / 62,11 | saloes lich e tirano | 4K |
-| 51,8 | 64,80 | luta: 3 golpes em 66,00 / 66,91 / 68,17 | `boss8` turno 1 |
-| 55,4 | 68,40 | preto + glitch, logo com sons (vortex, 8 raios, carga, impacto, letras, varredura, WISHLIST) | `brand:logo_sting` |
+| 48,2 | 61,20 | luta sem corte: cartas dadas no salao, JOGAR, 3 golpes em 66,00 / 66,91 / 68,17 | `boss8` 1160 a 1580 |
+| 55,2 | 68,20 | preto + glitch, logo com sons, WISHLIST ON STEAM | `brand:logo_sting` |
 
 Total 62 s.
+
+## Frases das telas pretas
+
+Nao sao depoimentos de ninguem (FTC/Steam: nada de citacao inventada). Sao frases do proprio jogo entre aspas, sem autor, como o dono pediu: "Two cards, one road. Everything else is earned." e "The castle never moves. You do." Trocar por citacoes reais de playtesters quando existirem, com nome.
+
+## O som da porta (v5 a v8)
+
+O filtro `sfx_allow` do trecho do chefe procurava `gate` em minusculas e o codigo do jogo e `castleGateOpen`: o som era descartado antes de qualquer boost, em todas as versoes. Agora o regex aceita `[gG]ate|[dD]oor`. Conferencia: correlacao do arquivo `castle-gate-open.mp3` com o audio do mp4 final no instante do portao.
 
 ## Gravacao
 

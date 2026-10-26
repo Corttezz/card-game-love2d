@@ -10,9 +10,9 @@ DROP2 = 59.94
 END_P = 68.20
 
 AMB = r"^wx:|^pl:|^amb|scene|bootTvPowerOn"
-CARD_SFX = r"card|impact|sword|armor|joker|combo|effect|orb|seal|reveal|rare|flip|holo|materialize|strength|debuff|heal|enemy|hurt|poison|entrance_|^pl:|^wx:|scene"
+CARD_SFX = r"card|impact|sword|armor|joker|combo|effect|orb|seal|reveal|rare|flip|holo|materialize|strength|debuff|heal|enemy|hurt|poison|entrance_|sting_|^pl:|^wx:|scene"
 ENTR_SFX = r"entrance_|sting_|crow|^wx:|^pl:|scene|enemy|wing|land|roar|thunder|lightning|strike|rustle|stone|howl|cackle|laugh|hop|splash|ice|frost|snow|bat|blood|fire|ember|hiss|growl|impact"
-BOSS_SFX = r"crow|boss|gate|door|impact|enemy|roar|wing|blink|feather|land|reveal|^pl:|^wx:|card|combo|sword|joker|orb|heal|debuff|burn|fire|scene"
+BOSS_SFX = r"crow|boss|[gG]ate|[dD]oor|impact|enemy|roar|wing|blink|feather|land|reveal|^pl:|^wx:|card|combo|sword|joker|orb|heal|debuff|burn|fire|scene"
 
 SRC = os.environ.get("TRAILER_SRC") or os.path.join(os.environ.get("APPDATA", ""), "LOVE", "card-game-trailer-v8", "trailer")
 
@@ -78,8 +78,6 @@ edl = [c("poweron", 30, 210, sfx_allow=AMB, ambient=1.0, bezel=False)]
 WORLD = len(edl)
 edl.append(c("poweron", 210, 210 + nf(17.00 - P0), sfx_allow=AMB, ambient=1.0))
 
-cuts_p = []
-
 
 def add(src, p_from, p_to, a=None, end=None, speed=1.0, fps=60.0, **kw):
     n = nf(p_to - p_from, speed, fps)
@@ -89,21 +87,19 @@ def add(src, p_from, p_to, a=None, end=None, speed=1.0, fps=60.0, **kw):
     if speed != 1.0:
         seg["speed"] = speed
     edl.append(seg)
-    cuts_p.append(p_from)
     return len(edl) - 1
 
-
-FORK1 = add("fork_a1", 17.00, 20.50, a=100, sfx_allow=AMB, ambient=1.6, tr=tr("dissolve", 0.4))
-ROAD = add("night_a1", 20.50, onset(23.99), a=60, speed=1.5, sfx_allow=AMB, ambient=2.2, tr=tr("dissolve", 0.6))
-ACTS = len(edl)
-FORK2 = add("fork_a2", onset(23.99), onset(26.11), a=100, sfx_allow=AMB, ambient=2.4, tr=tr("glitch_soft", 0.14))
-FORK3 = add("fork_a3", onset(26.11), onset(29.17), a=100, sfx_allow=AMB, ambient=2.4, tr=tr("glitch_soft", 0.14))
-FORK4 = add("fork_a4", onset(29.17), 31.40, a=150, sfx_allow=AMB, ambient=2.4, tr=tr("glitch_soft", 0.14))
-FORK5 = add("fork_a5", 31.40, DROP1, a=100, sfx_allow=AMB, ambient=2.4, tr=tr("glitch_soft", 0.14))
 
 def anchored(src, p_from, p_to, f_anchor, p_anchor, speed=1.0, **kw):
     a = f_anchor - nf(p_anchor - p_from, speed)
     return add(src, p_from, p_to, a=a, speed=speed, **kw)
+
+
+def quote(text, p_from, p_to, **kw):
+    seg = {"kind": "quote", "text": text, "source": " ", "dur": round(p_to - p_from, 3)}
+    seg.update(kw)
+    edl.append(seg)
+    return len(edl) - 1
 
 
 def beat(eid, code, default):
@@ -114,38 +110,52 @@ def emark(eid, code, default):
     return mark("entr_" + eid, code, default=default)
 
 
-E1 = anchored("entr_storm_griffin", DROP1, onset(38.62), emark("storm_griffin", "handoff", 627) + nf(0.5), onset(38.62),
-              sfx=1.1, ambient=1.2, sfx_allow=ENTR_SFX, tr=tr("flash", 0.2))
-E2 = anchored("entr_hellhound", onset(38.62), onset(40.85), beat("hellhound", "stop", 409), 40.85 - 0.6,
+FORK1 = add("fork_a1", 17.00, 19.50, a=100, sfx_allow=AMB, ambient=1.6, tr=tr("dissolve", 0.4))
+
+dclick = first("deck8", "buttonClick", after=mark("deck8", "ready"), default=830)
+dimp = impacts("deck8", dclick, dclick + 600)
+DECK = anchored("deck8", 19.50, onset(29.17), dclick, onset(23.99), sfx_allow=CARD_SFX, sfx=1.1, ambient=0.6,
+                tr=tr("dissolve", 0.5))
+dimp_seg = impacts("deck8", edl[DECK]["a"], edl[DECK]["b"])
+
+FORK2 = add("fork_a2", onset(29.17), 31.40, a=120, sfx_allow=AMB, ambient=2.4, tr=tr("glitch_soft", 0.14))
+FORK4 = add("fork_a4", 31.40, DROP1, a=150, sfx_allow=AMB, ambient=2.4, tr=tr("glitch_soft", 0.14))
+
+HALLS = len(edl)
+HALL_PLAN = [
+    ("hall1_carrion", DROP1, onset(34.61), 60, "CARRION KING"),
+    ("hall2_lich", onset(34.61), onset(35.24), 40, "TOWER LICH"),
+    ("hall3_tyrant", onset(35.24), 36.67, 30, "ABYSS TYRANT"),
+    ("hall4_ice", 36.67, onset(38.62), 40, "WINTER MONARCH"),
+    ("hall5_heart", onset(38.62), onset(39.43), 120, "ROT COLOSSUS"),
+]
+for k, (hid, pa, pb, fa0, _) in enumerate(HALL_PLAN):
+    add("4k:" + hid, pa, pb, a=fa0, fps=30.0, mute=True, tr=tr("flash" if k == 0 else "zoom", 0.16 if k == 0 else 0.1))
+hall_err = sum((s["b"] - s["a"]) / 30.0 for s in edl[HALLS:]) - (HALL_PLAN[-1][2] - DROP1)
+edl[-1]["b"] -= int(round(hall_err * 30))
+
+E1 = anchored("entr_storm_griffin", onset(39.43), onset(43.42), emark("storm_griffin", "handoff", 627) + nf(0.5), onset(43.42),
+              sfx=1.1, ambient=1.2, sfx_allow=ENTR_SFX, tr=tr("glitch_soft", 0.14))
+E2 = anchored("entr_fallen_angel", onset(43.42), onset(45.74), beat("fallen_angel", "start", 381) + nf(2.55), onset(45.74),
               sfx=1.1, ambient=1.2, sfx_allow=ENTR_SFX, tr=tr("glitch_soft", 0.12))
-E3 = anchored("entr_ice_wyrm", onset(40.85), onset(44.20), beat("ice_wyrm", "rise", 447), 40.85 + 1.0,
-              sfx=1.1, ambient=1.2, sfx_allow=ENTR_SFX, tr=tr("glitch_soft", 0.12))
-E4 = anchored("entr_fallen_angel", onset(44.20), onset(48.03), beat("fallen_angel", "start", 381) + nf(2.55), onset(45.74),
+E3 = anchored("entr_ice_wyrm", onset(45.74), onset(48.03), beat("ice_wyrm", "rise", 447), 45.74 + 0.4,
               sfx=1.1, ambient=1.2, sfx_allow=ENTR_SFX, tr=tr("glitch_soft", 0.12))
 
-dclick = first("deck8", "buttonClick", after=mark("deck8", "ready"), default=600)
-dimp = impacts("deck8", dclick, dclick + 600)
-DSP = 1.0
-if dimp:
-    DSP = max(0.8, min(1.3, ((dimp[0] - dclick) / 60.0) / (48.57 - 48.03)))
-DECK = anchored("deck8", onset(48.03), 52.55, dclick - 6, 48.03, speed=DSP, sfx_allow=CARD_SFX, ambient=0.5, tr=tr("glitch_soft", 0.12))
-dimp_seg = impacts("deck8", edl[DECK]["a"], edl[DECK]["b"])
+Q1 = quote("Two cards, one road. Everything else is earned.", onset(48.03), onset(50.54), tr=tr("glitch", 0.25))
+Q2 = quote("The castle never moves. You do.", onset(50.54), onset(52.83))
 
 gate = first("boss8", "castleGateOpen")
 sting = first("boss8", "bossRevealSting", after=gate)
 if sting <= gate:
     sting = gate + 451
 BSP = ((sting - gate) / 60.0) / (DROP2 - 53.91)
-DOOR = add("boss8", 52.55, DROP2, end=sting, speed=BSP, sfx_allow=BOSS_SFX, sfx=1.35, ambient=1.3, tr=tr("dissolve", 0.45))
-REVEAL = add("boss8", DROP2, 61.20, a=sting, sfx_allow=BOSS_SFX, ambient=1.0)
-HALLS = len(edl)
-add("4k:hall2_lich", 61.20, 62.11, a=40, fps=30.0, mute=True, tr=tr("zoom", 0.12))
-add("4k:hall3_tyrant", 62.11, 64.80, a=30, fps=30.0, mute=True, tr=tr("zoom", 0.12))
+DOOR = add("boss8", onset(52.83), DROP2, end=sting, speed=BSP, sfx_allow=BOSS_SFX, sfx=1.35, ambient=1.3, tr=tr("dissolve", 0.3))
+REVEAL = add("boss8", DROP2, onset(61.20), a=sting, sfx_allow=BOSS_SFX, ambient=1.0)
 fclicks = frames("boss8", "buttonClick", after=sting)
 fclick = fclicks[0] if fclicks else sting + 300
 fimp = impacts("boss8", fclick, fclick + 400)
-f_start = (fimp[0] if fimp else fclick + 35) - nf(66.00 - 64.80)
-FIGHT = add("boss8", 64.80, END_P, a=f_start, sfx_allow=BOSS_SFX, sfx=1.15, ambient=0.8, tr=tr("flash", 0.16))
+FIGHT = anchored("boss8", onset(61.20), END_P, fimp[0] if fimp else fclick + 26, onset(66.00),
+                 sfx_allow=BOSS_SFX, sfx=1.15, ambient=0.8)
 edl.append({"kind": "black", "dur": 0.3, "tr": tr("glitch", 0.3)})
 STING = len(edl)
 edl.append(c("brand:logo_sting", 0, 390, mute=True))
@@ -165,15 +175,15 @@ def frame_t(i, src_frame):
 
 
 overlays = [
-    {"kind": "rune", "t": seg_t(FORK1, 0.3), "dur": 3.0, "text": "SIX ACTS.", "sub": "ONE ROAD TO THE CASTLE.", "pos": "top", "fade": 0.5},
-    {"kind": "rune", "t": seg_t(E1, 0.4), "dur": 2.6, "text": "EVERY ENEMY HAS ITS OWN ENTRANCE.", "pos": "top", "fade": 0.4},
-    {"kind": "rune", "t": seg_t(DECK, 0.1), "dur": 2.4, "text": "BUILD A LIVING DECK.", "pos": "top", "fade": 0.4},
+    {"kind": "rune", "t": seg_t(FORK1, 0.2), "dur": 2.3, "text": "SIX ACTS.", "sub": "ONE ROAD TO THE CASTLE.", "pos": "top", "fade": 0.4},
+    {"kind": "rune", "t": seg_t(DECK, 0.5), "dur": 2.6, "text": "BUILD A LIVING DECK.", "pos": "top", "fade": 0.4},
+    {"kind": "rune", "t": seg_t(E1, 0.4), "dur": 2.6, "text": "YOUR CARDS DECIDE WHAT SURVIVES.", "pos": "top", "fade": 0.4},
     {"kind": "rune", "t": seg_t(DOOR, 0.1), "dur": 2.3, "text": "EVERY BOSS IS A PUZZLE.", "pos": "top", "fade": 0.45},
-    {"kind": "rune", "t": seg_t(FIGHT, 0.05), "dur": 2.4, "text": "YOUR CARDS DECIDE WHAT SURVIVES.", "pos": "top", "fade": 0.35},
     {"kind": "label", "text": "WISHLIST ON STEAM", "x": 0.5, "y": 0.80, "scale": 5, "t": seg_t(STING, 4.3), "dur": 2.2, "fade": 0.3},
-    {"kind": "label", "text": "TOWER LICH", "x": 0.5, "y": 0.86, "scale": 5, "t": seg_t(HALLS, 0.06), "dur": 0.8, "fade": 0.08},
-    {"kind": "label", "text": "ABYSS TYRANT", "x": 0.5, "y": 0.86, "scale": 5, "t": seg_t(HALLS + 1, 0.06), "dur": 1.2, "fade": 0.1},
 ]
+for k, (_, pa, pb, _, name) in enumerate(HALL_PLAN):
+    overlays.append({"kind": "label", "text": name, "x": 0.5, "y": 0.86, "scale": 5,
+                     "t": seg_t(HALLS + k, 0.05), "dur": max(0.3, pb - pa - 0.08), "fade": 0.06})
 
 hits = []
 last = -9
@@ -185,10 +195,12 @@ for h in BEATS["hits"]:
         continue
     hits.append(pt(p))
     last = p
+hits += [frame_t(DECK, f) for f in dimp_seg]
 
-punches = [pt(DROP1), pt(DROP2), pt(61.20), pt(62.11), pt(64.80), pt(48.03), pt(38.62), pt(40.85), pt(44.20)]
+punches = [pt(DROP1), pt(DROP2)] + [pt(pa) for _, pa, _, _, _ in HALL_PLAN[1:]] + [pt(onset(39.43)), pt(onset(43.42)), pt(onset(45.74)), pt(onset(61.20))]
 
-act_whoosh = [{"path": "audio/sfx/boot-electric.mp3", "t": seg_t(i), "db": -19} for i in (FORK2, FORK3, FORK4, FORK5)]
+act_whoosh = [{"path": "audio/sfx/boot-electric.mp3", "t": seg_t(i), "db": -19} for i in (FORK2, FORK4)]
+hall_whoosh = [{"path": "audio/sfx/boot-card-whoosh.mp3", "t": seg_t(HALLS + k), "db": -16, "pitch": 1.0 + 0.05 * k} for k in range(1, 5)]
 logo_sfx = [{"path": "audio/sfx/boot-vortex.mp3", "t": seg_t(STING, 0.0), "db": -15}]
 logo_sfx += [{"path": "audio/sfx/joker-tick.mp3", "t": seg_t(STING, 1.34 + 0.125 * k), "db": -17, "pitch": 1.0 + 0.06 * k} for k in range(8)]
 logo_sfx += [
@@ -202,6 +214,10 @@ logo_sfx += [
 ]
 logo_sfx += [{"path": "audio/sfx/effect-chime.mp3", "t": seg_t(STING, tq), "db": -17, "pitch": pq}
              for tq, pq in ((4.7, 1.2), (5.25, 1.3), (5.7, 1.4), (6.1, 1.5))]
+quote_sfx = [
+    {"path": "audio/sfx/boot-electric.mp3", "t": seg_t(Q1), "db": -12},
+    {"path": "audio/sfx/boot-electric.mp3", "t": seg_t(Q2), "db": -14, "pitch": 0.9},
+]
 
 CUTS = {
     "grimoire_trailer_v8": {
@@ -218,11 +234,11 @@ CUTS = {
                      (frame_t(DOOR, gate - 6), 0), (frame_t(DOOR, gate + 24), -7),
                      (seg_t(REVEAL, -0.04), -7), (seg_t(REVEAL), 0)]},
         ],
-        "stingers": act_whoosh + logo_sfx + [
-            {"path": "audio/sfx/boot-impact.mp3", "t": seg_t(E1), "db": -7},
+        "stingers": act_whoosh + hall_whoosh + logo_sfx + quote_sfx + [
+            {"path": "audio/sfx/boot-impact.mp3", "t": seg_t(HALLS), "db": -6},
             {"path": "audio/sfx/boot-impact.mp3", "t": seg_t(REVEAL), "db": -4},
         ],
-        "sfx_boost": {r"castleGateOpen": 7, r"bossRevealSting|bossLandImpact": 3, r"entrance_": 2},
+        "sfx_boost": {r"castleGateOpen": 6, r"bossRevealSting|bossLandImpact": 3, r"entrance_": 2},
         "sfx_gain": 0.65,
         "ambient_gain": 0.5,
     },
@@ -239,10 +255,10 @@ def report():
         else:
             t += s["dur"]
     for i, s in enumerate(edl):
-        rng = "%d-%d x%.3f" % (s["a"], s["b"], s.get("speed", 1.0)) if "src" in s else ""
+        rng = "%d-%d x%.3f" % (s["a"], s["b"], s.get("speed", 1.0)) if "src" in s else ("%.2fs" % s["dur"])
         print("%2d %6.2f %-22s %s" % (i, starts[i], s.get("src", s.get("kind")), rng))
     print("total %.2f s | musica entra em %.2f | drop1 %.2f | reveal %.2f" % (t, starts[WORLD], starts[WORLD] + DROP1 - P0, starts[WORLD] + DROP2 - P0))
-    print("deck: click %d impactos %s speed %.3f | porta: gate %d sting %d speed %.3f | luta: click %d impactos %s" % (dclick, dimp_seg, DSP, gate, sting, BSP, fclick, fimp))
+    print("deck: click %d golpes %s | porta: gate %d sting %d speed %.3f | luta: click %d golpes %s" % (dclick, dimp_seg, gate, sting, BSP, fclick, fimp))
 
 
 if __name__ == "__main__":
