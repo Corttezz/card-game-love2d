@@ -3,6 +3,7 @@ local M = {}
 local FPS = tonumber(os.getenv("TRAILER_FPS") or "") or 30
 local DT = 1 / FPS
 local PIPE = os.getenv("TRAILER_PIPE") == "1"
+local OUT = os.getenv("TRAILER_OUT") or "trailer"
 
 local S = {
     t = 0, frame = 0, rec = false, shot = nil, shotFrame = 0,
@@ -41,7 +42,7 @@ local function logAudio(kind, code, extra)
     for k, v in pairs(extra or {}) do
         parts[#parts + 1] = jsonStr(k) .. ":" .. (type(v) == "string" and jsonStr(v) or tostring(v))
     end
-    writeLine("trailer/audio.jsonl", "{" .. table.concat(parts, ",") .. "}")
+    writeLine(OUT .. "/audio.jsonl", "{" .. table.concat(parts, ",") .. "}")
 end
 
 local function hookAudio()
@@ -88,13 +89,13 @@ local function capture()
         love.graphics.captureScreenshot(function(img) pipe:write(img:getString()) end)
         return
     end
-    local name = ("trailer/%s/%05d.tga"):format(S.shot, S.shotFrame)
+    local name = (OUT .. "/%s/%05d.tga"):format(S.shot, S.shotFrame)
     love.graphics.captureScreenshot(function(img) img:encode("tga", name) end)
 end
 
 local function openPipe(name)
     local w, h = love.graphics.getPixelDimensions()
-    local dir = love.filesystem.getSaveDirectory() .. "/trailer"
+    local dir = love.filesystem.getSaveDirectory() .. "/" .. OUT
     local out = dir .. "/" .. name .. ".mkv"
     local cmd = ('ffmpeg -y -v error -f rawvideo -pix_fmt rgba -s %dx%d -r %d -i - '
         .. '-c:v libx264 -preset veryfast -crf 8 -pix_fmt yuv444p "%s"'):format(w, h, FPS, out)
@@ -139,10 +140,10 @@ local function shotBegin(name)
     if PIPE then
         S.pipe = openPipe(name)
     else
-        love.filesystem.createDirectory("trailer/" .. name)
+        love.filesystem.createDirectory(OUT .. "/" .. name)
     end
     S.rec = true
-    writeLine("trailer/shots.txt", name .. " start")
+    writeLine(OUT .. "/shots.txt", name .. " start")
 end
 
 local function shotEnd()
@@ -152,7 +153,7 @@ local function shotEnd()
             S.pipe:close()
             S.pipe = nil
         end
-        writeLine("trailer/shots.txt", S.shot .. " frames=" .. S.shotFrame)
+        writeLine(OUT .. "/shots.txt", S.shot .. " frames=" .. S.shotFrame)
         print(("[ok] shot %s: %d quadros"):format(S.shot, S.shotFrame))
     end
     S.rec = false
@@ -751,7 +752,7 @@ end
 function SHOTS.export_cards()
     local DB = require("src.systems.CardDatabase")
     local CardFrame = require("src.ui.CardFrame")
-    love.filesystem.createDirectory("trailer/cards")
+    love.filesystem.createDirectory(OUT .. "/cards")
     local ids = os.getenv("TRAILER_CARDS") or table.concat({
         "joker_boss_eclipse", "joker_boss_carrion", "joker_boss_lich", "joker_boss_tyrant",
         "joker_boss_winter", "joker_boss_colossus", "mage_meteor_strike", "mage_fireball",
@@ -769,7 +770,7 @@ function SHOTS.export_cards()
                 local img = CardFrame.displayImage(inst) or inst.image
                 if img and img.newImageData then
                     local ok = pcall(function()
-                        img:newImageData():encode("png", ("trailer/cards/%s_%02d.png"):format(id, f))
+                        img:newImageData():encode("png", (OUT .. "/cards/%s_%02d.png"):format(id, f))
                     end)
                     if ok then frames = f end
                 end
@@ -1593,7 +1594,7 @@ function SHOTS.boss8()
 end
 
 function M.run(which)
-    love.filesystem.createDirectory("trailer")
+    love.filesystem.createDirectory(OUT)
     local list = {}
     for name in tostring(which or os.getenv("TRAILER_SHOTS") or "spike"):gmatch("[^,]+") do
         list[#list + 1] = name
@@ -1612,7 +1613,7 @@ function M.run(which)
         print(debug.traceback())
         return false
     end
-    print("[ok] trailer_record pronto em " .. love.filesystem.getSaveDirectory() .. "/trailer")
+    print("[ok] trailer_record pronto em " .. love.filesystem.getSaveDirectory() .. "/" .. OUT)
     return true
 end
 
