@@ -1702,6 +1702,14 @@ function SHOTS.zero_carrion()
     logMark("ready")
     wait(0.8)
     fastTurns(tonumber(os.getenv("TRAILER_BOSS_TURNS") or "2"), tonumber(os.getenv("TRAILER_BOSS_SPEED") or "0.8"), 0.3)
+    for _ = 1, tonumber(os.getenv("TRAILER_BOSS_PASS") or "0") do
+        if state() ~= "playing" or not game().enemy or game().enemy.health <= 0 then break end
+        waitPlayerTurn(25)
+        wait(0.8)
+        logMark("pass")
+        pressEnd()
+        wait(0.5)
+    end
     waitPlayerTurn(25)
     wait(0.8)
     stageLethal(tonumber(os.getenv("TRAILER_LOW_HP") or "9"))
