@@ -1453,6 +1453,7 @@ local function boot()
     local gsInit = GS.init
     GS.init = function(deps)
         _G.__trailerPlayButton = deps and deps.playButton
+        _G.__trailerEndButton = deps and deps.endTurnButton
         return gsInit(deps)
     end
     local ok, err = pcall(love.load, {})
@@ -1606,6 +1607,159 @@ function SHOTS.boss8()
     wait(0.6)
     fastTurns(tonumber(os.getenv("TRAILER_BOSS_TURNS") or "2"), tonumber(os.getenv("TRAILER_BOSS_SPEED") or "0.54"), 0.22)
     wait(2.5)
+    shotEnd()
+    closeBattle()
+    moodOff()
+end
+
+local function pressEnd()
+    local eb = _G.__trailerEndButton
+    if eb then
+        moveToContent(eb.x + eb.width / 2, eb.y + eb.height / 2, 0.45)
+        wait(0.2)
+        click()
+    else
+        local g = game()
+        if g and g.endTurn then g:endTurn() end
+        step()
+    end
+end
+
+local function waitBossReady(secs)
+    local CheatMode = require("src.systems.CheatMode")
+    return wait(secs or 60, function()
+        local r = run()
+        return state() == "playing" and r and r.currentNode and r.currentNode.type == "boss"
+            and CheatMode.combatReady(true)
+    end)
+end
+
+local function stageLethal(playerHp)
+    local CheatMode = require("src.systems.CheatMode")
+    local g = game()
+    local DP = require("src.systems.DamagePreview")
+    wait(20, function() return CheatMode.combatReady(true) and #hand() >= 4 end)
+    wait(1.0)
+    g = game()
+    g.player.mana = 5
+    local cards = pickPlay(attackFirst)
+    logMark("lethal_pick", { n = #cards, hand = #hand() })
+    local sim = DP.simulate(g, cards)
+    local dmg = math.floor(sim.damage or 0)
+    if dmg > 4 then g.enemy.health = math.max(1, dmg - 3) end
+    if playerHp then g.player.health = playerHp end
+    wait(1.2)
+    for _, c in ipairs(cards) do selectCard(c, 0.4) end
+    wait(1.4)
+    logMark("lethal_ready", { dmg = dmg })
+    pressPlay()
+end
+
+function SHOTS.zero_hand()
+    local CheatMode = require("src.systems.CheatMode")
+    local WorldRoad = require("src.ui.WorldRoad")
+    freshRun(os.getenv("TRAILER_DECK_CLASS") or "rogue")
+    moodOn()
+    local id = os.getenv("TRAILER_DECK_ENEMY") or "cursed_scarecrow"
+    local act, nt = tierOf(id)
+    settleAct(act or 1)
+    forceEnemy(id)
+    CheatMode.forceRareJoker()
+    CheatMode.jumpTo(nt or "battle")
+    wait(15, function() return WorldRoad.isTraveling() end)
+    wait(0.05)
+    shotBegin("zero_hand")
+    logMark("travel")
+    wait(30, function() return not WorldRoad.isTraveling() end)
+    wait(45, function() return state() == "playing" and CheatMode.combatReady(true) end)
+    logMark("ready")
+    wait(0.6)
+    fastTurns(tonumber(os.getenv("TRAILER_DECK_TURNS") or "2"), tonumber(os.getenv("TRAILER_DECK_SPEED") or "0.8"), 0.3)
+    if state() == "playing" and game().enemy and game().enemy.health > 0 then
+        logMark("kill")
+        CheatMode.kill()
+    end
+    wait(40, function() return state() == "roundEval" end)
+    logMark("cashout")
+    local re = api().screens().roundEval
+    wait(8, function() return re.cashOutReady end)
+    wait(1.0)
+    re:_onCashOutClick()
+    logMark("reward")
+    wait(8)
+    shotEnd()
+    forceEnemy(nil)
+    moodOff()
+end
+
+function SHOTS.zero_carrion()
+    local CheatMode = require("src.systems.CheatMode")
+    freshRun(os.getenv("TRAILER_BOSS_CLASS") or "warrior")
+    moodOn()
+    CheatMode.goToAct(1, true)
+    shotBegin("zero_carrion")
+    waitBossReady(60)
+    logMark("ready")
+    wait(0.8)
+    fastTurns(tonumber(os.getenv("TRAILER_BOSS_TURNS") or "2"), tonumber(os.getenv("TRAILER_BOSS_SPEED") or "0.8"), 0.3)
+    waitPlayerTurn(25)
+    wait(0.8)
+    stageLethal(tonumber(os.getenv("TRAILER_LOW_HP") or "9"))
+    wait(40, function() return state() == "roundEval" end)
+    logMark("dead")
+    wait(tonumber(os.getenv("TRAILER_TAIL") or "4"))
+    shotEnd()
+    moodOff()
+end
+
+function SHOTS.zero_monarch()
+    local CheatMode = require("src.systems.CheatMode")
+    freshRun(os.getenv("TRAILER_BOSS_CLASS") or "warrior")
+    moodOn()
+    CheatMode.goToAct(4, true)
+    waitBossReady(60)
+    wait(0.5)
+    shotBegin("zero_monarch")
+    local g = game()
+    local spec = require("src.systems.BossMechanics").frostSpec(g)
+    g.player.frost = (spec and spec.threshold) or 4
+    logMark("frost_set")
+    wait(1.0)
+    pressEnd()
+    waitPlayerTurn(25)
+    logMark("frozen")
+    wait(1.5)
+    g = game()
+    g.player.mana = 5
+    local cards = {}
+    for _, c in ipairs(hand()) do
+        if not c.frozen and c.type == "attack" and #cards < 1 then cards[#cards + 1] = c end
+    end
+    for _, c in ipairs(cards) do selectCard(c, 0.4) end
+    wait(0.5)
+    pressPlay()
+    wait(0.5)
+    waitPlayerTurn(25)
+    wait(1.5)
+    shotEnd()
+    closeBattle()
+    moodOff()
+end
+
+function SHOTS.zero_tyrant()
+    local CheatMode = require("src.systems.CheatMode")
+    freshRun(os.getenv("TRAILER_BOSS_CLASS") or "warrior")
+    moodOn()
+    CheatMode.goToAct(3, true)
+    waitBossReady(60)
+    wait(0.5)
+    shotBegin("zero_tyrant")
+    local g = game()
+    g.enemy.health = math.ceil(g.enemy.maxHealth * 0.76)
+    logMark("hp_set")
+    wait(1.5)
+    fastTurns(1, 0.8, 0.35)
+    wait(2.0)
     shotEnd()
     closeBattle()
     moodOff()
