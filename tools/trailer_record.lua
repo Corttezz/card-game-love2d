@@ -1470,6 +1470,24 @@ local function boot()
         local setE = CRT.setEnabled
         CRT.setEnabled = function() return setE(false) end
     end
+    local cardPx = tonumber(os.getenv("TRAILER_CARD_PX") or "")
+    if cardPx then
+        local Config = require("src.core.Config")
+        local k = require("src.ui.UiScale").k()
+        local GS = require("src.scenes.GameplayScene")
+        Config.Cards.BASE_SCALE = cardPx / (1 + math.max(0, k - 1) * GS.HAND_GROWTH)
+        Config.Cards.HOVER_SCALE_MULT = 1
+        local Card = require("src.cards.base.Card")
+        local tilt = Card.hoverTilt
+        Card.hoverTilt = function(...)
+            local t = tilt(...)
+            t.tiltX, t.tiltY, t.uvX, t.uvY, t.rot, t.offsetX, t.offsetY = 0, 0, 0, 0, 0, 0, 0
+            return t
+        end
+    end
+    if os.getenv("TRAILER_TOOLTIP") == "0" then
+        require("src.ui.CardInfoDisplay").draw = function() end
+    end
     local CheatMode = require("src.systems.CheatMode")
     CheatMode.activate({ isolate = false })
     hideCheat()
