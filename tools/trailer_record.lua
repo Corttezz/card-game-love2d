@@ -1702,13 +1702,32 @@ function SHOTS.zero_carrion()
     logMark("ready")
     wait(0.8)
     fastTurns(tonumber(os.getenv("TRAILER_BOSS_TURNS") or "2"), tonumber(os.getenv("TRAILER_BOSS_SPEED") or "0.8"), 0.3)
+    local swarmDone = false
     for _ = 1, tonumber(os.getenv("TRAILER_BOSS_PASS") or "0") do
         if state() ~= "playing" or not game().enemy or game().enemy.health <= 0 then break end
         waitPlayerTurn(25)
         wait(0.8)
+        local g = game()
+        local it = g.enemy.intent
+        if os.getenv("TRAILER_SWARM_HP") and it and it.swarm and (it.hits or 0) > 1 and not swarmDone then
+            local CM = require("src.systems.CheatMode")
+            if CM.god then CM.toggleGod() end
+            local dmg = (it.perHit or 0) * (it.hits or 1)
+            g.player.armor = 0
+            g.player.health = math.min(g.player.maxHealth, dmg + 9)
+            logMark("swarm_staged", { dmg = dmg, hp = g.player.health })
+            swarmDone = true
+        end
         logMark("pass")
         pressEnd()
         wait(0.5)
+        if swarmDone then
+            waitPlayerTurn(25)
+            local CM = require("src.systems.CheatMode")
+            if not CM.god then CM.toggleGod() end
+            logMark("swarm_hp", { hp = game().player.health })
+            break
+        end
     end
     waitPlayerTurn(25)
     wait(0.8)
