@@ -1739,6 +1739,90 @@ function SHOTS.zero_carrion()
     moodOff()
 end
 
+local function attacksOnly()
+    local g = game()
+    local mana = g.player and g.player.mana or 0
+    local list = {}
+    for i, c in ipairs(hand()) do
+        if c.type == "attack" then list[#list + 1] = { i = i, c = c } end
+    end
+    table.sort(list, function(a, b)
+        local da, db = (a.c.attack or 0), (b.c.attack or 0)
+        if da ~= db then return da > db end
+        return a.i < b.i
+    end)
+    local picked = {}
+    for _, it in ipairs(list) do
+        local cost = it.c.cost or 0
+        if cost <= mana and #picked < 4 then
+            picked[#picked + 1] = it.c
+            mana = mana - cost
+        end
+    end
+    return picked
+end
+
+function SHOTS.zero_carrion_c10c()
+    local CheatMode = require("src.systems.CheatMode")
+    local CB = require("src.systems.CombatBeats")
+    local DP = require("src.systems.DamagePreview")
+    freshRun(os.getenv("TRAILER_BOSS_CLASS") or "warrior")
+    moodOn()
+    CheatMode.goToAct(1, true)
+    shotBegin("zero_carrion_c10c")
+    waitBossReady(60)
+    logMark("ready")
+    wait(0.8)
+    local g = game()
+    if CheatMode.god then CheatMode.toggleGod() end
+    local crows = tonumber(os.getenv("TRAILER_CROWS") or "6")
+    local cur = g.enemy:getStatusStacks("swarm")
+    if crows > cur then g.enemy:addStatusEffect({ name = "swarm", stacks = crows - cur, duration = 999 }) end
+    g.enemy._forcedNext = "murder_of_crows"
+    g.enemy:rollIntent(g.player)
+    g.player.health = tonumber(os.getenv("TRAILER_HERO_HP") or "41")
+    g.player.armor = 0
+    local cards = attacksOnly()
+    local d1 = math.floor(DP.simulate(g, cards).damage or 0)
+    local h1 = tonumber(os.getenv("TRAILER_REI_LEFT") or "30")
+    g.enemy.health = math.min(g.enemy.maxHealth, d1 + h1)
+    logMark("staged", { d1 = d1, rei = g.enemy.health, hero = g.player.health,
+        hits = g.enemy.intent.hits or 0, perHit = g.enemy.intent.perHit or 0 })
+    wait(2.0)
+    local old = CB.speed
+    CB.speed = tonumber(os.getenv("TRAILER_BOSS_SPEED") or "0.8")
+    logMark("t1_pick", { n = #cards })
+    for _, c in ipairs(cards) do selectCard(c, 0.3) end
+    wait(0.3)
+    logMark("t1_play")
+    pressPlay()
+    wait(0.5)
+    waitPlayerTurn(40)
+    wait(0.6)
+    logMark("pass", { rei = game().enemy.health, hero = game().player.health })
+    pressEnd()
+    wait(0.5)
+    waitPlayerTurn(40)
+    CB.speed = old
+    g = game()
+    logMark("t2_turn", { rei = g.enemy.health, hero = g.player.health })
+    wait(1.0)
+    cards = attacksOnly()
+    local sim = DP.simulate(g, cards)
+    logMark("lethal_pick", { n = #cards, dmg = math.floor(sim.damage or 0), rei = g.enemy.health })
+    wait(0.6)
+    for _, c in ipairs(cards) do selectCard(c, 0.4) end
+    wait(1.4)
+    logMark("lethal_ready", { dmg = math.floor(sim.damage or 0), rei = game().enemy.health })
+    pressPlay()
+    wait(40, function() return state() == "roundEval" end)
+    logMark("dead")
+    wait(tonumber(os.getenv("TRAILER_TAIL") or "4"))
+    shotEnd()
+    if not CheatMode.god then CheatMode.toggleGod() end
+    moodOff()
+end
+
 function SHOTS.zero_monarch()
     local CheatMode = require("src.systems.CheatMode")
     freshRun(os.getenv("TRAILER_BOSS_CLASS") or "warrior")
