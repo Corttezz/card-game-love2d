@@ -143,8 +143,8 @@ def wrap_lines(text, max_chars):
 _layers = {}
 
 
-def layer_caption(text, pos="low", scale=5, sub=None, color=PARCH):
-    key = ("cap", text, pos, scale, sub, color)
+def layer_caption(text, pos="low", scale=5, sub=None, color=PARCH, band_a=160, ypos=None):
+    key = ("cap", text, pos, scale, sub, color, band_a, ypos)
     if key in _layers:
         return _layers[key]
     scale = scale * K
@@ -152,12 +152,12 @@ def layer_caption(text, pos="low", scale=5, sub=None, color=PARCH):
     t = glyph_text(text, scale, color)
     s = glyph_text(sub, max(2, scale - 2 * K), GOLD) if sub else None
     th = t.height + ((s.height + 20 * K) if s else 0)
-    y = {"center": (H - th) // 2, "top": 110 * K}.get(pos, H - th - 140 * K)
+    y = {"center": (H - th) // 2, "top": 110 * K}.get(pos, H - th - 140 * K) if ypos is None else int(ypos * H - th / 2)
     band = Image.new("L", (W, th + 140 * K), 0)
     d = ImageDraw.Draw(band)
     for i in range(band.height):
         a = 1 - abs((i - band.height / 2) / (band.height / 2))
-        d.line([(0, i), (W, i)], fill=int(160 * min(1, a * 1.7)))
+        d.line([(0, i), (W, i)], fill=int(band_a * min(1, a * 1.7)))
     shade = Image.new("RGBA", (W, band.height), (6, 3, 5, 255))
     shade.putalpha(band)
     lay.alpha_composite(shade, (0, max(0, y - 70 * K)))
@@ -431,7 +431,7 @@ def embers(tt, key, y0, y1, n=36):
 
 
 def rune_caption(ov, lt, tt):
-    lay = layer_caption(ov["text"], ov.get("pos", "low"), ov.get("scale", 5), ov.get("sub"))
+    lay = layer_caption(ov["text"], ov.get("pos", "low"), ov.get("scale", 5), ov.get("sub"), band_a=ov.get("band", 160), ypos=ov.get("y"))
     fin = ov.get("fade", 0.45)
     dur = ov["dur"]
     u = min(1.0, lt / fin) if fin else 1.0
@@ -697,6 +697,7 @@ def load_events():
 
 def mix_audio(spec, starts, total):
     mix = np.zeros((int(total * SR) + SR, 2), np.float32)
+    stem = np.zeros_like(mix) if os.environ.get("TRAILER_STEM") else None
     ev = load_events()
     for i, seg in enumerate(spec["edl"]):
         if "src" not in seg or ":" in seg["src"] or seg.get("mute"):
@@ -753,8 +754,12 @@ def mix_audio(spec, starts, total):
         g = np.repeat(np.array([env_gain(env, x) for x in ts], np.float32), 480)[:n]
         seg *= g[:, None]
         place(mix, seg, t0)
+        if stem is not None:
+            place(stem, seg, t0)
     mix = mix[:int(total * SR)]
     peak = np.max(np.abs(mix)) or 1
+    if stem is not None:
+        (stem[:int(total * SR)] * (1.3 / peak) / np.tanh(1.3) * 0.92).astype(np.float32).tofile(os.environ["TRAILER_STEM"])
     return np.tanh(mix / peak * 1.3) / np.tanh(1.3) * 0.92
 
 
@@ -778,6 +783,9 @@ def build(name, spec):
                         "-c:a", "copy", "-movflags", "+faststart", out4k], check=True)
         print("[ok] %s" % out4k)
     web = os.path.join(OUT, name + "_review.mp4")
+    if os.environ.get("TRAILER_NO_REVIEW"):
+        print("[ok] %s %.1fs -> %s" % (name, total, out))
+        return out
     subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", out, "-c:v", "libx264", "-preset", "slow",
                     "-b:v", "1500k", "-maxrate", "2000k", "-bufsize", "4000k", "-vf", "scale=1920:1080",
                     "-r", "30", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", web], check=True)
