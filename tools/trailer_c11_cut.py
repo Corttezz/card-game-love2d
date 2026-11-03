@@ -1,0 +1,233 @@
+import json
+import os
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SRC = os.environ.get("TRAILER_SRC") or os.path.join(os.environ.get("APPDATA", ""), "LOVE", "card-game-trailer-c11", "trailer")
+VERSION = os.environ.get("C11_MUSIC", "tirano")
+BEATS = json.load(open(os.path.join(ROOT, "build", "trailer", "music", "c11_%s_beats.json" % VERSION), encoding="utf-8"))
+MUSIC = os.path.join(ROOT, BEATS["src"])
+M_IN = 12.6
+P0 = {"tirano": 21.0, "rei": 36.0}[VERSION]
+
+AMB = r"^wx:|^pl:|^amb|scene|bootTvPowerOn"
+CARD_SFX = r"card[SP]|impact|sword|armor|joker|combo|effect|orb|reveal|rare|flip|holo|materialize|strength|debuff|heal|enemy|hurt|poison|^pl:|^wx:|scene"
+ENTR_SFX = r"entrance_|sting_|crow|^wx:|^pl:|scene|enemy|wing|land|roar|thunder|lightning|strike|rustle|stone|howl|cackle|laugh|hop|splash|ice|frost|snow|bat|blood|fire|ember|hiss|growl|impact"
+BOSS_SFX = r"crow|boss|[gG]ate|[dD]oor|impact|enemy|roar|wing|blink|feather|land|reveal|^pl:|^wx:|card[SP]|combo|sword|joker|orb|heal|debuff|burn|fire|scene"
+HIT_RX = ("impact", "swordSound", "armorSound")
+
+_EV = None
+
+
+def events(shot, kind="sfx"):
+    global _EV
+    if _EV is None:
+        _EV = {}
+        for line in open(os.path.join(SRC, "audio.jsonl"), encoding="utf-8"):
+            e = json.loads(line)
+            _EV.setdefault((e["shot"], e.get("kind")), []).append((e["f"], e["code"]))
+    return _EV.get((shot, kind), [])
+
+
+def first(shot, code, after=0, default=0, kind="sfx"):
+    fs = [f for f, c in events(shot, kind) if c == code and f >= after]
+    return fs[0] if fs else default
+
+
+def impacts(shot, a, b):
+    return [f for f, cd in events(shot) if cd.startswith(HIT_RX) and a <= f < b]
+
+
+def p_of(t):
+    return t - M_IN + P0
+
+
+def t_of(p):
+    return p - P0 + M_IN
+
+
+def snap(t, tol=0.35, xmin=3.0):
+    if t < M_IN + 0.3:
+        return t
+    p = p_of(t)
+    best = None
+    for h in BEATS["hits"]:
+        if h["x"] < xmin or abs(h["t"] - p) > tol:
+            continue
+        score = abs(h["t"] - p) - (0.12 if h["bass"] >= 3 else 0)
+        if best is None or score < best[0]:
+            best = (score, h["t"])
+    return round(t_of(best[1]), 3) if best else t
+
+
+edl = []
+TIMES = []
+
+
+def seg(src, t0, t1, a, fps=60.0, speed=1.0, **kw):
+    n = int(round((t1 - t0) * fps * speed))
+    d = {"src": src, "a": int(round(a)), "b": int(round(a)) + n}
+    if speed != 1.0:
+        d["speed"] = speed
+    d.update(kw)
+    edl.append(d)
+    TIMES.append((t0, t1))
+    return len(edl) - 1
+
+
+def tr(kind, d):
+    return {"type": kind, "d": d}
+
+
+PLAN = {}
+
+seg("poweron", 0.0, 3.0, 30, sfx_allow=AMB, ambient=1.0, bezel=False)
+WORLD = seg("poweron", 3.0, 5.0, 210, sfx_allow=AMB, ambient=1.2)
+t = 5.0
+ACTS = []
+for k, take in enumerate(("night_a2", "night_a3", "night_a4", "night_a5", "night_a6")):
+    t1 = snap(t + 1.6 + (0.2 if k == 4 else 0.0)) if t + 1.6 > M_IN else t + 1.6 + (0.2 if k == 4 else 0.0)
+    ACTS.append(seg(take, t, t1, 90, sfx_allow=AMB, ambient=1.4, tr=tr("dissolve", 0.45)))
+    t = t1
+ACT_END = t
+
+dclick = first("deck8", "buttonClick", after=first("deck8", "ready", kind="mark"), default=830)
+CARD_T0 = ACT_END
+CARD_T1 = snap(CARD_T0 + 9.0)
+first_hit = impacts("deck8", dclick, dclick + 400)[0]
+hit_t = snap(CARD_T0 + 4.6)
+DECK = seg("deck8", CARD_T0, CARD_T1, first_hit - (hit_t - CARD_T0) * 60, sfx_allow=CARD_SFX, sfx=1.2, ambient=0.6,
+           tr=tr("flash", 0.18))
+
+COLL_T1 = snap(CARD_T1 + 4.2)
+COLL = seg("collection2", CARD_T1, COLL_T1, 30, speed=1.25, sfx_allow=r"^$", mute=True, tr=tr("glitch_soft", 0.14))
+
+ENTR = []
+t = COLL_T1
+for eid, code, kind, lead, dur in (("cursed_scarecrow", "entrance_cursed_scarecrow_wake", "sfx", 0.55, 2.6),
+                                     ("storm_griffin", "entrance_storm_griffin_start", "sfx", 0.25, 2.3),
+                                     ("fallen_angel", "entrance_fallen_angel_start", "sfx", -1.9, 2.3),
+                                     ("ice_wyrm", "entrance_ice_wyrm_rise", "sfx", 0.35, 2.3)):
+    t1 = snap(t + dur)
+    f = first("entr_" + eid, code, kind=kind, default=400)
+    ENTR.append(seg("entr_" + eid, t, t1, f - lead * 60, sfx_allow=ENTR_SFX, sfx=1.15, ambient=1.2,
+                    tr=tr("glitch_soft", 0.12)))
+    t = t1
+ENTR_END = t
+
+HALLS = []
+HALL_PLAN = [("hall1_carrion", 60, "CARRION KING"), ("hall2_lich", 40, "TOWER LICH"), ("hall3_tyrant", 30, "ABYSS TYRANT"),
+             ("hall4_ice", 40, "WINTER MONARCH"), ("hall5_heart", 120, "ROT COLOSSUS")]
+for k, (hid, fa0, _) in enumerate(HALL_PLAN):
+    t1 = snap(t + 1.15, tol=0.3)
+    HALLS.append(seg("4k:" + hid, t, t1, fa0, fps=30.0, mute=True, tr=tr("flash", 0.14) if k == 0 else None))
+    t = t1
+for i in HALLS:
+    if edl[i].get("tr") is None:
+        edl[i].pop("tr")
+HALL_END = t
+
+gate = first("boss8", "castleGateOpen")
+sting = first("boss8", "bossRevealSting", after=gate) or gate + 451
+DOOR_T1 = snap(HALL_END + 1.3)
+DOOR = seg("boss8", HALL_END, DOOR_T1, gate - 20, sfx_allow=BOSS_SFX, sfx=1.3, ambient=1.2, tr=tr("dissolve", 0.25))
+REV_T1 = snap(DOOR_T1 + 3.4)
+REVEAL = seg("boss8", DOOR_T1, REV_T1, sting - 70, sfx_allow=BOSS_SFX, ambient=1.0, tr=tr("glitch_soft", 0.12))
+fclick = first("boss8", "buttonClick", after=sting, default=sting + 300)
+fimp = impacts("boss8", fclick, fclick + 700)
+FIGHT_T0 = REV_T1
+FIGHT_T1 = snap(FIGHT_T0 + 6.4)
+fh = snap(FIGHT_T0 + 1.6)
+FIGHT = seg("boss8", FIGHT_T0, FIGHT_T1, fimp[0] - (fh - FIGHT_T0) * 60, sfx_allow=BOSS_SFX, sfx=1.2, ambient=0.8)
+END_FILM = FIGHT_T1
+edl.append({"kind": "black", "dur": 0.3, "tr": tr("glitch", 0.3)})
+TIMES.append((END_FILM, END_FILM + 0.3))
+STING = len(edl)
+edl.append({"src": "brand:logo_sting", "a": 0, "b": 390, "mute": True})
+TIMES.append((END_FILM + 0.3, END_FILM + 6.8))
+
+
+def seg_t(i, off=0.0):
+    return "seg:%d%+.3f" % (i, off)
+
+
+def frame_t(i, f):
+    s = edl[i]
+    fps = 30.0 if s["src"].startswith("4k:") else 60.0
+    return seg_t(i, (f - s["a"]) / fps / s.get("speed", 1.0))
+
+
+TEXTS = [
+    (seg_t(WORLD, 0.5), 3.2, "SIX ACTS.", "ONE ROAD TO THE CASTLE."),
+    (seg_t(DECK, 0.6), 2.8, "BUILD A LIVING DECK.", None),
+    (seg_t(COLL, 0.3), 2.8, "EVERY CARD COMES ALIVE.", None),
+    (seg_t(ENTR[0], 0.4), 3.0, "A BESTIARY OF THE CURSED.", None),
+    (seg_t(HALLS[0], 0.05), HALL_END - TIMES[HALLS[0]][0] - 0.1, "SIX BOSSES.", None),
+    (seg_t(FIGHT, 0.3), 2.8, "ONE HAND CAN BREAK A KING.", None),
+]
+overlays = []
+for tt, dur, text, sub in TEXTS:
+    o = {"kind": "rune", "t": tt, "dur": dur, "text": text, "pos": "top", "fade": 0.35}
+    if sub:
+        o["sub"] = sub
+    overlays.append(o)
+overlays.append({"kind": "label", "text": "WISHLIST ON STEAM", "x": 0.5, "y": 0.80, "scale": 5, "t": seg_t(STING, 4.3), "dur": 2.2, "fade": 0.3})
+for k, (_, _, name) in enumerate(HALL_PLAN):
+    a, b = TIMES[HALLS[k]]
+    overlays.append({"kind": "label", "text": name, "x": 0.5, "y": 0.86, "scale": 5,
+                     "t": seg_t(HALLS[k], 0.05), "dur": max(0.3, b - a - 0.08), "fade": 0.06})
+
+hits = [frame_t(DECK, f) for f in impacts("deck8", edl[DECK]["a"], edl[DECK]["b"])]
+hits += [frame_t(FIGHT, f) for f in impacts("boss8", edl[FIGHT]["a"], edl[FIGHT]["b"])]
+hits += [seg_t(i) for i in HALLS[1:]]
+
+logo_sfx = [{"path": "audio/sfx/boot-vortex.mp3", "t": seg_t(STING, 0.0), "db": -15}]
+logo_sfx += [{"path": "audio/sfx/joker-tick.mp3", "t": seg_t(STING, 1.34 + 0.125 * k), "db": -17, "pitch": 1.0 + 0.06 * k} for k in range(8)]
+logo_sfx += [{"path": "audio/sfx/boot-electric.mp3", "t": seg_t(STING, 2.30), "db": -8},
+             {"path": "audio/sfx/boot-impact.mp3", "t": seg_t(STING, 2.62), "db": -3}]
+logo_sfx += [{"path": "audio/sfx/menu-hover.mp3", "t": seg_t(STING, 3.02 + 0.075 * i), "db": -19, "pitch": 1.1} for i in range(8)]
+logo_sfx += [{"path": "audio/sfx/forge-reveal.mp3", "t": seg_t(STING, 4.15), "db": -13},
+             {"path": "audio/sfx/event-choice-seal.mp3", "t": seg_t(STING, 4.30), "db": -11}]
+logo_sfx += [{"path": "audio/sfx/effect-chime.mp3", "t": seg_t(STING, tq), "db": -17, "pitch": pq}
+             for tq, pq in ((4.7, 1.2), (5.25, 1.3), (5.7, 1.4), (6.1, 1.5))]
+hall_whoosh = [{"path": "audio/sfx/boot-card-whoosh.mp3", "t": seg_t(HALLS[k]), "db": -16, "pitch": 1.0 + 0.05 * k} for k in range(1, 5)]
+act_whoosh = [{"path": "audio/sfx/boot-electric.mp3", "t": seg_t(i), "db": -22} for i in ACTS[2:]]
+
+M_FROM = P0
+env = [(M_IN, -30), (M_IN + 1.6, -6), (CARD_T0, 0), (TIMES[DOOR][0] + 0.3, -3), (TIMES[REVEAL][0] + 70 / 60.0 - 0.05, -6), (TIMES[REVEAL][0] + 70 / 60.0, 0),
+       (END_FILM, 0), (END_FILM + 0.3, -4), (END_FILM + 5.0, -8), (END_FILM + 6.8, -40)]
+
+NAME = "grimoire_trailer_c11" + ("_rei" if VERSION == "rei" else "")
+CUTS = {
+    NAME: {
+        "bezel": True,
+        "punch": 0.0,
+        "edl": edl,
+        "overlays": overlays,
+        "punches": [],
+        "hits": hits,
+        "music": [{"path": MUSIC, "from": M_FROM, "t": M_IN - 0.0, "env": env}],
+        "stingers": logo_sfx + hall_whoosh + act_whoosh + [
+            {"path": "audio/sfx/boot-impact.mp3", "t": seg_t(HALLS[0]), "db": -6},
+            {"path": "audio/sfx/boot-impact.mp3", "t": seg_t(REVEAL, 70 / 60.0), "db": -4},
+        ],
+        "sfx_boost": {r"bootTvPowerOn": -9, r"castleGateOpen": 6, r"bossRevealSting|bossLandImpact": 3, r"entrance_": 2},
+        "sfx_gain": 0.65,
+        "ambient_gain": 0.5,
+    },
+}
+
+
+def report():
+    rows = []
+    for i, s in enumerate(edl):
+        a, b = TIMES[i]
+        p = p_of(a)
+        near = min(BEATS["hits"], key=lambda h: abs(h["t"] - p)) if a >= M_IN else None
+        d = "" if near is None else "onset %.3f (%.1fx, bass %+.1f dB) %+.1f q" % (t_of(near["t"]), near["x"], near["bass"], (t_of(near["t"]) - a) * 60)
+        rows.append("%2d %6.3f %6.3f %-22s %s" % (i, a, b, s.get("src", s.get("kind")), d))
+    print("\n".join(rows))
+    print("version", VERSION, "music in", M_IN, "track from", P0, "total", TIMES[-1][1])
+
+
+if __name__ == "__main__":
+    report()
