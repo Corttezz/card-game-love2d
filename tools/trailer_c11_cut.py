@@ -145,7 +145,7 @@ for i in HALLS:
         edl[i].pop("tr")
 HALL_END = t
 
-B = "boss_carrion4"
+B = "c11boss"
 gate = first(B, "castleGateOpen")
 sting = first(B, "bossRevealSting", after=gate)
 DOOR_T1 = strong(HALL_END + 1.3)
@@ -153,18 +153,23 @@ DOOR = seg(B, HALL_END, DOOR_T1, gate - 20, sfx_allow=BOSS_SFX, sfx=1.3, ambient
 REV_T1 = strong(DOOR_T1 + 3.4)
 REVEAL = seg(B, DOOR_T1, REV_T1, sting - 70, sfx_allow=BOSS_SFX, ambient=0.8, tr=tr("glitch_soft", 0.12))
 fclick = first(B, "buttonClick", after=sting)
-fimp = impacts(B, fclick, fclick + 400)
+fimp = impacts(B, fclick, fclick + 300)
 FIGHT_T0 = REV_T1
-FIGHT_T1 = strong(FIGHT_T0 + 6.2)
 fh = strong(FIGHT_T0 + 0.9)
-FIGHT = seg(B, FIGHT_T0, FIGHT_T1, fimp[0] - (fh - FIGHT_T0) * 60, sfx_allow=BOSS_SFX, sfx=1.2, ambient=0.6)
-kill = first(B, "enemyDeath")
-last_click = first(B, "buttonClick", after=fimp[-1])
-KILL_T0 = FIGHT_T1
-kt = strong(KILL_T0 + 2.9)
-KILL_T1 = round(kt + 2.7, 3)
-KILLSEG = seg(B, KILL_T0, KILL_T1, kill - (kt - KILL_T0) * 60, sfx_allow=BOSS_SFX + r"|death|Death|Thud|Burst", sfx=1.3, ambient=0.6,
-              tr=tr("flash", 0.12))
+FA_T1 = strong(fh + 0.9)
+FIGHT = seg(B, FIGHT_T0, FA_T1, fimp[0] - (fh - FIGHT_T0) * 60, sfx_allow=BOSS_SFX, sfx=1.2, ambient=0.6)
+fh2 = strong(FA_T1 + 0.5)
+FB_T1 = strong(fh2 + 0.9)
+FIGHTB = seg(B, FA_T1, FB_T1, fimp[1] - (fh2 - FA_T1) * 60, sfx_allow=BOSS_SFX, sfx=1.2, ambient=0.6)
+dives = [f for f, c in events(B) if c == "enemyAttack"]
+CR_T1 = strong(FB_T1 + 1.9)
+CROWS = seg(B, FB_T1, CR_T1, dives[2] - 0.15 * 60, sfx_allow=BOSS_SFX + r"|enemyAttack", sfx=1.2, ambient=0.6)
+kclick = first(B, "buttonClick", after=dives[-1])
+kill = first(B, "swordSound", after=kclick)
+KILL_T0 = CR_T1
+kt = strong(KILL_T0 + 1.6)
+KILL_T1 = round(kt + 3.2, 3)
+KILLSEG = seg(B, KILL_T0, KILL_T1, kill - (kt - KILL_T0) * 60, sfx_allow=BOSS_SFX + r"|death|Death|Thud|Burst", sfx=1.3, ambient=0.6)
 FIGHT_TXT = KILLSEG
 FIGHT_T1 = KILL_T1
 END_FILM = FIGHT_T1
@@ -172,7 +177,9 @@ edl.append({"kind": "black", "dur": 0.3, "tr": tr("glitch", 0.3)})
 TIMES.append((END_FILM, END_FILM + 0.3))
 STING = len(edl)
 edl.append({"src": "brand:logo_sting", "a": 0, "b": 390, "mute": True})
+edl.append({"kind": "black", "dur": 0.1})
 TIMES.append((END_FILM + 0.3, END_FILM + 6.8))
+TIMES.append((END_FILM + 6.8, END_FILM + 6.9))
 
 
 def seg_t(i, off=0.0):
@@ -191,7 +198,7 @@ TEXTS = [
     (seg_t(COLL, 0.3), 2.8, "EVERY CARD COMES ALIVE.", None),
     (seg_t(ENTR[0], 0.4), 3.0, "A BESTIARY OF THE CURSED.", None),
     (seg_t(HALLS[0], 0.05), HALL_END - TIMES[HALLS[0]][0] - 0.1, "SIX BOSSES.", None),
-    (seg_t(KILLSEG, 0.15), 2.1, "ONE HAND CAN BREAK A KING.", None),
+    (seg_t(KILLSEG, 0.1), kt - KILL_T0 - 0.1, "ONE HAND CAN BREAK A KING.", None),
 ]
 overlays = []
 for tt, dur, text, sub in TEXTS:
@@ -206,7 +213,7 @@ for k, (_, _, name) in enumerate(HALL_PLAN):
                      "t": seg_t(HALLS[k], 0.05), "dur": max(0.3, b - a - 0.08), "fade": 0.06})
 
 hits = [frame_t(DECK, f) for f in impacts("deck8", edl[DECK]["a"], edl[DECK]["b"])]
-hits += [frame_t(FIGHT, f) for f in impacts(B, edl[FIGHT]["a"], edl[FIGHT]["b"])]
+hits += [frame_t(k, f) for k in (FIGHT, FIGHTB) for f in impacts(B, edl[k]["a"], edl[k]["b"])]
 hits += [frame_t(KILLSEG, f) for f in impacts(B, edl[KILLSEG]["a"], edl[KILLSEG]["b"])]
 hits += [seg_t(i) for i in HALLS[1:]]
 
