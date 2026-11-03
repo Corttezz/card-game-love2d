@@ -160,7 +160,7 @@ FA_T1 = strong(fh + 0.9)
 FIGHT = seg(B, FIGHT_T0, FA_T1, fimp[0] - (fh - FIGHT_T0) * 60, sfx_allow=BOSS_SFX, sfx=1.2, ambient=0.6)
 fh2 = strong(FA_T1 + 0.5)
 FB_T1 = strong(fh2 + 0.9)
-FIGHTB = seg(B, FA_T1, FB_T1, fimp[1] - (fh2 - FA_T1) * 60, sfx_allow=BOSS_SFX, sfx=1.2, ambient=0.6)
+FIGHTB = seg(B, FA_T1, FB_T1, edl[FIGHT]["b"], sfx_allow=BOSS_SFX, sfx=1.2, ambient=0.6)
 dives = [f for f, c in events(B) if c == "enemyAttack"]
 tick = first(B, "impactFire", after=dives[-1])
 cr_a = dives[0] - 18
