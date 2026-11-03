@@ -162,8 +162,13 @@ fh2 = strong(FA_T1 + 0.5)
 FB_T1 = strong(fh2 + 0.9)
 FIGHTB = seg(B, FA_T1, FB_T1, fimp[1] - (fh2 - FA_T1) * 60, sfx_allow=BOSS_SFX, sfx=1.2, ambient=0.6)
 dives = [f for f, c in events(B) if c == "enemyAttack"]
-CR_T1 = strong(FB_T1 + 1.9)
-CROWS = seg(B, FB_T1, CR_T1, dives[2] - 0.15 * 60, sfx_allow=BOSS_SFX + r"|enemyAttack", sfx=1.2, ambient=0.6)
+tick = first(B, "impactFire", after=dives[-1])
+cr_a = dives[0] - 18
+need = (tick + 40 - cr_a) / 60.0
+CR_T1 = strong(FB_T1 + need + 0.3)
+while CR_T1 - FB_T1 < need:
+    CR_T1 = strong(CR_T1 + 0.3)
+CROWS = seg(B, FB_T1, CR_T1, cr_a, sfx_allow=BOSS_SFX + r"|enemyAttack", sfx=1.2, ambient=0.6)
 kclick = first(B, "buttonClick", after=dives[-1])
 kill = first(B, "swordSound", after=kclick)
 KILL_T0 = CR_T1
