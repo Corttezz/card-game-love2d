@@ -1823,6 +1823,41 @@ function SHOTS.zero_carrion_c10c()
     moodOff()
 end
 
+function SHOTS.cards_c11f()
+    local CheatMode = require("src.systems.CheatMode")
+    local WorldRoad = require("src.ui.WorldRoad")
+    local DP = require("src.systems.DamagePreview")
+    freshRun(os.getenv("TRAILER_DECK_CLASS") or "rogue")
+    moodOn()
+    local id = os.getenv("TRAILER_DECK_ENEMY") or "pit_brute"
+    local act, nt = tierOf(id)
+    settleAct(act or 3)
+    forceEnemy(id)
+    CheatMode.jumpTo(nt or "elite")
+    wait(15, function() return WorldRoad.isTraveling() end)
+    wait(0.05)
+    shotBegin("cards_c11f")
+    logMark("travel")
+    wait(30, function() return not WorldRoad.isTraveling() end)
+    logMark("handoff")
+    wait(45, function() return state() == "playing" and CheatMode.combatReady(true) end)
+    local g = game()
+    g.player.mana = 5
+    local d1 = math.floor(DP.simulate(g, pickPlay(attackFirst)).damage or 0)
+    local hp = math.max(20, math.floor(d1 * tonumber(os.getenv("TRAILER_HP_MULT") or "1.6")))
+    g.enemy.maxHealth = hp
+    g.enemy.health = hp
+    logMark("ready", { d1 = d1, hp = hp })
+    wait(0.4)
+    fastTurns(tonumber(os.getenv("TRAILER_DECK_TURNS") or "2"), tonumber(os.getenv("TRAILER_DECK_SPEED") or "0.72"), 0.2)
+    logMark("after", { hp = game().enemy and game().enemy.health or -1 })
+    wait(3.0)
+    shotEnd()
+    forceEnemy(nil)
+    if state() == "playing" then closeBattle() end
+    moodOff()
+end
+
 function SHOTS.zero_monarch()
     local CheatMode = require("src.systems.CheatMode")
     freshRun(os.getenv("TRAILER_BOSS_CLASS") or "warrior")
