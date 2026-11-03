@@ -74,6 +74,15 @@ def rank1(t, tol=0.6, win=1.0):
     return round(t_of(best[1]), 3) if best else strong(t)
 
 
+def bass_hit(t, tol=0.35):
+    p = p_of(t)
+    c = [h for h in BEATS["hits"] if abs(h["t"] - p) <= tol and h["x"] >= 4]
+    if not c:
+        return strong(t)
+    h = max(c, key=lambda h: h["bass"] + h["x"] / 3 - 4 * abs(h["t"] - p))
+    return round(t_of(h["t"]), 3)
+
+
 def snap(t, tol=0.35, xmin=3.0):
     if t < M_IN + 0.3:
         return t
@@ -158,7 +167,7 @@ HALLS = []
 HALL_PLAN = [("hall1_carrion", 60, "CARRION KING"), ("hall2_lich", 40, "TOWER LICH"), ("hall3_tyrant", 30, "ABYSS TYRANT"),
              ("hall4_ice", 40, "WINTER MONARCH"), ("hall5_heart", 120, "ROT COLOSSUS")]
 for k, (hid, fa0, _) in enumerate(HALL_PLAN):
-    t1 = rank1(t + 2.29, tol=0.5) if VERSION == "tirano" else strong(t + 1.2)
+    t1 = bass_hit(t + 1.15) if VERSION == "tirano" else strong(t + 1.2)
     HALLS.append(seg("4k:" + hid, t, t1, fa0, fps=30.0, mute=True, tr=tr("flash", 0.14) if k == 0 else None))
     t = t1
 for i in HALLS:
