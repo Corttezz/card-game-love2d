@@ -1,0 +1,30 @@
+ 0  0.000  3.000 poweron                
+ 1  3.000  5.000 poweron                
+ 2  5.000  7.000 night_a2               
+ 3  7.000  9.000 night_a3               
+ 4  9.000 11.000 night_a4               
+ 5 11.000 13.009 night_a5               
+ 6 13.009 14.994 night_a6               onset 13.009 (3.4x, bass -0.4 dB) -0.0 q
+ 7 14.994 23.853 deck8                  onset 14.994 (12.2x, bass -0.0 dB) -0.0 q
+ 8 23.853 26.987 collection2            onset 23.853 (8.3x, bass +8.7 dB) +0.0 q
+ 9 26.987 28.137 card_2                 onset 26.987 (10.3x, bass +1.1 dB) +0.0 q
+10 28.137 29.274 card_4                 onset 28.137 (13.9x, bass +13.8 dB) +0.0 q
+11 29.274 31.852 entr_cursed_scarecrow  onset 29.274 (13.5x, bass +2.9 dB) +0.0 q
+12 31.852 34.139 entr_storm_griffin     onset 31.852 (7.2x, bass +2.6 dB) +0.0 q
+13 34.139 36.426 entr_fallen_angel      onset 34.139 (6.0x, bass +0.8 dB) +0.0 q
+14 36.426 38.713 entr_ice_wyrm          onset 36.426 (6.6x, bass +1.2 dB) +0.0 q
+15 38.713 39.851 4k:hall1_carrion       onset 38.713 (5.8x, bass +0.2 dB) +0.0 q
+16 39.851 40.989 4k:hall2_lich          onset 39.851 (6.3x, bass +2.9 dB) +0.0 q
+17 40.989 41.848 4k:hall3_tyrant        onset 40.989 (7.2x, bass +2.3 dB) +0.0 q
+18 41.848 42.997 4k:hall4_ice           onset 41.848 (9.6x, bass +10.7 dB) +0.0 q
+19 42.997 44.135 4k:hall5_heart         onset 42.997 (6.2x, bass +1.3 dB) +0.0 q
+20 44.135 45.285 c11boss                onset 44.135 (7.2x, bass +4.2 dB) +0.0 q
+21 45.285 48.709 c11boss                onset 45.285 (7.6x, bass +2.9 dB) +0.0 q
+22 48.709 50.718 c11boss                onset 48.709 (6.9x, bass +4.1 dB) +0.0 q
+23 50.718 51.856 c11boss                onset 50.718 (7.2x, bass +5.8 dB) +0.0 q
+24 51.856 57.289 c11boss                onset 51.856 (9.4x, bass +1.6 dB) +0.0 q
+25 57.289 62.196 c11boss                onset 57.289 (10.3x, bass +0.9 dB) -0.0 q
+26 62.196 62.496 black                  onset 62.131 (11.0x, bass +0.8 dB) -3.9 q
+27 62.496 68.996 brand:logo_sting       onset 62.432 (8.9x, bass +3.6 dB) -3.8 q
+28 68.996 69.096 black                  onset 68.992 (14.2x, bass +2.7 dB) -0.2 q
+version tirano music in 12.6 track from 21.0 total 69.096
