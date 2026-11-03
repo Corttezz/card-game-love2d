@@ -767,7 +767,7 @@ def build(name, spec):
     audio.astype(np.float32).tofile(wav)
     out = os.path.join(OUT, name + ".mp4")
     subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", tmp, "-f", "f32le", "-ar", str(SR), "-ac", "2", "-i", wav,
-                    "-c:v", "copy", "-af", "loudnorm=I=-14:TP=-1.0:LRA=11", "-ar", str(SR),
+                    "-c:v", "copy", "-af", "anull" if os.environ.get("TRAILER_NO_LOUDNORM") else "loudnorm=I=-14:TP=-1.0:LRA=11", "-ar", str(SR),
                     "-c:a", "aac", "-b:a", "320k", "-shortest", "-movflags", "+faststart", out], check=True)
     os.remove(wav)
     os.remove(tmp)
