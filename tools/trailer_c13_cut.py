@@ -160,8 +160,9 @@ if SHOP:
                   tr=tr("dissolve", 0.5))
     XF = 0.5
     SHIFT_T = round(SHOP_T1 - XF, 3)
-    REPLAY = float(os.environ.get("C13_REPLAY", "1.5"))
-    SHIFT = round((SHOP_T1 - XF) - (TIMES[SHOPSEG][0] + XF) + REPLAY, 3)
+    XO = 1.8
+    REPLAY = float(os.environ.get("C13_REPLAY", "2.8"))
+    SHIFT = round((SHOP_T1 - XF) - (TIMES[SHOPSEG][0] + XO) + REPLAY, 3)
     COLL_T1 = SHOP_T1
 
 ENTR = []
@@ -196,7 +197,7 @@ HALL_END = t
 B = "c11boss"
 gate = first(B, "castleGateOpen")
 sting = first(B, "bossRevealSting", after=gate)
-APPR = seg(B, HALL_END, round(HALL_END + 2.4, 3), 10, sfx_allow=AMB, ambient=1.3, tr=tr("dissolve", 0.5))
+APPR = seg(B, HALL_END, round(HALL_END + 2.4, 3), 10, sfx_allow=AMB, ambient=4.0, tr=tr("dissolve", 0.5))
 APPR_T1 = TIMES[APPR][1]
 DOOR_A = 570
 DOOR_T1 = round(APPR_T1 + 2.0, 3)
@@ -315,17 +316,20 @@ MUSIC_LIST = []
 MUSIC_MAIN = [{"path": MUSIC, "from": M_FROM, "t": M_IN - 0.0, "env": env}]
 if SHOP:
     S0, S1 = TIMES[SHOPSEG]
-    env1 = [q for q in env if q[0] < S0 - XF] + [(S0 - XF, 2.0), (S0 + 0.1, -14), (S0 + XF, SIL), (S0 + 500, SIL)]
+    env1 = [q for q in env if q[0] < S0 - 0.6] + [(S0 - 0.6, 2.0), (S0 + 0.5, -3), (S0 + 1.3, -10), (S0 + XO, SIL), (S0 + 500, SIL)]
     env2 = [(S1 - XF, SIL), (S1 - 0.1, -12), (S1 + 0.3, -2)] + [q for q in env if q[0] > S1 + 0.3]
     MUSIC_MAIN = [{"path": MUSIC, "from": M_FROM, "t": M_IN, "env": env1},
-                  {"path": MUSIC, "from": M_FROM + (S0 + XF - M_IN) - REPLAY, "t": S1 - XF, "env": env2}]
-    MUSIC_LIST.append({"path": "audio/music/music-shop.mp3", "from": 4.0, "t": S0 - XF,
-                       "env": [(S0 - XF, -40), (S0 + 0.1, -8), (S0 + XF, -1), (S1 - XF, -1), (S1 - 0.1, -14), (S1 + 0.3, SIL), (S1 + 1, SIL)]})
+                  {"path": MUSIC, "from": M_FROM + (S0 + XO - M_IN) - REPLAY, "t": S1 - XF, "env": env2}]
+    MUSIC_LIST.append({"path": "audio/music/music-shop.mp3", "from": 4.0, "t": S0 - 0.6,
+                       "env": [(S0 - 0.6, -34), (S0 + 0.4, -3), (S0 + 0.9, -1), (S1 - XF, -1), (S1 - 0.1, -14), (S1 + 0.3, SIL), (S1 + 1, SIL)]})
 env.sort(key=lambda q: q[0])
 IMPACTS = [{"path": "audio/sfx/boss/boss_land_impact.mp3", "t": kt, "db": 8},
            {"path": "audio/sfx/boot-impact.mp3", "t": kt, "db": 6},
            {"path": "audio/sfx/boss/boss_land_impact.mp3", "t": kh_t, "db": 0},
            {"path": "audio/sfx/castle-gate-open.mp3", "t": D0 + 0.05, "db": 0},
+           {"path": "audio/sfx/weather/wind-1.mp3", "t": A0 - 0.3, "db": -9},
+           {"path": "audio/sfx/weather/night-crickets-1.mp3", "t": A0 + 0.2, "db": -12},
+           {"path": "audio/sfx/weather/wind-1.mp3", "t": A0 + 1.6, "db": -12, "pitch": 0.95},
            {"path": "audio/sfx/boot-impact.mp3", "t": END_FILM, "db": -4},
            {"path": "audio/sfx/boss/boss_land_impact.mp3", "t": END_FILM, "db": -6}]
 
