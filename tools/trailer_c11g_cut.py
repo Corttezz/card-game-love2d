@@ -283,15 +283,16 @@ HALL_CUTS = [TIMES[i][0] for i in HALLS[1:]] + [TIMES[DOOR][0]]
 if VERSION == "tirano":
     for c in HALL_CUTS:
         env += [(c - 0.02, 2), (c + 0.01, -3), (c + 0.25, 2)]
-env = [(x, v) for x, v in env if not (kt - 1.25 < x < kt + 1.5)]
-env += [(kt - 1.2, 2), (kt - 0.45, -13), (kt + 0.7, -13), (kt + 1.45, 0)]
+env = [(x, v) for x, v in env if not (KILL_T0 - 0.6 < x < kt + 1.5)]
+env += [(KILL_T0 - 0.5, 2), (KILL_T0, -7), (kt - 0.45, -9), (kt - 0.3, -16), (kt + 0.7, -16), (kt + 1.45, 0)]
 env.sort(key=lambda q: q[0])
 IMPACTS = []
 if VERSION == "tirano":
     IMPACTS += [{"path": "audio/sfx/boss/boss_land_impact.mp3", "t": c, "db": -3} for c in [TIMES[HALLS[0]][0]] + HALL_CUTS]
     IMPACTS += [{"path": "audio/sfx/boot-impact.mp3", "t": c, "db": -7} for c in HALL_CUTS]
-IMPACTS += [{"path": "audio/sfx/boss/boss_land_impact.mp3", "t": kt, "db": 4},
-            {"path": "audio/sfx/boot-impact.mp3", "t": kt, "db": 2}]
+IMPACTS += [{"path": "audio/sfx/boss/boss_land_impact.mp3", "t": kt, "db": 8},
+            {"path": "audio/sfx/boot-impact.mp3", "t": kt, "db": 6},
+            {"path": "audio/sfx/boss/boss_land_impact.mp3", "t": kh_t, "db": 0}]
 
 NAME = "grimoire_trailer_c11g" + ("_rei" if VERSION == "rei" else "")
 CUTS = {
