@@ -16,7 +16,7 @@ O arco é o do próprio gênero: **começar pequeno e crescer** (rodada 3, 69,42
 6. **Mais adiante na partida** (ato 2, deck de 10 cartas com 3 coringas no painel do topo): combo de 2 ataques, vida de 108 para 58. A tela YOUR DECK conta só as cartas do deck ("0 joker" = nenhuma carta de coringa no deck; os coringas da partida ficam no painel).
 7. O deck cresceu: YOUR DECK com 10 cartas.
 8. Outras classes e outros atos: mago no ato 3 e ladino no ato 5, com a chegada da criatura.
-9. Os chefes quebram a regra, subindo de ato: o Tirano (ato 3) perde uma corrente; o Monarca do Inverno (ato 4) congela a mão e, no turno dele, derruba o herói de 55 para cerca de 25 com a chuva de gelo.
+9. Os chefes quebram a regra, subindo de ato: o Tirano (ato 3) perde uma corrente; o Monarca do Inverno (ato 4) congela a mão e, no turno dele, derruba o herói de 55 para 44 com a chuva de gelo.
 10. O pico (56,09 s, 80,8%): golpe letal no Monarca, com o herói a 9 de vida, a morte e o troféu "Winter Aegis".
 11. Nome do jogo.
 

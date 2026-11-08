@@ -85,7 +85,8 @@ Fazer uma versão **alternativa** ao corte 13c (`E:\dev\projects\card-game-trail
 - **Revisão independente:**
   - Rodada 1: não aprovado (`revisao-1.md`; resposta em `resposta-1.md`, com 3 tomadas novas).
   - Rodada 2: não aprovado, 19 de 21 critérios ≥ 9 (`revisao-2.md`).
-  - Rodada 3: ver `revisao-3.md`.
+  - Rodada 3: não aprovado, 20/21 ≥ 9; só C3 (sincronia) com 8 (`revisao-3.md`).
+- Rodada 4: ver `revisao-4.md`.
 - **Créditos gastos:** 0 (nada de PixelLab pago, Scenario, ElevenLabs ou Higgsfield).
 - **Commits:** branch `trailer-gameplay`, worktree `E:\dev\projects\card-game-trailer-gameplay`, em nome de Daniel Cortez, sem push. Main intocada.
 - **Merge na main / build de release:** não se aplica, é trailer. Nada para a Steam ou o depot.
