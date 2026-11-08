@@ -6,17 +6,19 @@ _Grimoire Dev, 07/11/2026. Frente `trailer-gameplay` (`docs/handoff/trailer-game
 
 O corte 13c é a versão cinematográfica. Esta é a versão **"o jogo como ele é"**: uma partida contada na ordem em que se joga, com a tela inteira do jogo (moldura CRT, barra do topo, HUD, mão, botões e texto das cartas), sem zoom e sem tomada encenada fora do jogo.
 
-O arco é o do próprio gênero: **começar pequeno e crescer**.
-1. A partida começa com **2 cartas** (Golpe e Defender, o deck inicial real do guerreiro, `CardRegistry.STARTER_DECKS`).
-2. O primeiro inimigo chega pela estrada; um **turno inteiro** é mostrado sem corte: passar o mouse nas cartas (o texto aparece), escolher, Play Cards, dano, End Turn, o inimigo cumpre a intenção, "YOUR TURN".
-3. A vitória, a avaliação e os **espólios**: escolher 1 de 3 cartas, e o deck vira 3 cartas (tela YOUR DECK).
-4. A encruzilhada com os caminhos rotulados (Elite, Battle, Event) e a viagem.
-5. **Mais adiante na partida** (ato 2, deck de 10 cartas e coringas): um turno com combo.
-6. Outras classes e outros atos: mago no ato 3, ladino no ato 5.
-7. O deck cresceu (YOUR DECK) e o diário da jornada.
-8. Os chefes quebram a regra: a Geada do Monarca do Inverno congela a mão, as Correntes do Tirano.
-9. O pico (~80%): o golpe letal no Rei-Carniça e a morte do chefe.
-10. Nome do jogo.
+O arco é o do próprio gênero: **começar pequeno e crescer** (rodada 2, 69,68 s).
+0. Gancho (0–3,7 s): o Rei-Carniça pousa no salão, com os corvos e o cartão do nome, no ataque da música. Sem texto.
+1. Escolha da classe (mago → guerreiro).
+2. A partida começa com **2 cartas** (Golpe e Defender, o deck inicial real do guerreiro, `CardRegistry.STARTER_DECKS`). O primeiro inimigo chega pela estrada.
+3. Um **turno inteiro** num plano só (11,15 s): hover no Strike (o texto aparece), escolher, Play Cards, dano, End Turn, o inimigo cumpre a intenção, "YOUR TURN".
+4. O golpe final e os **espólios**: escolher 1 de 3 cartas, e o deck vira 3 cartas (tela YOUR DECK).
+5. A encruzilhada com os caminhos rotulados (Rest, Battle, Event), o clique em Battle e a viagem.
+6. **Mais adiante na partida** (ato 2, deck de 10 cartas com 3 coringas no painel do topo): combo de 2 ataques, vida de 108 para 58. A tela YOUR DECK conta só as cartas do deck ("0 joker" = nenhuma carta de coringa no deck; os coringas da partida ficam no painel).
+7. O deck cresceu: YOUR DECK com 10 cartas.
+8. Outras classes e outros atos: mago no ato 3 e ladino no ato 5, com a chegada da criatura.
+9. Os chefes quebram a regra, subindo de ato: o Tirano (ato 3) perde uma corrente; o Monarca do Inverno (ato 4) congela a mão.
+10. O pico (80,9%): golpe letal no Monarca, com o herói a 9 de vida, a morte e o troféu "Winter Aegis".
+11. Nome do jogo.
 
 ## Textos (só os aprovados em 01/11 16:39, nenhum novo)
 

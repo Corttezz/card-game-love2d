@@ -81,7 +81,7 @@ def overlay_text(frame, tl, t, tx):
 
 
 def logo_frames(c, last):
-    n = int(round((c['t1'] - c['t0']) * FPS))
+    n = int(round(c['t1'] * FPS)) - int(round(c['t0'] * FPS))
     L = E.LOGO_T
     logo = Image.open(LOGO).convert('RGBA')
     seal = logo.crop((730, 90, 1195, 550))
@@ -142,7 +142,7 @@ def build_video():
                     fr = overlay_text(fr, tl, t, tx)
                 p.stdin.write(np.ascontiguousarray(fr).tobytes()); total += 1
             continue
-        n = int(round((c['t1'] - c['t0']) * FPS))
+        n = int(round(c['t1'] * FPS)) - int(round(c['t0'] * FPS))
         r = Reader(E.take_path(c['src']), c['s0'])
         nxt = clips[ci + 1] if ci + 1 < len(clips) else None
         xd = nxt.get('dissolve', 0) if nxt and nxt['src'] != 'logo' else 0
@@ -215,6 +215,10 @@ def final(video, audio):
          '-c:v', 'libx264', '-preset', 'slow', '-crf', '17', '-pix_fmt', 'yuv420p', '-tune', 'animation', '-c:a', 'aac', '-b:a', '256k',
          '-ar', '48000', '-movflags', '+faststart', m720])
     dur = E.DUR
+    amob = os.path.join(WORK, 'mix_mobile.wav')
+    run(['ffmpeg', '-v', 'error', '-y', '-i', audio, '-af',
+         'aresample=192000,alimiter=limit=0.74:attack=1:release=60:level=disabled,aresample=48000', '-c:a', 'pcm_s24le', amob])
+    audio = amob
     kbps = int((24.0 * 8 * 1024 * 1024 / dur - 128_000) / 1000)
     vb = min(2300, kbps)
     for ps in (1, 2):

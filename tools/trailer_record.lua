@@ -2291,6 +2291,176 @@ function SHOTS.gp_rogue()
     gpWithEnv({ TRAILER_GP_CLASS = "rogue", TRAILER_GP_ENEMY = "mire_hag" }, SHOTS.gp_class_fight)
 end
 
+local function gpBossRun(act, name, stage)
+    local CheatMode = require("src.systems.CheatMode")
+    gpRun("warrior")
+    wait(0.5)
+    gpBuild("warrior")
+    moodOn()
+    CheatMode.goToAct(act, true)
+    gpBuild("warrior")
+    S.mx, S.my = 1500, 900
+    shotBegin(name)
+    gpLog("travel")
+    local staged = false
+    wait(60, function()
+        local g = game()
+        if not staged and stage and g and g.enemy and g.enemy.maxHealth and run() and run().currentNode
+            and run().currentNode.type == "boss" then
+            stage(g)
+            staged = true
+        end
+        local r = run()
+        return state() == "playing" and r and r.currentNode and r.currentNode.type == "boss"
+            and CheatMode.combatReady(true)
+    end)
+    gpLog("ready")
+end
+
+local function gpBestAttack()
+    local g = game()
+    local DP = require("src.systems.DamagePreview")
+    local best, bestDmg = nil, -1
+    for _, c in ipairs(hand()) do
+        if c.type == "attack" and not c.frozen and (c.cost or 0) <= (g.player.mana or 0) then
+            local ok, sim = pcall(DP.simulate, g, { c })
+            local d = ok and sim and sim.damage or (c.attack or 0)
+            if d > bestDmg then best, bestDmg = c, d end
+        end
+    end
+    return best
+end
+
+function SHOTS.gp_tyrant()
+    gpBossRun(3, "gp_tyrant", function(g)
+        g.enemy.health = math.ceil(g.enemy.maxHealth * 0.77)
+        g.enemy.armor = 0
+    end)
+    game().enemy.armor = 0
+    wait(0.8)
+    local c = gpBestAttack()
+    if c then
+        local cx, cy = cardCenter(c)
+        moveToContent(cx, cy - 10, 0.5)
+        wait(1.0)
+        selectCard(c, 0.3)
+        gpLog("selected", { id = c.id })
+        wait(0.4)
+        pressPlay()
+        gpLog("play")
+        wait(0.6)
+        waitPlayerTurn(30)
+        gpLog("resolved")
+    end
+    wait(2.5)
+    shotEnd()
+    closeBattle()
+    moodOff()
+end
+
+function SHOTS.gp_monarch()
+    local CheatMode = require("src.systems.CheatMode")
+    gpBossRun(4, "gp_monarch", nil)
+    wait(0.8)
+    local g = game()
+    local spec = require("src.systems.BossMechanics").frostSpec(g)
+    g.player.frost = (spec and spec.threshold) or 4
+    gpLog("frost_set")
+    wait(0.6)
+    pressEnd()
+    gpLog("end_turn")
+    waitPlayerTurn(30)
+    gpLog("frozen")
+    wait(1.6)
+    g = game()
+    local c = gpBestAttack()
+    if c then
+        local cx, cy = cardCenter(c)
+        moveToContent(cx, cy - 10, 0.5)
+        wait(0.7)
+        selectCard(c, 0.3)
+        wait(0.3)
+        pressPlay()
+        gpLog("play1")
+        wait(0.6)
+        waitPlayerTurn(30)
+    end
+    wait(0.6)
+    g = game()
+    g.player.frost = 0
+    pressEnd()
+    gpLog("end_turn2")
+    waitPlayerTurn(30)
+    gpLog("lethal_turn")
+    wait(0.8)
+    g = game()
+    local DP = require("src.systems.DamagePreview")
+    local cards = {}
+    local mana = g.player.mana or 0
+    local list = {}
+    for _, cc in ipairs(hand()) do
+        if cc.type == "attack" and not cc.frozen then list[#list + 1] = cc end
+    end
+    table.sort(list, function(a, b) return (a.attack or 0) > (b.attack or 0) end)
+    for _, cc in ipairs(list) do
+        if (cc.cost or 0) <= mana and #cards < 3 then cards[#cards + 1] = cc mana = mana - (cc.cost or 0) end
+    end
+    local dmg = math.floor(DP.simulate(g, cards).damage or 0)
+    if dmg > 4 then g.enemy.health = math.max(1, dmg - 3) end
+    g.player.health = 9
+    g.player.armor = 0
+    gpLog("lethal_pick", { n = #cards, dmg = dmg })
+    wait(1.0)
+    for _, cc in ipairs(cards) do selectCard(cc, 0.4) end
+    wait(1.4)
+    gpLog("lethal_ready", { dmg = dmg })
+    pressPlay()
+    wait(40, function() return state() == "roundEval" end)
+    gpLog("dead")
+    wait(1.0)
+    shotEnd()
+    moodOff()
+    if not CheatMode.god then CheatMode.toggleGod() end
+end
+
+function SHOTS.gp_mid2()
+    local CheatMode = require("src.systems.CheatMode")
+    local WorldRoad = require("src.ui.WorldRoad")
+    for _, id in ipairs({ "ram_cultist", "moon_gargoyle" }) do
+        gpRun("warrior")
+        wait(0.5)
+        gpBuild("warrior")
+        settleAct(2)
+        gpBuild("warrior")
+        forceEnemy(id)
+        CheatMode.jumpTo("battle")
+        wait(15, function() return WorldRoad.isTraveling() end)
+        wait(0.05)
+        S.mx, S.my = 1500, 900
+        shotBegin("gp_mid2_" .. id)
+        gpLog("travel")
+        gpReady(60)
+        gpLog("ready")
+        wait(0.6)
+        for t = 1, 3 do
+            local g = game()
+            if state() ~= "playing" or not g.enemy or g.enemy.health <= 0 then break end
+            if not CheatMode.combatReady(true) then waitPlayerTurn(30) end
+            wait(0.4)
+            gpTurn(attackFirst, nil, 0.35)
+            if state() ~= "playing" or not game().enemy or game().enemy.health <= 0 then break end
+            wait(0.5)
+            pressEnd()
+            wait(0.5)
+            waitPlayerTurn(30)
+        end
+        wait(1.5)
+        shotEnd()
+        forceEnemy(nil)
+        if state() == "playing" then closeBattle() end
+    end
+end
+
 function M.run(which)
     love.filesystem.createDirectory(OUT)
     local list = {}
