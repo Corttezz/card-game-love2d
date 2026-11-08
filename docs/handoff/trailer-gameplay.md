@@ -43,7 +43,7 @@ Fazer uma versão **alternativa** ao corte 13c (`E:\dev\projects\card-game-trail
   - `grimoire_gameplay_1080p.mp4`: 1920x1080, 60 fps, H.264 High, AAC 320k.
   - `grimoire_gameplay_720p.mp4`: 1280x720, 60 fps, H.264 High, AAC 256k.
   - `grimoire_gameplay_mobile.mp4`: 1280x720, 60 fps, H.264 High@4.0, 2 passadas, AAC 128k, 20,1 MB.
-- **Duração:** 69,42 s. **Gameplay real:** 62,61 de 69,42 s = **90,2%**. Só o logo (6,8 s) não é captura. Nenhuma imagem de IA.
+- **Duração:** 69,42 s (corte final da rodada 4, commit da branch `trailer-gameplay`). **Gameplay real:** 62,61 de 69,42 s = **90,2%**. Só o logo (6,8 s) não é captura. Nenhuma imagem de IA.
 - **Pico:** golpe letal no Monarca do Inverno a 56,09 s (80,8%), no drop da faixa.
 - **Som:** −14,1 LUFS no 1080p e no 720p e −14,3 no celular. True peak de −1,9, −1,4 e −1,2 dBTP.
 - **Ordem do filme:**
@@ -86,7 +86,7 @@ Fazer uma versão **alternativa** ao corte 13c (`E:\dev\projects\card-game-trail
   - Rodada 1: não aprovado (`revisao-1.md`; resposta em `resposta-1.md`, com 3 tomadas novas).
   - Rodada 2: não aprovado, 19 de 21 critérios ≥ 9 (`revisao-2.md`).
   - Rodada 3: não aprovado, 20/21 ≥ 9; só C3 (sincronia) com 8 (`revisao-3.md`).
-- Rodada 4: ver `revisao-4.md`.
+- **Rodada 4: PASS**, os 21 critérios (C1 a C14 e G1 a G7) com nota ≥ 9 (`revisao-4.md`). Notas opcionais para um corte futuro: os cortes de 40,81 e 44,86 poderiam ir para os ataques fortes de 40,42 e 44,41, e a tela do deck de 3 cartas fica parada 1,85 s.
 - **Créditos gastos:** 0 (nada de PixelLab pago, Scenario, ElevenLabs ou Higgsfield).
 - **Commits:** branch `trailer-gameplay`, worktree `E:\dev\projects\card-game-trailer-gameplay`, em nome de Daniel Cortez, sem push. Main intocada.
 - **Merge na main / build de release:** não se aplica, é trailer. Nada para a Steam ou o depot.
