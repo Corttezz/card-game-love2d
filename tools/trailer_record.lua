@@ -1911,6 +1911,386 @@ function SHOTS.zero_tyrant()
     moodOff()
 end
 
+local function gpLog(tag, extra)
+    local r = run()
+    local g = game()
+    print(("[gp] %s f=%d state=%s node=%s act=%s hp=%s mana=%s hand=%d"):format(tag, S.shotFrame, tostring(state()),
+        tostring(r and r.currentNode and r.currentNode.type), tostring(r and r.actNumber),
+        tostring(g and g.enemy and g.enemy.health), tostring(g and g.player and g.player.mana), #hand()))
+    logMark(tag, extra)
+end
+
+local function gpRun(class)
+    if run() then dropRun() end
+    if state() ~= "menu" then toMenu() end
+    api().startGame(class, 0)
+    wait(0.3)
+end
+
+local function hoverHand(secs)
+    for _, c in ipairs(hand()) do
+        local cx, cy = cardCenter(c)
+        moveToContent(cx, cy - 10, 0.45)
+        wait(secs or 0.9)
+    end
+end
+
+function SHOTS.gp_probe()
+    local CheatMode = require("src.systems.CheatMode")
+    local WorldRoad = require("src.ui.WorldRoad")
+    gpRun(os.getenv("TRAILER_GP_CLASS") or "warrior")
+    shotBegin("gp_probe")
+    for i = 1, 8 do wait(1.0) gpLog("t" .. i) end
+    if not (WorldRoad._fork and WorldRoad._fork.markBoxes and WorldRoad._fork.markBoxes[1]) then
+        CheatMode.advanceFloor()
+        wait(10, function()
+            local f = WorldRoad._fork
+            return f and (f.animIn or 0) >= 1 and f.markBoxes and f.markBoxes[1] ~= nil
+        end)
+    end
+    gpLog("fork")
+    local f = WorldRoad._fork
+    local n = f and f.n or 0
+    for i = 1, n do
+        local bx = f.markBoxes[i]
+        if bx then
+            moveToReal((bx.x1 + bx.x2) / 2, (bx.y1 + bx.y2) / 2, 0.6)
+            wait(0.8)
+        end
+    end
+    local pickIdx = 1
+    for i = 1, n do
+        local node = run().pendingNodes and run().pendingNodes[i]
+        if node and node.type == "battle" then pickIdx = i end
+    end
+    local bx = f and f.markBoxes and f.markBoxes[pickIdx]
+    if bx then
+        moveToReal((bx.x1 + bx.x2) / 2, (bx.y1 + bx.y2) / 2, 0.5)
+        wait(0.3)
+        click()
+    end
+    gpLog("picked")
+    wait(45, function() return state() == "playing" and CheatMode.combatReady(true) end)
+    gpLog("ready")
+    hoverHand(0.8)
+    local picks = pickPlay(attackFirst)
+    for _, c in ipairs(picks) do selectCard(c, 0.4) end
+    gpLog("selected", { n = #picks })
+    wait(0.6)
+    pressPlay()
+    wait(0.8)
+    waitPlayerTurn(25)
+    gpLog("after_play")
+    wait(1.0)
+    pressEnd()
+    gpLog("end_turn")
+    wait(0.5)
+    waitPlayerTurn(30)
+    gpLog("turn2")
+    wait(1.0)
+    key("d")
+    wait(3.0)
+    gpLog("deck")
+    key("d")
+    wait(0.8)
+    key("m")
+    wait(3.5)
+    gpLog("journal")
+    key("m")
+    wait(1.0)
+    shotEnd()
+    closeBattle()
+end
+
+local function gpBuild(class)
+    local b = BUILDS[class]
+    local g, r = game(), run()
+    if not (b and g and r) then return end
+    local deck = {}
+    for _, id in ipairs(b.deck) do deck[#deck + 1] = { id = id } end
+    r.currentDeck = deck
+    r.jokers, r.jokerActive = {}, {}
+    for _, id in ipairs(b.jokers) do pcall(g.addJokerToRun, g, id) end
+end
+
+local function gpReady(secs)
+    local CheatMode = require("src.systems.CheatMode")
+    return wait(secs or 45, function() return state() == "playing" and CheatMode.combatReady(true) end)
+end
+
+local function gpTurn(prefer, hoverSecs, selSecs)
+    local g = game()
+    if not g or not g.enemy or g.enemy.health <= 0 then return false end
+    if hoverSecs then hoverHand(hoverSecs) end
+    local picks = pickPlay(prefer or attackFirst)
+    for _, c in ipairs(picks) do selectCard(c, selSecs or 0.4) end
+    gpLog("selected", { n = #picks })
+    wait(0.5)
+    pressPlay()
+    gpLog("play")
+    wait(0.6)
+    waitPlayerTurn(30)
+    gpLog("resolved")
+    return true
+end
+
+local function gpTakeReward(prefer)
+    local sc = api().screens().reward
+    wait(30, function() return state() == "cardReward" and sc:isVisible() end)
+    wait(1.4)
+    gpLog("reward")
+    local insts = sc.cardInstances or {}
+    for _, inst in ipairs(insts) do
+        local cx, cy = cardCenter(inst)
+        moveToContent(cx, cy, 0.45)
+        wait(0.7)
+    end
+    local pick, pidx, best = nil, nil, -1
+    for i, o in ipairs(sc.shopOffers or {}) do
+        local inst = o.cardInstance
+        if o.type == "card" and inst then
+            local score = (inst.type == "attack" and 1000 or 0) + (inst.attack or 0)
+            if prefer and o.id == prefer then score = 1e9 end
+            if score > best then pick, pidx, best = o, i, score end
+        end
+    end
+    if pick then
+        local cx, cy = cardCenter(pick.cardInstance)
+        moveToContent(cx, cy, 0.4)
+        wait(0.3)
+        click()
+        wait(0.9)
+        gpLog("pick", { id = pick.id })
+        sc:purchaseOffer(pick, pidx)
+    end
+    wait(3.0)
+end
+
+function SHOTS.gp_class()
+    dropRun()
+    local menu = api().screens().menu
+    local b = menu and menu.buttons and menu.buttons.play
+    S.mx, S.my = 1300, 700
+    wait(3.5)
+    shotBegin("gp_class")
+    wait(0.8)
+    if b then
+        moveToContent(b.x + b.width / 2, b.y + b.height / 2, 0.7)
+        wait(0.3)
+        click()
+    end
+    if not wait(1.5, function() return state() == "classSelection" end) then
+        gpLog("play_fallback")
+        menu:onPlayClick()
+    end
+    wait(4, function() return state() == "classSelection" end)
+    wait(1.0)
+    local cs = api().screens().classSelect
+    for _, id in ipairs({ "rogue", "mage", "warrior" }) do
+        local p = cs and cs:_panelOf(id)
+        local cx, cy = rectCenter(p and p.medallion)
+        if cx then
+            moveToContent(cx, cy, 0.6)
+            wait(0.3)
+            click()
+            wait(1.3)
+        end
+    end
+    gpLog("chosen")
+    cs:selectClass("warrior")
+    wait(10, function() return state() ~= "classSelection" end)
+    gpLog("started")
+    wait(2.0)
+    shotEnd()
+end
+
+function SHOTS.gp_first()
+    local CheatMode = require("src.systems.CheatMode")
+    if not run() then gpRun("warrior") end
+    shotBegin("gp_first")
+    gpLog("road")
+    local staged = false
+    wait(45, function()
+        local g = game()
+        if not staged and g and g.enemy and g.enemy.maxHealth then
+            g.enemy.maxHealth = 16
+            g.enemy.health = 16
+            staged = true
+        end
+        return state() == "playing" and CheatMode.combatReady(true)
+    end)
+    gpLog("ready")
+    wait(0.8)
+    gpTurn(attackFirst, 1.1, 0.5)
+    wait(0.8)
+    gpLog("end_turn")
+    pressEnd()
+    wait(0.5)
+    waitPlayerTurn(30)
+    gpLog("turn2")
+    wait(0.8)
+    gpTurn(attackFirst, nil, 0.5)
+    wait(40, function() return state() == "roundEval" end)
+    gpLog("won")
+    local re = api().screens().roundEval
+    wait(8, function() return re.cashOutReady end)
+    wait(1.0)
+    re:_onCashOutClick()
+    gpTakeReward()
+    gpLog("deck_open")
+    key("d")
+    wait(3.0)
+    key("d")
+    wait(0.8)
+    shotEnd()
+end
+
+function SHOTS.gp_fork()
+    local CheatMode = require("src.systems.CheatMode")
+    local WorldRoad = require("src.ui.WorldRoad")
+    if not run() then gpRun("warrior") end
+    if state() ~= "mapSelection" then CheatMode.advanceFloor() end
+    wait(12, function()
+        local f = WorldRoad._fork
+        return f and (f.animIn or 0) >= 1 and f.markBoxes and f.markBoxes[1] ~= nil
+    end)
+    S.mx, S.my = 1500, 900
+    shotBegin("gp_fork")
+    wait(0.8)
+    local f = WorldRoad._fork
+    local n = f and f.n or 0
+    for i = 1, n do
+        local bx = f.markBoxes[i]
+        if bx then
+            moveToReal((bx.x1 + bx.x2) / 2, (bx.y1 + bx.y2) / 2, 0.6)
+            wait(0.9)
+        end
+    end
+    local pickIdx = 1
+    for i = 1, n do
+        local node = run().pendingNodes and run().pendingNodes[i]
+        if node and node.type == "battle" then pickIdx = i end
+    end
+    local bx = f and f.markBoxes and f.markBoxes[pickIdx]
+    if bx then
+        moveToReal((bx.x1 + bx.x2) / 2, (bx.y1 + bx.y2) / 2, 0.5)
+        wait(0.3)
+        click()
+    end
+    gpLog("picked")
+    gpReady(45)
+    wait(1.0)
+    shotEnd()
+    closeBattle()
+end
+
+function SHOTS.gp_mid()
+    local CheatMode = require("src.systems.CheatMode")
+    local WorldRoad = require("src.ui.WorldRoad")
+    gpRun(os.getenv("TRAILER_GP_CLASS") or "warrior")
+    wait(0.5)
+    gpBuild(os.getenv("TRAILER_GP_CLASS") or "warrior")
+    settleAct(tonumber(os.getenv("TRAILER_GP_ACT") or "2"))
+    gpBuild(os.getenv("TRAILER_GP_CLASS") or "warrior")
+    local id = os.getenv("TRAILER_GP_ENEMY") or "spectral_knight"
+    local act, nt = tierOf(id)
+    forceEnemy(id)
+    CheatMode.jumpTo(nt or "elite")
+    wait(15, function() return WorldRoad.isTraveling() end)
+    wait(0.05)
+    S.mx, S.my = 1500, 900
+    shotBegin("gp_mid")
+    gpLog("travel")
+    gpReady(60)
+    gpLog("ready")
+    wait(0.8)
+    gpTurn(attackFirst, 0.9, 0.45)
+    wait(0.6)
+    gpLog("end_turn")
+    pressEnd()
+    wait(0.5)
+    waitPlayerTurn(30)
+    gpLog("turn2")
+    wait(0.6)
+    gpTurn(attackFirst, nil, 0.4)
+    wait(1.5)
+    shotEnd()
+    forceEnemy(nil)
+    closeBattle()
+    wait(30, function() return state() == "roundEval" or state() == "cardReward" or state() == "mapSelection" end)
+    if state() == "roundEval" then
+        local re = api().screens().roundEval
+        wait(8, function() return re.cashOutReady end)
+        re:_onCashOutClick()
+    end
+    local sc = api().screens().reward
+    wait(20, function() return state() == "cardReward" and sc:isVisible() end)
+    wait(1.0)
+    S.mx, S.my = 1500, 900
+    shotBegin("gp_spoils")
+    gpTakeReward()
+    gpLog("deck_open")
+    key("d")
+    wait(3.5)
+    key("d")
+    wait(0.6)
+    key("m")
+    wait(3.5)
+    key("m")
+    wait(0.6)
+    shotEnd()
+end
+
+function SHOTS.gp_class_fight()
+    local CheatMode = require("src.systems.CheatMode")
+    local WorldRoad = require("src.ui.WorldRoad")
+    local class = os.getenv("TRAILER_GP_CLASS") or "mage"
+    gpRun(class)
+    wait(0.5)
+    local id = os.getenv("TRAILER_GP_ENEMY") or "hellhound"
+    local act, nt = tierOf(id)
+    settleAct(act or 3)
+    gpBuild(class)
+    forceEnemy(id)
+    CheatMode.jumpTo(nt or "battle")
+    wait(15, function() return WorldRoad.isTraveling() end)
+    wait(0.05)
+    S.mx, S.my = 1500, 900
+    local name = "gp_" .. class .. "_a" .. tostring(act)
+    shotBegin(name)
+    gpLog("travel")
+    gpReady(60)
+    gpLog("ready")
+    wait(0.6)
+    gpTurn(attackFirst, nil, 0.4)
+    wait(0.6)
+    pressEnd()
+    wait(0.5)
+    waitPlayerTurn(30)
+    wait(0.5)
+    gpTurn(attackFirst, nil, 0.4)
+    wait(1.5)
+    shotEnd()
+    forceEnemy(nil)
+    closeBattle()
+end
+
+local function gpWithEnv(vars, fn)
+    local getenv = os.getenv
+    os.getenv = function(k) if vars[k] ~= nil then return vars[k] end return getenv(k) end
+    local ok, err = pcall(fn)
+    os.getenv = getenv
+    if not ok then error(err) end
+end
+
+function SHOTS.gp_mage()
+    gpWithEnv({ TRAILER_GP_CLASS = "mage", TRAILER_GP_ENEMY = "hellhound" }, SHOTS.gp_class_fight)
+end
+
+function SHOTS.gp_rogue()
+    gpWithEnv({ TRAILER_GP_CLASS = "rogue", TRAILER_GP_ENEMY = "mire_hag" }, SHOTS.gp_class_fight)
+end
+
 function M.run(which)
     love.filesystem.createDirectory(OUT)
     local list = {}
