@@ -11,7 +11,7 @@ MUSIC = 'audio/music/boss-abyss_tyrant.mp3'
 
 import json
 
-MUSIC_IN = 1.0
+MUSIC_IN = 1.27
 MUSIC_AT = 0.0
 PEAK = 57.36 - MUSIC_IN
 _BEATS = json.load(open(os.path.join(TRAILER_REPO, 'build', 'trailer', 'music', 'boss-abyss_tyrant_beats.json')))
@@ -19,23 +19,24 @@ HITS = [h['t'] - MUSIC_IN for h in _BEATS['hits'] if h['power'] >= 0.75]
 
 _seq = [
     # id, take, dur, s0, dissolve de entrada
-    ('h_rei', 'zero_carrion_c10c', 3.60, 16.32 - 1.28, 0),
-    ('classes', 'gp_class', 3.40, 6.60, 0.30),
-    ('estrada', 'gp_first', 3.20, 2.40, 0.40),
+    ('h_rei', 'zero_carrion_c10c', 3.60, 15.31, 0),
+    ('classes', 'gp_class', 3.00, 7.00, 0.30),
+    ('estrada', 'gp_first', 2.90, 2.60, 0.40),
     ('turno', 'gp_first', 11.15, 10.25, 0.30),
-    ('vitoria', 'gp_first', 2.70, 25.75, 0),
-    ('espolio', 'gp_first', 3.60, 40.13, 0.30),
-    ('deck3', 'gp_first', 1.50, 46.20, 0.25),
-    ('encruzilhada', 'gp_fork', 3.50, 3.60, 0),
+    ('vitoria', 'gp_first', 2.55, 25.75, 0),
+    ('espolio', 'gp_first', 3.60, 39.50, 0.30),
+    ('deck3', 'gp_first', 1.35, 46.20, 0.30),
+    ('encruzilhada', 'gp_fork', 3.20, 3.90, 0),
     ('combo', 'gp_mid2_ram_cultist', 4.80, 24.60, 0.25),
     ('deck10', 'gp_spoils', 2.60, 10.05, 0),
-    ('mago_a3', 'gp_mage_a3', 2.50, 7.00, 0),
-    ('ladino_a5', 'gp_rogue_a5', 2.50, 9.00, 0),
-    ('tirano_nome', 'gp_tyrant', 1.70, 17.20, 0.30),
+    ('mago_a3', 'gp_mage_a3', 2.40, 7.00, 0),
+    ('ladino_a5', 'gp_rogue_a5', 2.40, 9.00, 0),
+    ('tirano_nome', 'gp_tyrant', 1.60, 17.20, 0.30),
     ('tirano', 'gp_tyrant', 3.00, 23.40, 0),
     ('monarca_nome', 'gp_monarch', 1.60, 19.30, 0.30),
-    ('monarca', 'gp_monarch', 2.50, 28.70, 0),
-    ('letal', 'gp_monarch', None, None, 0.35),
+    ('monarca', 'gp_monarch', 2.10, 28.70, 0),
+    ('monarca_golpe', 'gp_monarch', 1.70, 39.45, 0.30),
+    ('letal', 'gp_monarch', None, None, 0.80),
     ('logo', 'logo', 6.80, 0, 0),
 ]
 SNAP = 0.25
@@ -81,6 +82,7 @@ MIX = {
     'clip_db': {'turno': 2, 'estrada': 0, 'h_rei': 2},
     'amb_clip_db': {'estrada': 4, 'encruzilhada': 4},
     'no_carry': True,
+    'ceiling': -2.2,
     'sidechain': {'thr': -26, 'max': 6, 'ratio': 0.5},
     'music_env': [
         (0, -2), (_T['t0'] - 0.3, -2), (_T['t0'] + 0.6, -6), (_T['t1'] - 0.6, -6), (_T['t1'] + 0.2, -2),
