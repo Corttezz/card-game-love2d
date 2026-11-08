@@ -4307,7 +4307,7 @@ local function drawForkMarks(g, x, w, camZ)
         local node = f.nodes[i]
         local geo = f._geo[i]
         local lk = f.converge and math.max(0, 1 - (f.converge.t or 0) / 0.25) or 1
-        if geo and lk > 0.01 then
+        if geo and lk > 0.01 and not WorldRoad.hideForkLabels then
             local px, py = geo.px, geo.py
             local ihs = geo.ih * geo.s
             local aMul = geo.aMul * lk

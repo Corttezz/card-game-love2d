@@ -781,6 +781,12 @@ local function testUiIconsNotCardArt(t)
     pause.visible = false
 end
 
+local function testScreenCarryOver(t)
+    local ok, img = pcall(BossTokens.image, nil)
+    t:truthy("geada que sobra na tela do chefe seguinte: imagem sem caminho nao quebra", ok)
+    t:eq("imagem sem caminho devolve nil", img, nil)
+end
+
 function M.run()
     local t = TK.new("chefes: mecânica-assinatura, contador, visual, golpe")
     TK.bootstrap()
@@ -793,6 +799,7 @@ function M.run()
     testQueen(t)
     testOwnIcons(t)
     testUiIconsNotCardArt(t)
+    testScreenCarryOver(t)
     return t:done()
 end
 
