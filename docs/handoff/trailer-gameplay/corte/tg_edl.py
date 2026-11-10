@@ -93,7 +93,7 @@ MIX = {
         {'t': PEAK, 'file': 'audio/sfx/boss/boss_land_impact.mp3', 'db': 4, 'len': 1.2, 'what': 'peso no golpe letal (som do jogo, como no corte 13c)'},
         {'t': at('logo')['t0'] + 0.05, 'file': 'audio/sfx/boot-card-whoosh.mp3', 'db': -2, 'what': 'logo: entrada'},
         {'t': at('logo')['t0'] + LOGO_T['seal'], 'file': 'audio/sfx/forge-reveal.mp3', 'db': -9, 'what': 'logo: selo'},
-        {'t': at('logo')['t0'] + LOGO_T['word'], 'file': 'audio/sfx/pack-card-reveal.mp3', 'db': -7, 'what': 'logo: letras GRIMOIRE'},
+        {'t': at('logo')['t0'] + LOGO_T['word'], 'file': 'audio/sfx/pack-card-reveal.mp3', 'db': -7, 'what': 'logo: letras do nome'},
         {'t': at('logo')['t0'] + LOGO_T['wish'], 'file': 'audio/sfx/card-discovered.mp3', 'db': -2, 'what': 'logo: WISHLIST'},
     ],
 }
