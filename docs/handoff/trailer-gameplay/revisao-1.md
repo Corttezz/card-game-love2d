@@ -1,5 +1,7 @@
 # Revisão 1: trailer-gameplay (corte de 07/11, 22:24)
 
+> **Correção (10/11/2026): áudio licenciado (Daniel, 10/11/2026).** As marcas deste arquivo como "não publicável até trocar ou licenciar os SFX", "ElevenLabs free, sem uso comercial" ou "regerar/regenerar antes de vender" são históricas e não valem mais; não regerar nem trocar áudio por causa de licença.
+
 > **NÃO PUBLICÁVEL ATÉ TROCAR OU LICENCIAR OS SFX** (SFX do jogo gerados no ElevenLabs free: 273 das 306 entradas do `mix_sources.json`; outras 32 entradas têm origem não documentada, ver item 14).
 
 **Veredito: NÃO APROVADO.** 9 critérios ficaram abaixo de 9. A nota mais baixa é C11 (continuidade), com 6.

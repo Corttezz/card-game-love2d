@@ -1,5 +1,7 @@
 # Resposta à revisão 1 (rodada 2)
 
+> **Correção (10/11/2026): áudio licenciado (Daniel, 10/11/2026).** As marcas deste arquivo como "não publicável até trocar ou licenciar os SFX", "ElevenLabs free, sem uso comercial" ou "regerar/regenerar antes de vender" são históricas e não valem mais; não regerar nem trocar áudio por causa de licença.
+
 _Grimoire Dev, 07/11/2026. Os mesmos nomes de arquivo foram regravados (`grimoire_gameplay_1080p/720p/mobile.mp4`), 69,68 s. Timeline em `corte/tg_edl.py`._
 
 ## Tomadas novas (headless, 1 `lovec`, identidade `card-game-trailer-v9`, save isolado)

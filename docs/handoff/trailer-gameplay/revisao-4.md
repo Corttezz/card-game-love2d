@@ -1,5 +1,7 @@
 # Revisão 4: trailer-gameplay (corte de 07/11, 23:43)
 
+> **Correção (10/11/2026): áudio licenciado (Daniel, 10/11/2026).** As marcas deste arquivo como "não publicável até trocar ou licenciar os SFX", "ElevenLabs free, sem uso comercial" ou "regerar/regenerar antes de vender" são históricas e não valem mais; não regerar nem trocar áudio por causa de licença.
+
 > **NÃO PUBLICÁVEL ATÉ TROCAR OU LICENCIAR OS SFX.** Os SFX do jogo foram gerados no ElevenLabs free, e há 5 arquivos sem origem documentada, já listados na Entrega.
 
 **Veredito: PASS.** Os 21 critérios (C1 a C14 e G1 a G7) estão em 9 ou mais. O C3, único abaixo de 9 na rodada 3, subiu para 9.

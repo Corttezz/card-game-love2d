@@ -1,5 +1,7 @@
 # Revisão 3: trailer-gameplay (corte de 07/11, 23:30)
 
+> **Correção (10/11/2026): áudio licenciado (Daniel, 10/11/2026).** As marcas deste arquivo como "não publicável até trocar ou licenciar os SFX", "ElevenLabs free, sem uso comercial" ou "regerar/regenerar antes de vender" são históricas e não valem mais; não regerar nem trocar áudio por causa de licença.
+
 > **NÃO PUBLICÁVEL ATÉ TROCAR OU LICENCIAR OS SFX.** Das 287 entradas do `mix_sources.json`, 256 são SFX do jogo do ElevenLabs free e 30 têm origem não documentada.
 
 **Veredito: NÃO APROVADO.** Só um critério ficou abaixo de 9: **C3 Sincronia, com 8**. É uma regressão desta rodada. Ao mudar `MUSIC_IN` de 1,0 para 1,27 e reencurtar os planos, dois cortes secos saíram do ataque da música por meio segundo. Os outros 20 critérios estão em 9 ou mais, e as três correções que seguravam a rodada 2 estão feitas e conferidas no filme. A correção que falta é só de montagem: três números no `tg_edl.py`, sem tomada nova.

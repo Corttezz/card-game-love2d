@@ -1,5 +1,7 @@
 # Frente: trailer-gameplay (Grimoire)
 
+> **Correção (10/11/2026): áudio licenciado (Daniel, 10/11/2026).** As marcas deste arquivo como "não publicável até trocar ou licenciar os SFX", "ElevenLabs free, sem uso comercial" ou "regerar/regenerar antes de vender" são históricas e não valem mais; não regerar nem trocar áudio por causa de licença.
+
 ## Frente
 _Pedido do Daniel em 07/11/2026, pelo chat do Grimoire Lead. Nível M. Executor: Grimoire Dev._
 
@@ -25,7 +27,7 @@ Fazer uma versão **alternativa** ao corte 13c (`E:\dev\projects\card-game-trail
 ### Limites
 - Só headless: nunca abrir janela, nunca roubar o foco do PC, nunca abrir o jogo na tela. Captura headless, 1 `lovec` por vez, identidade `card-game-trailer-v9`, nunca o save real. Nunca matar processo por nome (só PID verificado).
 - Nada pago: 0 crédito, sem PixelLab pago, sem Scenario, sem gerar no ElevenLabs, sem Higgsfield novo.
-- Pode usar os SFX e a música já usados nos cortes aprovados. Se entrar SFX do ElevenLabs free, o vídeo sai marcado **"não publicável até trocar ou licenciar os SFX"**.
+- Pode usar os SFX e a música já usados nos cortes aprovados. Se entrar SFX do ElevenLabs free, o vídeo sai marcado **"não publicável até trocar ou licenciar os SFX"**. — **áudio licenciado (Daniel, 10/11/2026)**
 - Não sobrescrever masters nem tomadas antigos. Nada para Steam ou depot, nenhuma publicação.
 - Commits em nome de Daniel Cortez, sem Co-Authored-By nem menção a Claude/Grok/Codex, sem push. Suíte completa só via `E:\dev\projects\_handoff\grimoire\suite_lock.sh`.
 - Elementos aprovados (castelo no centro, arte-assinatura) não mudam.
@@ -37,7 +39,7 @@ Fazer uma versão **alternativa** ao corte 13c (`E:\dev\projects\card-game-trail
 
 ## Entrega (grimoire-dev, 2026-11-07)
 
-> **NÃO PUBLICÁVEL ATÉ TROCAR OU LICENCIAR OS SFX** (SFX do jogo gerados no ElevenLabs free; outros 5 arquivos do jogo sem origem documentada). Ninguém ouviu a mixagem: o som foi conferido só por medida.
+> **NÃO PUBLICÁVEL ATÉ TROCAR OU LICENCIAR OS SFX** (SFX do jogo gerados no ElevenLabs free; outros 5 arquivos do jogo sem origem documentada). Ninguém ouviu a mixagem: o som foi conferido só por medida. — **áudio licenciado (Daniel, 10/11/2026)**
 
 - **Arquivos** em `E:\dev\projects\card-game-trailer\build\trailer\` (nomes novos; nenhum master antigo tocado):
   - `grimoire_gameplay_1080p.mp4`: 1920x1080, 60 fps, H.264 High, AAC 320k.
@@ -79,7 +81,7 @@ Fazer uma versão **alternativa** ao corte 13c (`E:\dev\projects\card-game-trail
   Os números foram recontados no código em 07/11: 145 cartas, 6 atos e 42 criaturas. Nenhum texto novo ⚠️.
 - **Áudio, origem e licença** (lista completa em `build\trailer\gameplay\mix\mix_sources.json`):
   - Música: `audio/music/boss-abyss_tyrant.mp3` (ACE-Step 1.5 local, uso comercial).
-  - 62 SFX do jogo em `audio/sfx/...`: ElevenLabs free, **sem uso comercial confirmado**.
+  - 62 SFX do jogo em `audio/sfx/...`: ElevenLabs free, **sem uso comercial confirmado**. — **áudio licenciado (Daniel, 10/11/2026)**
   - `audio/sword-sound-260274.mp3`, `audio/clickselect2-92097.mp3` e `audio/punching-light-armour-87442.mp3`: padrão Pixabay pelo nome, origem não documentada.
   - `audio/hoverCard.wav` e `audio/deckStart.mp3`: origem não documentada.
 - **Revisão independente:**
@@ -94,5 +96,5 @@ Fazer uma versão **alternativa** ao corte 13c (`E:\dev\projects\card-game-trail
 ### Pontos para o Daniel decidir
 1. O Rei-Carniça abre o filme (gancho, sem texto), mas não tem regra própria no código. "EVERY BOSS / BREAKS THE RULES." aparece só sobre o Tirano e o Monarca, que têm. Vale assim?
 2. "WISHLIST ON STEAM" no logo é o mesmo fecho dos cortes aprovados (9 e 13c), mas não está na lista de 01/11. Confirmar.
-3. Licença dos SFX: até trocar ou licenciar, nada é publicável.
+3. Licença dos SFX: até trocar ou licenciar, nada é publicável. — **áudio licenciado (Daniel, 10/11/2026)**
 4. Escuta humana da mixagem (fone e caixa).
