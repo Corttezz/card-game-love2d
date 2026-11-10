@@ -26,8 +26,8 @@ TRANS = os.path.join(MEDIA, "transicoes")
 SONS = os.path.join(MEDIA, "sons")
 AMB = os.path.join(MEDIA, "ambiente")
 PLAN = os.path.join(OUT, "plano_v2.json")
-MLT = os.path.join(OUT, "grimoire_c13c_v2.mlt")
-FCP = os.path.join(OUT, "grimoire_c13c_v2.fcpxml")
+MLT = os.path.join(OUT, "runemoire_c13c_v2.mlt")
+FCP = os.path.join(OUT, "runemoire_c13c_v2.fcpxml")
 HANDLE = 60
 LIMIT_DB = -1.0
 fwd = base.fwd
@@ -341,7 +341,7 @@ def lanes(clips):
 
 class Doc:
     def __init__(self):
-        self.root = ET.Element("mlt", LC_NUMERIC="C", version="7.41.0", title="Grimoire trailer c13c v2", producer="main_bin")
+        self.root = ET.Element("mlt", LC_NUMERIC="C", version="7.41.0", title="Runemoire trailer c13c v2", producer="main_bin")
         ET.SubElement(self.root, "profile", description="HD 1080p 60 fps", width=str(v.W), height=str(v.H), progressive="1",
                       sample_aspect_num="1", sample_aspect_den="1", display_aspect_num="16", display_aspect_den="9",
                       frame_rate_num=str(FPS), frame_rate_den="1", colorspace="709")
@@ -532,7 +532,7 @@ def cmd_project():
         playlist(doc, pid, name, rows, audio=True)
         tracks.append((pid, "audio"))
 
-    tr_el = ET.SubElement(doc.root, "tractor", id="tractor0", title="Grimoire trailer c13c v2", **{"in": "0", "out": str(nf - 1)})
+    tr_el = ET.SubElement(doc.root, "tractor", id="tractor0", title="Runemoire trailer c13c v2", **{"in": "0", "out": str(nf - 1)})
     p(tr_el, "shotcut", 1)
     p(tr_el, "shotcut:projectAudioChannels", 2)
     p(tr_el, "shotcut:projectFolder", 0)
@@ -588,8 +588,8 @@ def write_fcpxml(P, v1, tex, aud_tracks, doc):
         return assets[path], cap
 
     lib = ET.SubElement(root, "library")
-    ev = ET.SubElement(lib, "event", name="Grimoire c13c v2")
-    pr = ET.SubElement(ev, "project", name="Grimoire trailer c13c v2")
+    ev = ET.SubElement(lib, "event", name="Runemoire c13c v2")
+    pr = ET.SubElement(ev, "project", name="Runemoire trailer c13c v2")
     sq = ET.SubElement(pr, "sequence", format="r0", duration=fr(nf), tcStart="0s")
     spine = ET.SubElement(sq, "spine")
     gap = ET.SubElement(spine, "gap", name="base", offset="0s", start="0s", duration=fr(nf))

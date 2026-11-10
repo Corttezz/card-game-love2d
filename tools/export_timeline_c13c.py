@@ -17,10 +17,10 @@ os.environ.pop("TRAILER_STEM", None)
 import trailer_v3 as v
 import trailer_c13c_cut as cut
 
-OUT = os.path.join(ROOT, "build", "timeline_c13c")
+OUT = os.path.join(ROOT, "build", "timeline_runemoire_c13c")
 MEDIA = os.path.join(OUT, "media")
-MASTER = os.path.join(ROOT, "build", "trailer", "grimoire_trailer_c13c.mp4")
-GAIN_DB = float(open(os.path.join(ROOT, "build", "trailer", "grimoire_trailer_c13c_gain.txt")).read().strip())
+MASTER = os.path.join(ROOT, "build", "trailer", "runemoire_trailer_c13c.mp4")
+GAIN_DB = float(open(os.path.join(ROOT, "build", "trailer", "runemoire_trailer_c13c_gain.txt")).read().strip())
 SPEC = cut.CUTS[cut.NAME]
 FPS = v.FPS
 SR = v.SR
@@ -306,7 +306,7 @@ def cmd_project():
     ref = {"track": "V4", "name": "Referencia master (desligada)", "media": fwd(os.path.join(MEDIA, "REF_master_c13c.mp4")),
            "timeline_start_frame": 0, "duration_frames": 4795, "enabled": False}
     hits = [round(v.resolve(h, starts), 4) for h in SPEC["hits"]]
-    edl = {"name": "grimoire_trailer_c13c", "fps": FPS, "width": v.W, "height": v.H, "sample_rate": SR,
+    edl = {"name": "runemoire_trailer_c13c", "fps": FPS, "width": v.W, "height": v.H, "sample_rate": SR,
            "total_frames": nf, "master_frames": 4795, "master_gain_db": GAIN_DB,
            "notes": "V1 = render sem texto do mesmo EDL; transicoes, flash de golpe, tremor e moldura do CRT ficam dentro do V1.",
            "hit_flash_times_s_baked": hits, "video": video, "texts": texts, "audio_stems": stems, "reference": ref}
@@ -316,7 +316,7 @@ def cmd_project():
     json.dump(edl, open(os.path.join(OUT, "edl_c13c.json"), "w", encoding="utf-8"), indent=1, ensure_ascii=False)
     write_mlt(edl)
     write_fcpxml(edl)
-    print("[ok] edl_c13c.json grimoire_c13c.mlt grimoire_c13c.fcpxml")
+    print("[ok] edl_c13c.json runemoire_c13c.mlt runemoire_c13c.fcpxml")
 
 
 def _p(parent, name, value):
@@ -327,7 +327,7 @@ def _p(parent, name, value):
 
 def write_mlt(edl):
     nf = edl["total_frames"]
-    root = ET.Element("mlt", LC_NUMERIC="C", version="7.24.0", title="Grimoire trailer c13c", producer="main_bin")
+    root = ET.Element("mlt", LC_NUMERIC="C", version="7.24.0", title="Runemoire trailer c13c", producer="main_bin")
     ET.SubElement(root, "profile", description="HD 1080p 60 fps", width="1920", height="1080", progressive="1",
                   sample_aspect_num="1", sample_aspect_den="1", display_aspect_num="16", display_aspect_den="9",
                   frame_rate_num="60", frame_rate_den="1", colorspace="709")
@@ -393,7 +393,7 @@ def write_mlt(edl):
     for s in edl["audio_stems"]:
         pid = producer(s["media"], s["duration_frames"], video=False, audio=True)
         track("playlist_" + s["track"].lower(), s["name"], [(0, {"producer": pid, "in": "0", "out": str(s["duration_frames"] - 1)})], audio=True)
-    tr = ET.SubElement(root, "tractor", id="tractor0", title="Grimoire trailer c13c", **{"in": "0", "out": str(nf - 1)})
+    tr = ET.SubElement(root, "tractor", id="tractor0", title="Runemoire trailer c13c", **{"in": "0", "out": str(nf - 1)})
     _p(tr, "shotcut", 1)
     _p(tr, "shotcut:projectAudioChannels", 2)
     _p(tr, "shotcut:projectFolder", 0)
@@ -414,7 +414,7 @@ def write_mlt(edl):
                        ("disable", 1 if idx == 1 else 0)):
             _p(t, k, val)
     ET.indent(root)
-    ET.ElementTree(root).write(os.path.join(OUT, "grimoire_c13c.mlt"), encoding="utf-8", xml_declaration=True)
+    ET.ElementTree(root).write(os.path.join(OUT, "runemoire_c13c.mlt"), encoding="utf-8", xml_declaration=True)
 
 
 def write_fcpxml(edl):
@@ -445,8 +445,8 @@ def write_fcpxml(edl):
         return aid
 
     lib = ET.SubElement(root, "library")
-    evt = ET.SubElement(lib, "event", name="Grimoire trailer c13c")
-    prj = ET.SubElement(evt, "project", name="grimoire_c13c")
+    evt = ET.SubElement(lib, "event", name="Runemoire trailer c13c")
+    prj = ET.SubElement(evt, "project", name="runemoire_c13c")
     seq = ET.SubElement(prj, "sequence", format="r1", duration=rt(nf), tcStart="0s", tcFormat="NDF", audioLayout="stereo", audioRate="48k")
     spine = ET.SubElement(seq, "spine")
     gap = ET.SubElement(spine, "gap", name="Base", offset="0s", start="0s", duration=rt(nf))
@@ -467,7 +467,7 @@ def write_fcpxml(edl):
         ET.SubElement(gap, "asset-clip", ref=aid, lane=str(-(k + 1)), offset="0s", start="0s", duration=rt(s["duration_frames"]),
                       name=s["name"], audioRole="dialogue" if k == 0 else "effects")
     ET.indent(root)
-    with open(os.path.join(OUT, "grimoire_c13c.fcpxml"), "w", encoding="utf-8") as fh:
+    with open(os.path.join(OUT, "runemoire_c13c.fcpxml"), "w", encoding="utf-8") as fh:
         fh.write('<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE fcpxml>\n')
         fh.write(ET.tostring(root, encoding="unicode"))
 

@@ -39,6 +39,7 @@ for k in 1 2 3; do
   echo "pass $k I=$I next G=$G"
 done
 ffmpeg -v error -y -i $B/${N}_raw.wav -af "volume=${G}dB,$lim" -c:a pcm_f32le $B/${N}_fin.wav
+echo "$G" > $B/${N}_gain.txt
 ffmpeg -v error -y -i $B/${N}_raw.mp4 -i $B/${N}_fin.wav -map 0:v -map 1:a -c:v copy -c:a aac -b:a 320k -movflags +faststart $B/$N.mp4
 ffmpeg -v error -y -i $B/$N.mp4 -vf "scale=1280:720:flags=lanczos" -c:v libx264 -preset slow -crf 14 -pix_fmt yuv420p -tune animation -c:a copy -movflags +faststart $B/${N}_720p.mp4
 rm -f "${B:?}/${N}_raw.wav" "${B:?}/${N}_fin.wav"
