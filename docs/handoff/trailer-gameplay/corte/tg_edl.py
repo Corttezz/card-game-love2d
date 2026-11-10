@@ -4,8 +4,8 @@ APP = os.environ['APPDATA']
 TAKES = os.path.join(APP, 'LOVE', 'card-game-trailer-v9', 'trailer_gameplay')
 GAME = r'E:\dev\projects\card-game-trailer-gameplay'
 TRAILER_REPO = r'E:\dev\projects\card-game-trailer'
-OUT = os.path.join(TRAILER_REPO, 'build', 'trailer', 'gameplay')
-NAME = 'grimoire_gameplay'
+OUT = os.path.join(TRAILER_REPO, 'build', 'trailer', 'gameplay_runemoire')
+NAME = 'runemoire_gameplay'
 FPS = 60
 MUSIC = 'audio/music/boss-abyss_tyrant.mp3'
 
