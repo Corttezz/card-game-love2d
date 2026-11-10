@@ -13,6 +13,7 @@ import store_art
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "build", "trailer", "brand")
+LOGO_OUT = os.environ.get("TRAILER_LOGO_DIR") or os.path.join(ROOT, "build", "trailer", "brand_runemoire")
 ICON = os.path.join(ROOT, "assets", "branding", "icon.png")
 SHOTS = os.path.join(ROOT, "steam", "store", "v2", "screenshots", "en")
 
@@ -539,7 +540,7 @@ def up(img):
 
 def init():
     global SEAL, WORD
-    os.makedirs(OUT, exist_ok=True)
+    os.makedirs(LOGO_OUT, exist_ok=True)
     if SEAL is None:
         SEAL = Seal()
         WORD = Word()
@@ -555,7 +556,7 @@ def init():
 def sting():
     P, BG = init()
     n = int(round(DUR * FPS))
-    path = os.path.join(OUT, "logo_sting.mp4")
+    path = os.path.join(LOGO_OUT, "logo_sting.mp4")
     cmd = ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24",
            "-s", f"{IW * K}x{IH * K}", "-r", str(FPS), "-i", "-", "-an", "-c:v", "libx264",
            "-preset", "slow", "-crf", "14", "-pix_fmt", "yuv420p", "-movflags", "+faststart", path]
@@ -587,7 +588,7 @@ def final_png():
     sub[al] = WORD.rgba[al]
     a = np.clip(can, 0, 255).astype(np.uint8)
     a = np.repeat(np.repeat(a, K, 0), K, 1)
-    p = os.path.join(OUT, "logo_final.png")
+    p = os.path.join(LOGO_OUT, "logo_final.png")
     Image.fromarray(a, "RGBA").save(p, optimize=True)
     print(f"[ok] {p}")
 
@@ -602,7 +603,7 @@ def contact(thumbs):
         y = 10 + (j // 3) * (th + 28)
         sheet.paste(im, (x, y))
         d.text((x, y + th + 4), f"t={T:.2f}s", fill=(240, 220, 170))
-    p = os.path.join(OUT, "logo_sting_preview.png")
+    p = os.path.join(LOGO_OUT, "logo_sting_preview.png")
     sheet.save(p)
     print(f"[ok] {p}")
 

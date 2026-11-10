@@ -18,6 +18,7 @@ SRC = os.environ.get("TRAILER_SRC") or os.path.join(
 AI = os.path.join(ROOT, "build", "trailer", "ai")
 ORIG = os.path.join(ROOT, "build", "trailer", "ai_orig")
 BRAND = os.path.join(ROOT, "build", "trailer", "brand")
+LOGO_DIR = os.environ.get("TRAILER_LOGO_DIR") or os.path.join(ROOT, "build", "trailer", "brand_runemoire")
 SFX_BLOCK = re.compile(r"gold|coin|cash|button|menu|purchase|achiev|shop[A-Z]|cardDeal|narrator|blip|tick$", re.I)
 OUT = os.path.join(ROOT, "build", "trailer")
 W, H = (int(v) for v in os.environ.get("TRAILER_OUT", "1920x1080").split("x"))
@@ -40,6 +41,8 @@ def src_path(name):
     if name.startswith("4k:"):
         return os.path.join(ROOT, "build", "trailer", "ai_4k", name[3:] + ".mp4")
     if name.startswith("brand:"):
+        if name.startswith("brand:logo_"):
+            return os.path.join(LOGO_DIR, name[6:] + ".mp4")
         return os.path.join(BRAND, name[6:] + ".mp4")
     return os.path.join(SRC, name + ".mkv")
 

@@ -1,5 +1,6 @@
 import json
 import os
+from store_art import TITLE
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.environ.get("TRAILER_SRC") or os.path.join(os.environ.get("APPDATA", ""), "LOVE", "card-game-trailer-c11", "trailer")
@@ -290,7 +291,7 @@ logo_sfx = [{"path": "audio/sfx/boot-vortex.mp3", "t": seg_t(STING, 0.0), "db": 
 logo_sfx += [{"path": "audio/sfx/joker-tick.mp3", "t": seg_t(STING, 1.34 + 0.125 * k), "db": -17, "pitch": 1.0 + 0.06 * k} for k in range(8)]
 logo_sfx += [{"path": "audio/sfx/boot-electric.mp3", "t": seg_t(STING, 2.30), "db": -8},
              {"path": "audio/sfx/boot-impact.mp3", "t": seg_t(STING, 2.62), "db": -3}]
-logo_sfx += [{"path": "audio/sfx/menu-hover.mp3", "t": seg_t(STING, 3.02 + 0.075 * i), "db": -19, "pitch": 1.1} for i in range(8)]
+logo_sfx += [{"path": "audio/sfx/menu-hover.mp3", "t": seg_t(STING, 3.02 + 0.075 * i), "db": -19, "pitch": 1.1} for i in range(len(TITLE))]
 logo_sfx += [{"path": "audio/sfx/forge-reveal.mp3", "t": seg_t(STING, 4.15), "db": -13},
              {"path": "audio/sfx/event-choice-seal.mp3", "t": seg_t(STING, 4.30), "db": -11}]
 logo_sfx += [{"path": "audio/sfx/effect-chime.mp3", "t": seg_t(STING, tq), "db": -17, "pitch": pq}
@@ -333,7 +334,7 @@ IMPACTS = [{"path": "audio/sfx/boss/boss_land_impact.mp3", "t": kt, "db": 8},
            {"path": "audio/sfx/boot-impact.mp3", "t": END_FILM, "db": -4},
            {"path": "audio/sfx/boss/boss_land_impact.mp3", "t": END_FILM, "db": -6}]
 
-NAME = "grimoire_trailer_c13" + ("" if SHOP else "_semloja")
+NAME = "runemoire_trailer_c13" + ("" if SHOP else "_semloja")
 CUTS = {
     NAME: {
         "bezel": True,
