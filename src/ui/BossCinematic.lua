@@ -3070,7 +3070,7 @@ function BossCinematic.drawUI()
     end
     queenDrawUI(w, h)
     require("src.ui.BossTrophy").draw()
-    if BossCinematic.canSkip() then
+    if BossCinematic.canSkip() and not BossCinematic.hideSkipHint then
         local k = clamp01((seq.t - BossCinematic.SKIP_AFTER) / 0.4)
         local NavCursor = require("src.ui.NavCursor")
         local dev = NavCursor.device and NavCursor.device() or "mouse"
