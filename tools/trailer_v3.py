@@ -4,6 +4,7 @@ import os
 import random
 import re
 import subprocess
+import nowin  # noqa: E402,F401
 import sys
 
 import numpy as np
@@ -655,7 +656,7 @@ _dec = {}
 def decode(path):
     if path in _dec:
         return _dec[path]
-    full = path if os.path.isabs(path) else os.path.join(ROOT, path)
+    full = path if os.path.isabs(path) else os.path.join(os.environ.get("TRAILER_AUDIO_ROOT") or ROOT, path)
     raw = subprocess.run(["ffmpeg", "-v", "error", "-i", full, "-f", "f32le", "-ac", "2", "-ar", str(SR), "-"],
                          capture_output=True).stdout
     a = np.frombuffer(raw, np.float32).reshape(-1, 2).copy()
