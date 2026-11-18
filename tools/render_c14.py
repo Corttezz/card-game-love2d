@@ -11,7 +11,7 @@ sys.path.insert(0, os.path.join(ROOT, "tools"))
 os.chdir(ROOT)
 B = os.path.join("build", "trailer")
 NOWIN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-LIM = "aresample=192000,alimiter=limit=0.85:attack=1:release=60:level=disabled,aresample=48000"
+LIM = "aresample=192000,alimiter=limit=0.80:attack=1:release=60:level=disabled,aresample=48000"
 
 
 def run(cmd, **kw):
