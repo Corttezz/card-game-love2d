@@ -1,6 +1,7 @@
 import os
 import re
 import subprocess
+import nowin  # noqa: E402,F401
 import sys
 import tempfile
 

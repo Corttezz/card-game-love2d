@@ -1,4 +1,5 @@
 import argparse, json, os, re, subprocess, sys
+import nowin  # noqa: E402,F401
 import numpy as np
 
 R = r'E:\dev\projects\card-game-trailer'

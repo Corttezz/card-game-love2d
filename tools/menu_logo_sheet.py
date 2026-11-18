@@ -1,6 +1,7 @@
 import glob
 import os
 import subprocess
+import nowin  # noqa: E402,F401
 import sys
 
 from PIL import Image, ImageDraw

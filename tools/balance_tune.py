@@ -23,6 +23,7 @@ ponderada pelo peso do piloto; soma = score (menor e melhor). Tambem
 reporta a distribuicao de mortes por ato contra a banda "ato dominante".
 """
 import argparse, itertools, json, os, subprocess, sys, time
+import nowin  # noqa: E402,F401
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)

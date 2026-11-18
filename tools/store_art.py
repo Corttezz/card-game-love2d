@@ -20,6 +20,7 @@ Saída: steam/store/*.png (ver steam/store/README.md).
 import os
 import shutil
 import subprocess
+import nowin  # noqa: E402,F401
 import sys
 
 import numpy as np

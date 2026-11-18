@@ -19,6 +19,7 @@ no ultimo quadro se o desvio for pequeno; senao regera com outra semente).
   python tools/pixellab_entradas.py status
 """
 import base64
+import nowin  # noqa: E402,F401
 import hashlib
 import json
 import os

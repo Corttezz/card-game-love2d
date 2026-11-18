@@ -1,4 +1,5 @@
 import subprocess, numpy as np
+import nowin  # noqa: E402,F401
 from scipy import signal
 
 SR = 44100

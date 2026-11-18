@@ -1,6 +1,7 @@
 import json
 import os
 import subprocess
+import nowin  # noqa: E402,F401
 import sys
 import urllib.request
 

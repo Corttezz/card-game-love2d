@@ -20,6 +20,7 @@ poder de carta (vitoria/profundidade com x sem, so runs vivas no corte);
 coringas; forja; compras; duracao estimada da run em minutos.
 """
 import argparse, json, os, subprocess, sys, tempfile, time, shutil
+import nowin  # noqa: E402,F401
 
 # O relatorio tem Δ/×/– e o console do Windows e cp1252: sem isto o print
 # final derrubava o script DEPOIS de gravar o report (Out/2026).
