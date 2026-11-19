@@ -703,6 +703,8 @@ def mix_audio(spec, starts, total):
     mix = np.zeros((int(total * SR) + SR, 2), np.float32)
     stem = np.zeros_like(mix) if os.environ.get("TRAILER_STEM") else None
     ev = load_events()
+    # bus_env: one gain curve (t, dB) over the game sfx/ambient bus, so level changes ramp instead of jumping
+    bus = np.zeros_like(mix) if spec.get("bus_env") else mix
     for i, seg in enumerate(spec["edl"]):
         if "src" not in seg or ":" in seg["src"] or seg.get("mute"):
             continue
@@ -737,9 +739,14 @@ def mix_audio(spec, starts, total):
             pitch = e.get("pitch", -1)
             pitch = 1.0 if pitch is None or pitch <= 0 else pitch
             try:
-                place(mix, decode(e["path"]), starts[i] + (f - a) / SRC_FPS / sp, vol * g, pitch)
+                place(bus, decode(e["path"]), starts[i] + (f - a) / SRC_FPS / sp, vol * g, pitch)
             except Exception:
                 pass
+    if spec.get("bus_env"):
+        env = [(resolve(a, starts), b) for a, b in spec["bus_env"]]
+        ts = np.arange(0, len(bus), 480) / SR
+        bg = np.repeat(np.array([env_gain(env, x) for x in ts], np.float32), 480)[:len(bus)]
+        mix += bus * bg[:, None]
     for st in spec.get("stingers", []):
         place(mix, decode(st["path"]), resolve(st["t"], starts), 10 ** (st.get("db", 0) / 20), st.get("pitch", 1))
     for m in spec.get("music", []):
