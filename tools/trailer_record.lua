@@ -2609,6 +2609,70 @@ function SHOTS.c14_intro_a1()
     moodOff()
 end
 
+-- c14 v4: boss entrance takes with the cinematic intro from the road. TRAILER_PON_AT (s) turns the
+-- CRT on mid-travel (game power-on, the same one as boot) so the trailer opens on a TV switching on.
+local function c14BossEntrance(act, name, opts)
+    opts = opts or {}
+    local CheatMode = require("src.systems.CheatMode")
+    local CRT = require("src.ui.CRTShader")
+    local BC = require("src.ui.BossCinematic")
+    gpRun("warrior")
+    wait(0.5)
+    gpBuild("warrior")
+    moodOn()
+    CheatMode.goToAct(act, true)
+    gpBuild("warrior")
+    S.mx, S.my = 1500, 900
+    local pon = opts.powerOn and (tonumber(os.getenv("TRAILER_PON_AT") or "") or 5.0) or nil
+    if pon then CRT.setPower(0, 1) end
+    shotBegin(name)
+    gpLog("travel")
+    local fr, cine = 0, false
+    wait(60, function()
+        fr = fr + 1
+        if pon and fr == math.floor(pon * FPS) then
+            CRT.powerOn(tonumber(os.getenv("TRAILER_PON_DUR") or "") or 1.8)
+            require("src.systems.Sfx").play("bootTvPowerOn")
+            gpLog("power_on")
+        end
+        if not cine and BC.isActive() then
+            cine = true
+            gpLog("cine")
+        end
+        local r = run()
+        return state() == "playing" and r and r.currentNode and r.currentNode.type == "boss"
+            and CheatMode.combatReady(true)
+    end)
+    gpLog("ready")
+    if opts.turn then
+        wait(0.8)
+        local c = gpBestAttack()
+        if c then
+            local cx, cy = cardCenter(c)
+            moveToContent(cx, cy - 10, 0.5)
+            wait(0.8)
+            selectCard(c, 0.3)
+            gpLog("selected", { id = c.id })
+            wait(0.4)
+            pressPlay()
+            gpLog("play")
+            wait(0.6)
+            waitPlayerTurn(30)
+            gpLog("resolved")
+        end
+    end
+    wait(opts.tail or 2.0)
+    shotEnd()
+    closeBattle()
+    moodOff()
+    if pon then CRT.setPower(1, 1) end
+end
+
+function SHOTS.c14_carrion() c14BossEntrance(1, "c14_carrion", { powerOn = true, turn = true }) end
+function SHOTS.c14_lich() c14BossEntrance(2, "c14_lich", { tail = 1.5 }) end
+function SHOTS.c14_colossus() c14BossEntrance(5, "c14_colossus", { tail = 1.5 }) end
+function SHOTS.c14_v4() SHOTS.c14_carrion() SHOTS.c14_lich() SHOTS.c14_colossus() end
+
 function M.run(which)
     love.filesystem.createDirectory(OUT)
     local list = {}
