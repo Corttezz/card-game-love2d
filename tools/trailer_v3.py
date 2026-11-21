@@ -746,6 +746,10 @@ def mix_audio(spec, starts, total):
     # and stop "hold" s after its end (fading out over "fade"), so the beds crossfade across cuts instead of
     # appearing and vanishing with the picture. One-shot sfx are untouched.
     axf = spec.get("amb_xfade")
+    # bus_keep: sfx codes that skip the bus (and its gate) and go straight to the mix at keep_db, e.g. the TV power-on
+    # heard alone over a fully silent bus before the first picture
+    keep_rx = spec.get("bus_keep")
+    keep = np.zeros_like(mix) if keep_rx else None
     for i, seg in enumerate(spec["edl"]):
         if "src" not in seg or ":" in seg["src"] or seg.get("mute"):
             continue
@@ -789,6 +793,8 @@ def mix_audio(spec, starts, total):
             pitch = 1.0 if pitch is None or pitch <= 0 else pitch
             try:
                 tgt = abus if (abus is not None and amb) else bus
+                if keep is not None and re.search(keep_rx, code):
+                    tgt = keep
                 clip = decode(e["path"])
                 t_ev = starts[i] + (f - a) / SRC_FPS / sp
                 if t_ev < 0:
@@ -805,7 +811,11 @@ def mix_audio(spec, starts, total):
         env = [(resolve(a, starts), b) for a, b in spec["bus_env"]]
         ts = np.arange(0, len(bus), 480) / SR
         bg = np.repeat(np.array([env_gain(env, x) for x in ts], np.float32), 480)[:len(bus)]
+        if keep is not None:
+            bg[bg <= 10 ** (-89 / 20)] = 0.0  # a -90 dB gate point is true silence
         mix += bus * bg[:, None]
+    if keep is not None and not os.environ.get("TRAILER_NOKEEP"):
+        mix += keep * 10 ** (spec.get("keep_db", 0) / 20)
     for st in spec.get("stingers", []):
         place(mix, decode(st["path"]), resolve(st["t"], starts), 10 ** (st.get("db", 0) / 20), st.get("pitch", 1))
     for m in spec.get("music", []):
