@@ -2300,6 +2300,11 @@ function SHOTS.gp_dullahan()
     gpWithEnv({ TRAILER_GP_ENEMY = "dullahan", TRAILER_GP_ACT = "6", TRAILER_GP_SHOT = "gp_dullahan" }, SHOTS.gp_mid)
 end
 
+-- c14 v7: the ~0:15 loop fight on the Ram Cultist (act 2 battle: walks onto his ritual circle) instead of the Dullahan
+function SHOTS.gp_ram_cultist()
+    gpWithEnv({ TRAILER_GP_ENEMY = "ram_cultist", TRAILER_GP_SHOT = "gp_ram_cultist" }, SHOTS.gp_mid)
+end
+
 function SHOTS.gp_rogue()
     gpWithEnv({ TRAILER_GP_CLASS = "rogue", TRAILER_GP_ENEMY = "mire_hag" }, SHOTS.gp_class_fight)
 end
