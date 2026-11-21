@@ -2295,6 +2295,11 @@ function SHOTS.gp_golem()
     gpWithEnv({ TRAILER_GP_ENEMY = "rune_golem", TRAILER_GP_SHOT = "gp_golem" }, SHOTS.gp_mid)
 end
 
+-- c14 v6: the ~0:15 loop fight on the Dullahan (act 6 elite: walks in on ghostfire, laughs) instead of the Rune Golem
+function SHOTS.gp_dullahan()
+    gpWithEnv({ TRAILER_GP_ENEMY = "dullahan", TRAILER_GP_ACT = "6", TRAILER_GP_SHOT = "gp_dullahan" }, SHOTS.gp_mid)
+end
+
 function SHOTS.gp_rogue()
     gpWithEnv({ TRAILER_GP_CLASS = "rogue", TRAILER_GP_ENEMY = "mire_hag" }, SHOTS.gp_class_fight)
 end
