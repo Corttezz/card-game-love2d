@@ -2199,7 +2199,8 @@ function SHOTS.gp_mid()
     wait(15, function() return WorldRoad.isTraveling() end)
     wait(0.05)
     S.mx, S.my = 1500, 900
-    shotBegin("gp_mid")
+    local shotName = os.getenv("TRAILER_GP_SHOT") or "gp_mid"
+    shotBegin(shotName)
     gpLog("travel")
     gpReady(60)
     gpLog("ready")
@@ -2217,6 +2218,8 @@ function SHOTS.gp_mid()
     shotEnd()
     forceEnemy(nil)
     closeBattle()
+    -- c14 v5: a named take (TRAILER_GP_SHOT) records only the fight, no spoils
+    if shotName ~= "gp_mid" then return end
     wait(30, function() return state() == "roundEval" or state() == "cardReward" or state() == "mapSelection" end)
     if state() == "roundEval" then
         local re = api().screens().roundEval
@@ -2285,6 +2288,11 @@ end
 
 function SHOTS.gp_mage()
     gpWithEnv({ TRAILER_GP_CLASS = "mage", TRAILER_GP_ENEMY = "hellhound" }, SHOTS.gp_class_fight)
+end
+
+-- c14 v5: the ~0:15 loop fight on the Rune Golem (act 2 elite) instead of the Spectral Knight
+function SHOTS.gp_golem()
+    gpWithEnv({ TRAILER_GP_ENEMY = "rune_golem", TRAILER_GP_SHOT = "gp_golem" }, SHOTS.gp_mid)
 end
 
 function SHOTS.gp_rogue()
