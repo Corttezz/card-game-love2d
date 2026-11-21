@@ -342,6 +342,36 @@ def tv_off(base, u):
     return img
 
 
+def crt_collapse(base, k):
+    # k = 0: full picture, k = 1: dark. The picture squeezes into a bright scan line that shrinks and dies (old CRT).
+    img = Image.new("RGB", (W, H), (4, 3, 5))
+    if k < 0.68:
+        kk = k / 0.68
+        h = max(3 * K, int(H * (1 - kk) ** 2.2))
+        sq = base.resize((W, h), Image.BILINEAR)
+        sq = Image.blend(sq, Image.new("RGB", (W, h), (236, 240, 255)), 0.6 * kk)
+        img.paste(sq, (0, (H - h) // 2))
+        img = chroma(img, max(1, int(5 * kk)) * K)
+    elif k < 1.0:
+        kk = (k - 0.68) / 0.32
+        w = int(W * (1 - kk) ** 2)
+        if w > 2:
+            d = ImageDraw.Draw(img)
+            c = int(250 - 150 * kk)
+            d.rectangle([(W - w) // 2, H // 2 - 2 * K, (W + w) // 2, H // 2 + 2 * K], fill=(c, c, min(255, c + 12)))
+    return scanlines(img, 0.25)
+
+
+def card_frame(tt, seed=0):
+    # black screen of an old set: faint grain, scanlines and a slow brightness breath
+    rng = np.random.default_rng(seed * 7919 + int(tt * 60))
+    g = rng.integers(0, 9, (H // 4, W // 4), dtype=np.uint8)
+    base = np.asarray(Image.fromarray(g, "L").resize((W, H), Image.NEAREST)).astype(np.int16)
+    lvl = 5 + 2 * math.sin(tt * 9.0)
+    a = np.clip(base + lvl, 0, 255).astype(np.uint8)
+    return scanlines(Image.fromarray(np.dstack([a, a, a])), 0.2)
+
+
 def endcard(t, dur, tagline, cta, bg=None):
     key = ("end", tagline, cta)
     if key not in _layers:
@@ -541,6 +571,10 @@ def transition(prev, cur, u, kind, tt):
         top = 0.85 if kind == "glitch" else 0.45
         im = vhs_noise(tt, seed=int(tt * 7), base=base, amount=top * amt)
         return chroma(im, int((10 if kind == "glitch" else 5) * amt) * max(1, K))
+    if kind == "crt_off":
+        return crt_collapse(prev, u)
+    if kind == "crt_on":
+        return crt_collapse(cur, 1 - u)
     if kind == "zoom":
         a = zoom_img(prev, 1 + 0.35 * e)
         b = zoom_img(cur, 1.25 - 0.25 * e)
@@ -602,6 +636,8 @@ def render(spec, out_mp4):
                 im = tv_off(last_clip, lt / max(0.01, seg["dur"]))
             elif kind == "end":
                 im = endcard(lt, seg["dur"], seg.get("tagline"), seg.get("cta"))
+            elif kind == "card":
+                im = card_frame(tt, i)
             else:
                 im = Image.new("RGB", (W, H))
             if tr and lt < tr["d"]:
@@ -634,7 +670,8 @@ def render(spec, out_mp4):
                 if fx.get("chroma"):
                     im = chroma(im, fx["chroma"])
             im = apply_overlays(im, tt, overlays)
-            if spec.get("bezel") and kind == "clip" and seg.get("bezel", not seg["src"].startswith("brand:")):
+            if spec.get("bezel") and ((kind == "clip" and seg.get("bezel", not seg["src"].startswith("brand:")))
+                                      or (kind in ("card", "tvoff") and seg.get("bezel", True))):
                 im = keep_bezel(im)
             if spec.get("frame") and not seg.get("noframe"):
                 im = in_frame(im)
@@ -705,16 +742,28 @@ def mix_audio(spec, starts, total):
     ev = load_events()
     # bus_env: one gain curve (t, dB) over the game sfx/ambient bus, so level changes ramp instead of jumping
     bus = np.zeros_like(mix) if spec.get("bus_env") else mix
+    # amb_xfade (pre, fade, hold): the ambient beds of a shot start "pre" s before its cut (fading in over "fade")
+    # and stop "hold" s after its end (fading out over "fade"), so the beds crossfade across cuts instead of
+    # appearing and vanishing with the picture. One-shot sfx are untouched.
+    axf = spec.get("amb_xfade")
     for i, seg in enumerate(spec["edl"]):
         if "src" not in seg or ":" in seg["src"] or seg.get("mute"):
             continue
         a, b, sp = seg["a"], seg["b"], seg.get("speed", 1.0)
+        abus = None
+        if axf:
+            pre, fd, hold = axf
+            abus = np.zeros_like(mix)
+            a_lo = a - int(pre * SRC_FPS * sp)
+        else:
+            a_lo = a
         g = seg.get("sfx", 1.0) * spec.get("sfx_gain", 0.8)
         for e in ev.get(seg["src"], []):
             if e.get("kind") != "sfx" or not e.get("rec"):
                 continue
             f = e["f"]
-            if f < a or f >= b or e.get("group") == "music":
+            amb = e.get("group") == "ambient"
+            if f < (a_lo if amb else a) or f >= b or e.get("group") == "music":
                 continue
             vol = e.get("volume", -1)
             vol = e.get("base", 1) if vol is None or vol < 0 else vol
@@ -739,9 +788,19 @@ def mix_audio(spec, starts, total):
             pitch = e.get("pitch", -1)
             pitch = 1.0 if pitch is None or pitch <= 0 else pitch
             try:
-                place(bus, decode(e["path"]), starts[i] + (f - a) / SRC_FPS / sp, vol * g, pitch)
+                tgt = abus if (abus is not None and amb) else bus
+                clip = decode(e["path"])
+                t_ev = starts[i] + (f - a) / SRC_FPS / sp
+                if t_ev < 0:
+                    clip, t_ev = clip[int(-t_ev * SR):], 0.0
+                place(tgt, clip, t_ev, vol * g, pitch)
             except Exception:
                 pass
+        if abus is not None:
+            t0, t1 = starts[i] - pre, starts[i + 1] + hold
+            ts = np.arange(len(abus)) / SR
+            env = np.clip(np.minimum((ts - t0) / fd, (t1 - ts) / fd), 0, 1).astype(np.float32)
+            bus += abus * env[:, None]
     if spec.get("bus_env"):
         env = [(resolve(a, starts), b) for a, b in spec["bus_env"]]
         ts = np.arange(0, len(bus), 480) / SR
