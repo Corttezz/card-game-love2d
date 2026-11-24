@@ -161,6 +161,7 @@ local SUITES = {
     { group = "smoke", name = "test_perf_budget" },
     { group = "smoke", name = "test_road_edge_rhythm" },
     { group = "smoke", name = "test_fork_branch_width" },
+    { group = "smoke", name = "test_fork_clearing" },
     { group = "smoke", name = "test_road_fork_surface" },
     { group = "smoke", name = "test_fork_sequence" },
     { group = "smoke", name = "test_fork_flow" },

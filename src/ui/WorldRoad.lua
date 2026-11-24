@@ -1832,11 +1832,10 @@ function WorldRoad.update(dt)
                         phase = animT - WorldRoad._time * fps,
                         side = d ~= 0 and d or ((math.floor(f.markZ * 7) % 2 == 0) and 1 or -1),
                     }
+                    local cs = LMG.clearSide(f, f.chosen)
+                    if cs ~= 0 then WorldRoad._landmark.clear, WorldRoad._landmark.side = cs, cs end
                 end
-                local dch = f.dirs[f.chosen] or 0
-                WorldRoad._stop = { z = f.markZ,
-                    reveal = (dch == 0 or WorldRoad.isWalkType(node and node.type)) and 1 or 0,
-                    revealing = false }
+                WorldRoad._stop = { z = f.markZ, reveal = 1, revealing = false }
                 local cb, idx = f.onChosen, f.chosen
                 WorldRoad._fork = nil
                 if cb then cb(node, idx) end
@@ -3466,6 +3465,15 @@ function WorldRoad.showFork(nodes, onChosen)
     return WorldRoad._openFork(nodes, onChosen)
 end
 
+function WorldRoad.setForkMap(map)
+    WorldRoad._forkMap = map
+end
+function WorldRoad.nextTypesOf(node)
+    if not node then return nil end
+    if type(node.nextTypes) == "table" then return #node.nextTypes > 0 and node.nextTypes or nil end
+    return require("src.systems.MapManager").nextTypes(WorldRoad._forkMap, node)
+end
+
 function WorldRoad._openFork(nodes, onChosen)
     local n = math.min(3, #nodes)
     local dirs = WorldRoad.forkDirs(nodes, n)
@@ -3476,7 +3484,9 @@ function WorldRoad._openFork(nodes, onChosen)
         onChosen = onChosen,
         markZ = WorldRoad._camZ + MARK_REL,
         markBoxes = {},
+        next = {},
     }
+    for i = 1, n do WorldRoad._fork.next[i] = WorldRoad.nextTypesOf(nodes[i]) end
     LMG.layoutMarks(WorldRoad._fork)
     LMG.clearFreshCover(WorldRoad._fork)
     PropCut.forkHideAll(WorldRoad._fork, false)
@@ -3600,6 +3610,8 @@ function LMG.layoutMarks(f)
         local kk = math.min(1, math.max(0, (relM - FORK_REL) / (MARK_REL - FORK_REL)))
         kk = kk * kk * (3 - 2 * kk)
         local off = k * w * kk * (1 - c) + roadWobble(camZ + MARK_REL, tM, w) * 0.5
+        local cs = LMG.clearSide(f, i)
+        if cs ~= 0 then off = off + cs * LMG.clearShift(img:getWidth(), s, tM, w) end
         local py = g.latY(off, tM)
         return { x1 = g.cx + off - hw, x2 = g.cx + off + hw,
                  y1 = py - img:getHeight() * s - F.label - F.margin, y2 = py + F.margin }
@@ -3632,13 +3644,15 @@ function LMG.layoutMarks(f)
     for i = 1, f.n do if f.dirs[i] == 0 then order[#order + 1] = i end end
     for i = 1, f.n do if f.dirs[i] ~= 0 then order[#order + 1] = i end end
     local n = math.floor(0.25 / F.step + 0.5)
+    local midClear = 0
+    for i = 1, f.n do if f.dirs[i] == 0 then midClear = LMG.clearSide(f, i) end end
     local strained
     for tr = 1, 3 do
         tier, strained = tr, false
         for q = #placed, 1, -1 do placed[q] = nil end
         for _, i in ipairs(order) do
             local d = f.dirs[i]
-            local k0 = d * FORK_SPREAD
+            local k0 = d * (FORK_SPREAD + ((f.n > 1 and d ~= 0 and d == midClear) and LMG.CLEAR.sideExtra or 0))
             local best, bestBox = k0, nil
             for j = 0, 2 * n do
                 local k = k0 + (j % 2 == 0 and 1 or -1) * math.floor((j + 1) / 2) * F.step
@@ -3671,6 +3685,12 @@ function LMG.layoutMarks(f)
             placed[#placed + 1] = bestBox or boxAt(i, best, 0)
         end
         if not strained then break end
+    end
+    for i = 1, f.n do
+        if f.dirs[i] ~= 0 and LMG.clearSide(f, i) ~= 0 then
+            local b = boxAt(i, 0, 0)
+            if b then placed[#placed + 1] = b end
+        end
     end
     f.offK = offK
     f._placed = placed
@@ -3705,10 +3725,31 @@ function WorldRoad.landmarkSlide(lm, t, w)
     return (lm.side or 1) * k * w * (0.16 + 0.34 * t)
 end
 
+LMG.CLEAR = { roadK = 1.0, iwK = 0.45, pad = 2, sideExtra = 0.09 }
+function LMG.clearSide(f, i)
+    local node = f and f.nodes and f.nodes[i]
+    if not node or WorldRoad.isWalkType(node.type) then return 0 end
+    local d = f.dirs and f.dirs[i] or 0
+    if d ~= 0 then return d end
+    return (math.floor((f.markZ or 0) * 7) % 2 == 0) and 1 or -1
+end
+function LMG.clearShift(iw, s, t, w)
+    local C = LMG.CLEAR
+    local hr = ROAD_HALF * w * (0.30 + 0.70 * (math.max(0, t) ^ 1.15)) * WorldRoad.roadVis()
+    return hr * C.roadK + iw * s * C.iwK + C.pad
+end
+
+WorldRoad.FORK_RETURN = { from = 1.0, k = 0.55 }
 local function forkOffset(f, i, rel, w, plan)
     local k = (rel - FORK_REL) / (MARK_REL - FORK_REL)
     k = math.min(1, math.max(0, k))
     k = k * k * (3 - 2 * k)
+    local R = WorldRoad.FORK_RETURN
+    local j = (rel - MARK_REL - R.from) / (REL_CREST + EMERGE_BAND - MARK_REL - R.from)
+    if j > 0 then
+        j = math.min(1, j)
+        k = k * (1 - R.k * j * j * (3 - 2 * j))
+    end
     local ai = plan and 1 or (f.animIn or 1)
     ai = ai * ai * (3 - 2 * ai)
     local off = (f.offK and f.offK[i] or f.dirs[i] * FORK_SPREAD) * w * k * ai
@@ -4029,11 +4070,15 @@ function WorldRoad.forkClearK(a)
     return math.min(1, a * 2.5)
 end
 WorldRoad.FORK_END = { from = 0.4, len = 2.4 }
+WorldRoad.FORK_RECEDE = { by = 0.5 }
 function WorldRoad.forkFarK(f, i, rel)
-    if not f or f.dirs[i] == 0 or WorldRoad.isWalkType(f.nodes[i] and f.nodes[i].type) then return 1 end
+    if not f or not f.converge or i == f.chosen then return 1 end
     local E = WorldRoad.FORK_END
-    local endRel = (f.markZ or (WorldRoad._camZ + MARK_REL)) - WorldRoad._camZ
-    local e = math.min(1, math.max(0, (rel - endRel - E.from) / E.len))
+    local markRel = (f.markZ or (WorldRoad._camZ + MARK_REL)) - WorldRoad._camZ
+    local c = math.min(1, (f.converge.k or 0) / WorldRoad.FORK_RECEDE.by)
+    c = c * c * (3 - 2 * c)
+    local endRel = markRel + E.from + (REL_CREST + EMERGE_BAND - markRel) * (1 - c)
+    local e = math.min(1, math.max(0, (rel - endRel) / E.len))
     return 1 - e * e * (3 - 2 * e)
 end
 
@@ -4257,6 +4302,7 @@ local function drawRoad(g, x, w, camZ)
                     probe.sum = probe.sum + (a.xR - a.xL) / (2 * half0)
                     probe.geo = probe.geo + 1
                     probe.half = half0
+                    probe.xL, probe.xR = a.xL, a.xR
                 end
             end
             local ck = fork.converge and math.min(1, (fork.converge.k or 0) / 0.18) or 1
@@ -4319,10 +4365,104 @@ function WorldRoad.forkLabel(node)
     return node.label or tostring(node.type or "?"), node.desc
 end
 
+LMG.SIGN = { glyph = 15, castle = 21, gap = 4, padX = 6, padY = 4, post = 10, maxN = 3 }
+function LMG.signScale(g)
+    return math.max(1, math.floor(g.h / 540))
+end
+function LMG.signSize(types, sc)
+    local S = LMG.SIGN
+    local m = math.min(S.maxN, #types)
+    local cw = 0
+    for k = 1, m do cw = cw + (types[k] == "boss" and S.castle or S.glyph) end
+    return (cw + (m - 1) * S.gap + 2 * S.padX) * sc, (S.glyph + 2 * S.padY) * sc
+end
+function LMG.drawSignpost(x, footY, types, alpha, sc, lc)
+    if alpha <= 0.01 or not types or #types == 0 then return nil end
+    local S = LMG.SIGN
+    local Ink = require("src.ui.RunJournalInk")
+    local m = math.min(S.maxN, #types)
+    local bw, bh = LMG.signSize(types, sc)
+    local postH = S.post * sc
+    x, footY = math.floor(x), math.floor(footY)
+    local bx = math.floor(x - bw / 2)
+    local by = footY - postH - bh
+    local lg = love.graphics
+    local function wood(r, gg, b)
+        lg.setColor(r * lc[1], gg * lc[2], b * lc[3], alpha)
+    end
+    lg.setColor(0, 0, 0, 0.28 * alpha)
+    lg.ellipse("fill", x, footY, 4 * sc, 1.5 * sc)
+    wood(0.29, 0.19, 0.10)
+    lg.rectangle("fill", x - math.floor(1.5 * sc), by + bh, 3 * sc, postH)
+    wood(0.44, 0.30, 0.17)
+    lg.rectangle("fill", x - math.floor(1.5 * sc), by + bh, sc, postH)
+    wood(0.26, 0.16, 0.08)
+    lg.rectangle("fill", bx - sc, by - sc, bw + 2 * sc, bh + 2 * sc)
+    wood(0.60, 0.42, 0.24)
+    lg.rectangle("fill", bx, by, bw, bh)
+    wood(0.71, 0.52, 0.31)
+    lg.rectangle("fill", bx, by, bw, sc)
+    wood(0.49, 0.33, 0.18)
+    lg.rectangle("fill", bx + 2 * sc, by + bh - 2 * sc, math.floor(bw * 0.55), sc)
+    lg.rectangle("fill", bx + math.floor(bw * 0.62), by + 2 * sc, math.floor(bw * 0.30), sc)
+    local pk = 0.55 + 0.45 * (lc[1] + lc[2] + lc[3]) / 3
+    local P = Ink.PAPER_LIGHT
+    lg.setColor(P[1] * pk, P[2] * pk, P[3] * pk, alpha)
+    lg.rectangle("fill", bx + 3 * sc, by + 2 * sc, bw - 6 * sc, bh - 4 * sc)
+    wood(0.20, 0.15, 0.11)
+    lg.rectangle("fill", bx + sc, by + math.floor(bh / 2), sc, sc)
+    lg.rectangle("fill", bx + bw - 2 * sc, by + math.floor(bh / 2), sc, sc)
+    Ink.begin()
+    local cx = bx + S.padX * sc
+    local cy = by + bh / 2
+    for k = 1, m do
+        local ty = types[k]
+        local col = Ink.mapTypeColor(ty)
+        if ty == "boss" then
+            local cw, ch = Ink.castleSize()
+            Ink.castleHand(cx, cy - ch * sc / 2, sc, col, alpha, 61 + k)
+            cx = cx + (S.castle + S.gap) * sc
+        else
+            Ink.mapGlyph(ty, cx + S.glyph * sc / 2, cy, sc, col, alpha)
+            cx = cx + (S.glyph + S.gap) * sc
+        end
+    end
+    Ink.flush()
+    lg.setColor(1, 1, 1, 1)
+    return bx, by, bw, bh
+end
+function LMG.signAt(f, i, geo, g)
+    local nt = f.next and f.next[i]
+    if not nt or #nt == 0 or not geo then return nil end
+    local sc = LMG.signScale(g)
+    local bw = LMG.signSize(nt, sc)
+    local cs = geo.clear or 0
+    local sx
+    if cs ~= 0 then
+        sx = geo.px - cs * (geo.iw * geo.s * 0.45 + bw * 0.5)
+    else
+        local sd = (f.dirs[i] or 0) ~= 0 and f.dirs[i] or 1
+        sx = geo.px + sd * (geo.iw * geo.s * 0.5 + bw * 0.5 + 3 * sc)
+    end
+    return sx, g.latY(sx - g.cx, geo.t or 0.5) + 2 * sc, nt, sc
+end
+
 local function drawForkMarks(g, x, w, camZ)
     local f = WorldRoad._fork
     if not f or not f._geo then return end
     local FontManager = require("src.ui.FontManager")
+    f._signs = f._signs or {}
+    for i = 1, f.n do
+        local geo = f._geo[i]
+        local lk = f.converge and math.max(0, 1 - (f.converge.t or 0) / 0.25) or 1
+        local sx, sy, nt, sc = LMG.signAt(f, i, geo, g)
+        f._signs[i] = nil
+        if sx and lk > 0.01 then
+            LMG.signC = Scene.Grade.color("landmark", geo.t or 0.5, LMG.signC)
+            local bx, by, bw, bh = LMG.drawSignpost(sx, sy, nt, geo.aMul * lk, sc, LMG.signC)
+            if bx then f._signs[i] = { x = bx, y = by, w = bw, h = bh, types = nt } end
+        end
+    end
     for i = 1, f.n do
         local node = f.nodes[i]
         local geo = f._geo[i]
@@ -4564,8 +4704,10 @@ local function drawProps(g, x, w, camZ)
         img = landmarkFrame(lm.key, lm.phase or lm.z) or img
         local iw, ih = img:getWidth(), img:getHeight()
         local s = g.scaleAt(lm.size or 2.0, t, LMG.refH(lm.key, ih))
-        local py = g.latY(0, t)
         local lx = g.cx + roadWobble(lm.z, t, w) + WorldRoad.landmarkSlide(lm, t, w)
+        local clr = lm.clear and lm.clear * LMG.clearShift(iw, s, t, w) or 0
+        lx = lx + clr
+        local py = g.latY(clr ~= 0 and (lx - g.cx) or 0, t)
         lmMark.h, lmMark.w, lmMark.py, lmMark.px = ih * s, iw * s, py, lx
         LMG.Base.under(lm.key, lx, py, iw, s, t, aL, Scene.Grade.color("landmark", t, LMG.c), rel, g)
         local shImg = WorldRoad.landmarkShadowImg(lm.key, img)
@@ -4646,11 +4788,13 @@ local function drawProps(g, x, w, camZ)
                 end
                 local offX = forkOffset(f, i, relM, w, not f.converge)
                     + roadWobble(camZ + relM, tM, w) * WorldRoad.forkWobK(f, i, not f.converge)
-                local px = g.cx + offX
-                local py = g.latY(offX, tM)
                 local iw, ih = img:getWidth(), img:getHeight()
                 local size = lmCfg(LANDMARK_SIZE, key) or 2.0
                 local s = g.scaleAt(size, tM, LMG.refH(key, ih))
+                local cs = LMG.clearSide(f, i)
+                if cs ~= 0 then offX = offX + cs * LMG.clearShift(iw, s, tM, w) end
+                local px = g.cx + offX
+                local py = g.latY(offX, tM)
                 s = s * (0.7 + 0.3 * f.animIn)
                 if f.chosen == i and f.chosenPulse and f.chosenPulse > 0 then
                     s = s * (1 + f.chosenPulse * 0.25)
@@ -4716,7 +4860,7 @@ local function drawProps(g, x, w, camZ)
                     submitLandmarkOccluder(img, px, py, iw, ih, s, relM)
                 end
                 f._geo[i] = { px = px, py = py, s = s, iw = iw, ih = ih,
-                              aMul = aMul, hovered = hovered }
+                              aMul = aMul, hovered = hovered, clear = cs, t = tM }
                 local grow = 14
                 f.markBoxes[i] = {
                     x1 = px - iw * s / 2 - grow, y1 = py - ih * s - grow - 16,

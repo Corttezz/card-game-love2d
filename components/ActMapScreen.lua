@@ -32,15 +32,7 @@ local GOLD = Palette.AGED_GOLD
 local GOLD_DARK = Palette.AGED_GOLD_DARK
 local hash = Ink.hash
 
-local TYPE_COLOR = {
-    battle    = INK,
-    elite     = RED,
-    mini_boss = RED,
-    boss      = RED,
-    event     = Palette.PURPLE_DEEP,
-    shop      = GOLD_DARK,
-    rest      = Palette.MOSS,
-}
+local TYPE_COLOR = Ink.MAP_TYPE_COLOR
 
 local FADED = 0.22
 

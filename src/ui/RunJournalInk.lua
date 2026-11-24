@@ -19,6 +19,16 @@ Ink.PAPER_DARK  = mix(Palette.PARCHMENT_LIGHT, Palette.PARCHMENT, 0.42)
 Ink.PAPER_STAIN = Palette.PARCHMENT
 Ink.PAPER_RIM   = Palette.PARCHMENT_DARK
 Ink.BACKDROP    = Palette.darken(Palette.INK, 0.55)
+Ink.MAP_TYPE_COLOR = {
+    battle    = Ink.INK,
+    elite     = Ink.RED,
+    mini_boss = Ink.RED,
+    boss      = Ink.RED,
+    event     = Palette.PURPLE_DEEP,
+    shop      = Palette.AGED_GOLD_DARK,
+    rest      = Palette.MOSS,
+}
+function Ink.mapTypeColor(ty) return Ink.MAP_TYPE_COLOR[ty] or Ink.INK end
 
 local dot, batch
 local function ensureBatch()

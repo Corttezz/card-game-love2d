@@ -377,6 +377,15 @@ function MapManager.choicesFrom(map, floorInAct, prev)
     return out
 end
 
+function MapManager.nextTypes(map, node)
+    if not map or not node or not node.mapFloor then return nil end
+    local nxt = MapManager.choicesFrom(map, node.mapFloor + 1, node)
+    if not nxt or #nxt == 0 then return nil end
+    local out = {}
+    for i, n in ipairs(nxt) do out[i] = n.type end
+    return out
+end
+
 function MapManager.hasCrossing(map)
     for f = 2, #map.floors do
         local row = map.floors[f]
