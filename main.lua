@@ -847,6 +847,11 @@ function love.load(loveArgs)
         return
     end
 
+    if loveArgs and loveArgs[1] == "screenshot_exhaust_copy" then
+        require("tools.screenshot_exhaust_copy").run()
+        return
+    end
+
     if loveArgs and loveArgs[1] == "screenshot_combobanner" then
         require("tools.screenshot_combobanner").run()
         return
@@ -1143,6 +1148,20 @@ function love.load(loveArgs)
             shopPackOpenTear  = { "audio/sfx/shop-pack-open-tear.mp3", 0.45 },
             shopPotionDrink   = { "audio/sfx/shop-potion-drink.mp3",   0.45 },
             shopCrystalShatter = { "audio/sfx/shop-crystal-shatter.mp3", 0.45 },
+            exhaustBurn       = { "audio/sfx/card-exhaust-ash.mp3",    0.60 },
+            cardCopy          = { "audio/sfx/card-copy.mp3",           0.60 },
+            cardRetain        = { "audio/sfx/card-retain.mp3",         0.50 },
+            cardDiscard       = { "audio/sfx/card-discard.mp3",        0.60 },
+            deckShuffle       = { "audio/sfx/deck-shuffle.mp3",        0.80 },
+            manaRestore       = { "audio/sfx/mana-restore.mp3",        0.50 },
+            manaMaxUp         = { "audio/sfx/mana-max-up.mp3",         0.40 },
+            selfDamage        = { "audio/sfx/self-damage.mp3",         0.45 },
+            buffApplied       = { "audio/sfx/buff-applied.mp3",        0.45 },
+            intentReveal      = { "audio/sfx/intent-reveal.mp3",       0.30 },
+            innateRise        = { "audio/sfx/innate-rise.mp3",         0.40 },
+            mapOpen           = { "audio/sfx/map-open.mp3",            0.55 },
+            mapClose          = { "audio/sfx/map-close.mp3",           0.50 },
+            mapHover          = { "audio/sfx/map-hover.mp3",           0.70 },
         }) do
             if love.filesystem.getInfo(cfg[1]) then
                 audioSystem:loadSound(code, cfg[1], cfg[2])
@@ -1282,6 +1301,10 @@ function love.load(loveArgs)
     _G.toggleRunJournal = function()
         if _G.runJournalScreen then _G.runJournalScreen:toggle(game) end
     end
+    _G.actMapScreen = require("components.ActMapScreen"):new()
+    _G.toggleActMap = function()
+        if _G.actMapScreen then _G.actMapScreen:toggle(game) end
+    end
     _G.guideScreen = require("components.GuideScreen"):new()
     _G.toggleGuide = function()
         if _G.guideScreen then _G.guideScreen:toggle(game) end
@@ -1315,6 +1338,9 @@ function love.load(loveArgs)
             onOpenJournal = function()
                 if _G.toggleRunJournal then _G.toggleRunJournal() end
             end,
+            onOpenMap = function()
+                if _G.toggleActMap then _G.toggleActMap() end
+            end,
             onOpenGuide = function()
                 if _G.toggleGuide then _G.toggleGuide() end
             end,
@@ -1346,6 +1372,10 @@ function love.load(loveArgs)
         if _G.toggleRunJournal then _G.toggleRunJournal() end
     end)
 
+    topBar:setMapClickCallback(function()
+        if _G.toggleActMap then _G.toggleActMap() end
+    end)
+
     mapScreen = MapScreen:new()
 
     restScreen = RestScreen:new()
@@ -1369,6 +1399,7 @@ function love.load(loveArgs)
         IF.register("deckViewer",   deckViewerScreen)
         IF.register("jokerManager", _G.jokerManagerScreen)
         IF.register("runJournal",   _G.runJournalScreen)
+        IF.register("actMap",       _G.actMapScreen)
         IF.register("pause",        pauseMenu)
         IF.register("settings",     settingsMenu)
         IF.register("unlockShowcase", _G.unlockShowcase)
@@ -1378,7 +1409,8 @@ function love.load(loveArgs)
         IF.register("tutorialTip",  require("src.systems.Tutorial").overlay)
         require("src.systems.Tutorial").setScreens({
             cardReward = cardRewardScreen, rest = restScreen, event = eventScreen,
-            dice = _G.scribeDiceScreen, endless = _G.endlessCurseScreen })
+            dice = _G.scribeDiceScreen, endless = _G.endlessCurseScreen,
+            actMap = _G.actMapScreen })
     end
 
     _G.openBoosterPack = function(pack, onComplete)
@@ -1411,6 +1443,7 @@ function love.load(loveArgs)
     _G.getCurrentState = function() return currentState end
 
     DissolveShader.load()
+    require("src.ui.CardFxShader").load()
     FlashShader.load()
     BoosterShader.load()
     FoilShader.load()
@@ -1763,6 +1796,10 @@ function love.draw()
         IF.push("runJournal"); _G.runJournalScreen:draw(); IF.pop()
     end
 
+    if _G.actMapScreen and _G.actMapScreen:isVisible() then
+        IF.push("actMap"); _G.actMapScreen:draw(); IF.pop()
+    end
+
     if pauseMenu then IF.push("pause"); pauseMenu:draw(); IF.pop() end
     if settingsMenu then IF.push("settings"); settingsMenu:draw(); IF.pop() end
     if _G.unlockShowcase then
@@ -1824,6 +1861,7 @@ function love.resize(w, h)
     if _G.runJournalScreen and _G.runJournalScreen.resize then
         _G.runJournalScreen:resize()
     end
+    if _G.actMapScreen then _G.actMapScreen:resize() end
     if topBar and topBar.resize then topBar:resize() end
     if settingsMenu and settingsMenu.rebuild and settingsMenu.visible then
         settingsMenu:rebuild()
@@ -1877,6 +1915,11 @@ function love.keypressed(key)
     end
 
     if key == "m" and runScreen and game and game.isRunMode then
+        _G.toggleActMap()
+        return
+    end
+
+    if key == "l" and runScreen and game and game.isRunMode then
         _G.toggleRunJournal()
         return
     end
@@ -2098,7 +2141,10 @@ function love.mousepressed(x, y, button)
     elseif currentState == "mapSelection" then
         local WorldRoad = require("src.ui.WorldRoad")
         if WorldRoad.isForkActive() then
-            WorldRoad.forkMousePressed(x, y)
+            local run = game.runManager and game.runManager.currentRun
+            if not require("src.ui.ForkMapButton").mousepressed(run, x, y, button) then
+                WorldRoad.forkMousePressed(x, y)
+            end
         else
             mapScreen:mousepressed(x, y, button)
         end

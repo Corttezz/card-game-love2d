@@ -14,7 +14,7 @@ M.PRINT_INFRA = {
 
 M.TOOL_RESULT_PRINTERS = {
     "tools/anim_drift.lua", "tools/audio_timeline.lua", "tools/screenshot_coringas_contra.lua", "tools/screenshot_menu_logo.lua", "tools/screenshot_estrada_final.lua", "tools/screenshot_fork_types.lua", "tools/perf_estrada_final.lua", "tools/estrada_seq.lua", "tools/estrada_fluxo.lua", "tools/props_inimigo.lua", "tools/mem_guard.lua", "tools/bancada_sombras.lua", "tools/audit_cards.lua", "tools/audit_feedback.lua", "tools/autoplay.lua",
-    "tools/record_act_intro.lua", "tools/record_act_transition.lua", "tools/record_maiden_fight.lua", "tools/bake_orb_anim.lua", "tools/balance_bench.lua", "tools/balance_sim.lua", "tools/balance_sync_desc.lua",
+    "tools/record_act_intro.lua", "tools/record_menu_sting.lua", "tools/record_act_transition.lua", "tools/record_maiden_fight.lua", "tools/bake_orb_anim.lua", "tools/balance_bench.lua", "tools/balance_sim.lua", "tools/balance_sync_desc.lua",
     "tools/boss_rooms.lua", "tools/screenshot_bestiario.lua", "tools/screenshot_castelo_base.lua", "tools/screenshot_castelo_luz.lua", "tools/screenshot_luz_suave.lua", "tools/screenshot_luz_grama.lua", "tools/screenshot_loja_base.lua", "tools/screenshot_tufos_viagem.lua", "tools/check_event_i18n.lua", "tools/check_font_metrics.lua", "tools/check_loop.lua",
     "tools/check_music.lua", "tools/check_seal_sfx.lua", "tools/check_sfx.lua", "tools/demo_worldroad.lua",
     "tools/dim.lua", "tools/grade_locais.lua", "tools/instant_engine.lua", "tools/intent_fog_report.lua",
@@ -33,6 +33,7 @@ M.TOOL_RESULT_PRINTERS = {
     "tools/screenshot_achievements.lua", "tools/screenshot_attack.lua", "tools/screenshot_boot_entry.lua",
     "tools/screenshot_bootfx.lua", "tools/screenshot_cartas_vivas.lua", "tools/screenshot_cashout.lua",
     "tools/screenshot_class_select.lua", "tools/screenshot_collection.lua", "tools/screenshot_combobanner.lua",
+    "tools/screenshot_exhaust_copy.lua",
     "tools/screenshot_crt.lua", "tools/screenshot_crt_final.lua", "tools/screenshot_crt_levels.lua", "tools/screenshot_crt_variantes.lua", "tools/screenshot_cursor.lua",
     "tools/screenshot_damage_preview.lua", "tools/screenshot_death.lua", "tools/screenshot_discovery.lua",
     "tools/screenshot_end_screens.lua", "tools/screenshot_endless.lua", "tools/screenshot_endscreens.lua",
@@ -49,7 +50,7 @@ M.TOOL_RESULT_PRINTERS = {
     "tools/screenshot_uiscale.lua", "tools/screenshot_uiscale_battle.lua", "tools/screenshot_unlock_showcase.lua",
     "tools/screenshot_unlocks.lua", "tools/screenshot_upgrades.lua", "tools/screenshot_weather.lua",
     "tools/screenshot_worldroad.lua", "tools/screenshot_integracao_terreno.lua", "tools/screenshot_borda_estrada.lua", "tools/screenshot_sol_coerente.lua", "tools/screenshot_rodada4.lua", "tools/sfx_envelope.lua", "tools/sheet.lua", "tools/sheet_card_art.lua",
-    "tools/shot_boss_aura.lua", "tools/shot_boss_cinematic.lua", "tools/shot_enemy_sheet.lua",
+    "tools/shot_boss_aura.lua", "tools/shot_boss_cinematic.lua", "tools/shot_act_map_509.lua", "tools/shot_act_map_v3.lua", "tools/shot_act_map_v4.lua", "tools/shot_hand_fx_538.lua", "tools/video_fx_538.lua", "tools/sim_combos_509.lua", "tools/sim_floors_509.lua", "tools/shot_enemy_sheet.lua",
     "tools/study_enemy_stage.lua", "tools/validate_cards.lua",
 }
 

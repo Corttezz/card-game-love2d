@@ -16,8 +16,10 @@ local AchievementSystem = require("src.systems.AchievementSystem")
 local UnlockSystem = require("src.systems.UnlockSystem")
 local ActSystem = require("src.systems.ActSystem")
 local BossMechanics = require("src.systems.BossMechanics")
+local ArchetypeCounters = require("src.systems.ArchetypeCounters")
 local Config = require("src.core.Config")
 local Sfx = require("src.systems.Sfx")
+local EffectFeedback = require("src.systems.EffectFeedback")
 local Debug = require("src.core.Debug")
 
 local I18nMod = require("src.i18n.I18n")
@@ -126,8 +128,9 @@ function Game:startGame()
 
     self:_syncJokersFromRun()
     self:syncJokerFlags()
+    self:applyJokerBattleStart()
 
-    self:promoteInnateCardsToTop()
+    self:promoteInnateCardsToTop(true)
 
     for i = 1, Config.Game.INITIAL_HAND_SIZE + self:getShopServiceCount("card_draw_upgrade") do
         self:drawCard((i - 1) * 0.08)
@@ -143,7 +146,7 @@ function Game:noteBestiary(kind)
     return require("src.systems.Bestiary").onFight(run, e.spriteId, kind)
 end
 
-function Game:promoteInnateCardsToTop()
+function Game:promoteInnateCardsToTop(markFx)
     local innates = {}
     local rest = {}
     for _, c in ipairs(self.deck) do
@@ -156,6 +159,7 @@ function Game:promoteInnateCardsToTop()
     self.deck = {}
     for _, c in ipairs(innates) do table.insert(self.deck, c) end
     for _, c in ipairs(rest) do table.insert(self.deck, c) end
+    if markFx then EffectFeedback.markInnate(innates) end
 end
 
 function Game:getDeckOrigin()
@@ -172,7 +176,7 @@ function Game:drawCard(staggerDelay)
         self.discard = {}
         self:shuffleDeck()
         self:promoteInnateCardsToTop()
-        Sfx.play("deckStart")
+        EffectFeedback.reshuffle(self, #self.deck)
     end
     if #self.deck > 0 then
         local card = table.remove(self.deck, 1)
@@ -197,8 +201,11 @@ function Game:drawCard(staggerDelay)
                 else
                     card.dissolve = 0
                 end
-                local Sfx = require("src.systems.Sfx")
-                pcall(Sfx.playWithVariation, "cardDraw", 1.0, 0.15)
+                local HandDeal = require("src.ui.HandDeal")
+                if HandDeal.holds(card) then return end
+                if not EffectFeedback.onCardArrives(card) then
+                    pcall(Sfx.playWithVariation, "cardDraw", 1.0, 0.15)
+                end
             end)
         end
 
@@ -213,6 +220,10 @@ function Game:drawForTurn()
     self._toxinGrowFiredThisTurn = false
     self._jokerThornFiredThisTurn = {}
     self._echoFiredThisTurn = false
+    self._eclipseUsedThisTurn = false
+    self._playedIdsTurn = {}
+    self._cardsPlayedTurn = 0
+    self._evokeDrawsTurn = 0
     local baseDraw = (Config.Game.CARDS_PER_TURN or 5)
         + self:getShopServiceCount("card_draw_upgrade")
     local sealBonus = self._sealDrawBonus or 0
@@ -479,6 +490,12 @@ function Game:applyClassBattleStartPassive()
     self._toxinBonus = 0
     self._jokerThornFiredThisTurn = {}
     self._echoFiredThisTurn = false
+    self._eclipseUsedThisTurn = false
+    self._playedIdsTurn = {}
+    self._cardsPlayedTurn = 0
+    self._cardsPlayedBattle = 0
+    self._defensesPlayedBattle = 0
+    self._evokeDrawsTurn = 0
     if self.selectedClass == "mage" and self.player and self.player.addOrb then
         self.player:addOrb({ type = "lightning", value = 4 })
         if self.player.addBuff then
@@ -487,6 +504,49 @@ function Game:applyClassBattleStartPassive()
         end
         if love.timer then self._passiveFlashT = love.timer.getTime() end
     end
+end
+
+function Game:applyJokerBattleStart()
+    local e, joker = nil, nil
+    if self.effectSystem then e, joker = self.effectSystem.jokerEffect(self, "battle_start_strength") end
+    if not e or not self.player or not self.player.gainStrength then return end
+    local run = self.isRunMode and self.runManager and self.runManager.currentRun
+    local n = (e.value or 1) + ((run and run.bannerKills) or 0)
+    if n > 0 then
+        self.player:gainStrength(n)
+        self.effectSystem:notifyJokerProc(self, joker,
+            "+" .. n .. " " .. I18nMod.t("status.strength.name", nil, "Força"), "buff")
+    end
+end
+
+function Game:onCardExhausted(card, sink)
+    self.effectSystem:applyTriggerEffects(self, "exhaust", { card = card, beatSink = sink })
+    ArchetypeCounters.onExhaust(self)
+end
+
+function Game:onCardCopied(original, source)
+    local seq = self.combatAnimationSystem
+    if not (seq and seq.playCopy and love.graphics) then return end
+    local visual = self:spawnBattleCopy(original, true)
+    if not visual then return end
+    local tx, ty = self:getDeckOrigin()
+    seq:playCopy(source or original, visual, tx, ty)
+end
+
+function Game:spawnBattleCopy(card, keepSeal)
+    if not card or not card.id then return nil end
+    local db = (self.runManager and self.runManager.cardDatabase)
+        or (self.deckManager and self.deckManager.cardDatabase)
+    local data = db and db:getCard(card.id)
+    if not data then return nil end
+    local inst = db:createCardInstance(data)
+    if (card.upgrades or 0) > 0 and self.runManager and self.runManager.applyUpgradesToInstance then
+        self.runManager:applyUpgradesToInstance(inst, card.upgrades)
+    end
+    inst.edition = card.edition
+    inst.battleCopy = true
+    if keepSeal then inst.seal = card.seal end
+    return inst
 end
 
 Game.TOXIN_GROWTH = 0
@@ -617,9 +677,14 @@ function Game:_resolveCardInCombat(card, turnContext, sink)
     turnContext = turnContext or self._currentTurnContext
 
     local function computeCardValue()
+        local st = DamagePreview.liveState(self)
         local v, steps, entries, echoUsed = DamagePreview.cardValue(self, card,
-            turnContext, DamagePreview.liveState(self))
+            turnContext, st)
         if echoUsed then self._echoFiredThisTurn = true end
+        if st.eclipseUsed and not self._eclipseUsedThisTurn then
+            self._eclipseUsedThisTurn = true
+            ArchetypeCounters.fire(self, "eclipse_first", 0)
+        end
         for _, s in ipairs(steps) do
             if s.kind == "combo" then ComboSystem.raiseBanner(turnContext) break end
         end
@@ -666,7 +731,7 @@ function Game:_resolveCardInCombat(card, turnContext, sink)
             if turnContext then table.insert(turnContext.cardsProcessed, card) end
             if card.exhaust and card.id then
                 table.insert(self._exhaustedThisBattle, card.id)
-                Sfx.play("cardExhaust")
+                self:onCardExhausted(card, sink)
             end
             if card.type ~= "joker" and not card.exhaust then
                 table.insert(self.discard, card)
@@ -737,9 +802,10 @@ function Game:_resolveCardInCombat(card, turnContext, sink)
         local FloatingText = require("src.ui.FloatingText")
         FloatingText.atCard(card, "+" .. tostring(defense), { kind = "armor" })
 
+        self._defensesPlayedBattle = (self._defensesPlayedBattle or 0) + 1
         self.effectSystem:applyTriggerEffects(self, "defend", {
             target = self.enemy, turnContext = turnContext, sourceCard = card,
-            procSink = result.jokerProcs, beatSink = sink,
+            procSink = result.jokerProcs, beatSink = sink, value = defense,
         })
         processAdditionalEffects()
         applySealSideEffects()
@@ -753,14 +819,25 @@ function Game:_resolveCardInCombat(card, turnContext, sink)
         result.joker = true
 
     elseif card.type == "effect" then
-        if sink and card.effects then
-            for _, effect in ipairs(card.effects) do
-                self.effectSystem:processEffectCardStepped(self, effect, true, card)
+        local reps = 1
+        if not self._echoFiredThisTurn then
+            local echo, echoJoker = self.effectSystem.jokerEffect(self, "echo_first_card")
+            if echo then
+                self._echoFiredThisTurn = true
+                reps = math.max(1, math.floor(echo.value or 2))
+                self.effectSystem:notifyJokerProc(self, echoJoker, "x" .. reps, "mult")
             end
-        else
-            self._effectSourceCard = card
-            card.passive(self)
-            self._effectSourceCard = nil
+        end
+        for _ = 1, reps do
+            if sink and card.effects then
+                for _, effect in ipairs(card.effects) do
+                    self.effectSystem:processEffectCardStepped(self, effect, true, card)
+                end
+            else
+                self._effectSourceCard = card
+                card.passive(self)
+                self._effectSourceCard = nil
+            end
         end
         result.effect = true
     end
@@ -769,12 +846,23 @@ function Game:_resolveCardInCombat(card, turnContext, sink)
         table.insert(turnContext.cardsProcessed, card)
     end
 
-    if card.exhaust and card.id then
-        table.insert(self._exhaustedThisBattle, card.id)
-        Sfx.play("cardExhaust")
+    if card.type ~= "joker" then
+        self._cardsPlayedTurn = (self._cardsPlayedTurn or 0) + 1
+        self._cardsPlayedBattle = (self._cardsPlayedBattle or 0) + 1
+        self.effectSystem:applyTriggerEffects(self, "card_played", {
+            card = card, turnContext = turnContext,
+            procSink = result.jokerProcs, beatSink = sink,
+        })
+        ArchetypeCounters.onCardPlayed(self, card)
     end
 
-    if card.type ~= "joker" and not card.exhaust then
+    if card.exhaust and card.id then
+        table.insert(self._exhaustedThisBattle, card.id)
+        self:onCardExhausted(card, sink)
+    end
+
+    if card.type ~= "joker" and not card.exhaust
+        and not ArchetypeCounters.exiles(self, card) then
         table.insert(self.discard, card)
     end
 
@@ -806,6 +894,7 @@ function Game:endTurn()
         self:selectCard(self.selectedCards[i])
     end
     self:discardHandEndOfTurn()
+    ArchetypeCounters.onPlayerTurnEnd(self)
     if self.effectSystem and self.effectSystem.orbPassiveTick then
         local pulses = {}
         self.effectSystem:orbPassiveTick(self, pulses)
@@ -829,6 +918,7 @@ function Game:discardHandEndOfTurn()
         end
     end
     self.hand = kept
+    EffectFeedback.retainKept(kept)
 end
 
 function Game:_announceEnrageIfPending(sink)
@@ -1241,6 +1331,8 @@ function Game:_pushEnemyTurnTail(beat)
     end
 
     CombatBeats.push("enemy.dot", beat(function()
+        ArchetypeCounters.drinkPoison(self)
+        self.effectSystem:holdPoison(self)
         local poisonDmg, burnDmg = self.enemy:onTurnEnd()
         local dotInfo = self.enemy.lastDot
         local ResistFx = require("src.ui.ResistFx")
@@ -1434,6 +1526,10 @@ function Game:_onEnemyDeath()
         if run and run.currentNode and run.currentNode.type == "boss" then
             UnlockSystem.onBossDefeated(run.actNumber, self)
         end
+        local nodeType = run and run.currentNode and run.currentNode.type
+        if nodeType == "boss" or nodeType == "elite" or nodeType == "mini_boss" then
+            run.bannerKills = (run.bannerKills or 0) + 1
+        end
         if run and Config.Game.POTIONS and run.currentNode and run.currentNode.type == "elite" then
             local slots = Config.Game.POTION_SLOTS or 1
             if (run.potions or 0) < slots then
@@ -1536,7 +1632,7 @@ function Game:resetHandAndDeck()
     end
 
     self:shuffleDeck()
-    self:promoteInnateCardsToTop()
+    self:promoteInnateCardsToTop(true)
 
     for i = 1, Config.Game.INITIAL_HAND_SIZE + self:getShopServiceCount("card_draw_upgrade") do
         if #self.deck > 0 then
@@ -1589,6 +1685,7 @@ function Game:nextPhase()
     self:syncInterestCap()
     self:resetHandAndDeck()
     self:applyClassBattleStartPassive()
+    self:applyJokerBattleStart()
 
     if self.isRunMode and self.runManager:hasActiveRun() then
         local run = self.runManager.currentRun
@@ -1602,6 +1699,7 @@ function Game:nextPhase()
         run.battleEnemyRng = require("src.systems.Rng").get():getStreamState("enemy")
         self.enemy = EnemyRoster.spawn(Enemy, enemyId, stats, run.actNumber)
         RunModifiers.decorateEnemy(run, self.enemy)
+        ArchetypeCounters.announce(self)
         EnemyRoster.remember(run, enemyId)
         self.battleTurn = 0
         self.enemy.isBoss = (nodeType == "boss" or nodeType == "mini_boss")

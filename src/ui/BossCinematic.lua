@@ -23,6 +23,8 @@ BossCinematic.INTRO_KINDS = { dark = true, eyes = true, flyby = true, land = tru
                               descend = true,
                               omen = true, unveil = true, coronation = true,
                               assemble = true }
+local Ent = require("src.ui.BossCineEntradas")
+for k in pairs(Ent.KINDS) do BossCinematic.INTRO_KINDS[k] = true end
 BossCinematic.DEATH_KINDS = { slowmo = true, burst = true, desat = true, hold = true,
                               lava = true,
                               crumble = true,
@@ -76,6 +78,10 @@ local SOUNDS = {
     colossusCrack      = { "audio/sfx/boss/colossus_crack.mp3",        0.85 },
     colossusCrumble    = { "audio/sfx/boss/colossus_crumble.mp3",      0.85 },
     monarchStrike      = { "audio/sfx/boss/monarch_strike.mp3",        0.85 },
+    iceSpikes          = { "audio/sfx/entrances/ice_wyrm_rise.mp3",      0.80 },
+    bogRise            = { "audio/sfx/entrances/bog_ghoul_rise.mp3",     0.85 },
+    leechRise          = { "audio/sfx/entrances/leech_horror_rise.mp3",  0.70 },
+    mudSplash          = { "audio/sfx/entrances/croc_warrior_start.mp3", 0.70 },
     tyrantChainDrag    = { "audio/sfx/boss/tyrant_chain_drag.mp3",     0.70 },
     tyrantChainTaut    = { "audio/sfx/boss/tyrant_chain_taut.mp3",     0.80 },
     tyrantChainSnap    = { "audio/sfx/boss/tyrant_chain_snap.mp3",     0.85 },
@@ -218,6 +224,9 @@ function BossCinematic.validate(id)
     end
     check(d.intro, BossCinematic.INTRO_KINDS, "intro")
     check(d.introReduced, BossCinematic.INTRO_KINDS, "introReduced")
+    for name, list in pairs(d.variants or {}) do
+        check(list, BossCinematic.INTRO_KINDS, "variants." .. tostring(name))
+    end
     check(d.death, BossCinematic.DEATH_KINDS, "death")
     check(d.deathReduced, BossCinematic.DEATH_KINDS, "deathReduced")
     return errs
@@ -248,6 +257,7 @@ local function finish()
     flakes = {}
     sfxQueue = {}
     stopAllLoops()
+    Ent.reset()
     EnemyRenderer.setTimeScale(1)
 end
 
@@ -318,6 +328,8 @@ function BossCinematic.startIntro(game)
     end
     local reduced = reducedMotion()
     local steps = (reduced and d.introReduced) or d.intro
+    local forced = BossCinematic.forceVariant
+    if forced and d.variants and d.variants[forced] then steps = d.variants[forced] end
     finish()
     clearFx()
     landed = false
@@ -938,6 +950,9 @@ local function enterSilhouette(st)
             require("src.core.Debug").warn("[BossCinematic] silhouette: strikeClip '" .. tostring(st.strikeClip) .. "' ausente — bate no idle")
         end
     end
+    sil.eyes, sil.eyesAt = st.eyes, st.eyesAt or 0.5
+    sil.eyeWalk, sil.eyeStrike = st.eyeWalk, st.eyeStrike
+    sil.reveal, sil.blast = st.reveal, st.blast
     fx.sil = sil
 end
 
@@ -945,6 +960,11 @@ local function updateSilhouette(dt)
     local si = fx.sil
     if not si then return end
     si.t = si.t + dt
+    if si.revealT then si.revealT = si.revealT + dt end
+    if si.eyes and not si.eyesLit and si.t >= si.eyesAt then
+        si.eyesLit = si.t
+        play("bossEyesIgnite", nil, 1.3, 0)
+    end
     local striking = si.strikeAt and si.t >= si.strikeAt
     if striking and si.strikeAnim then si.strikeAnim:update(dt)
     elseif si.anim then si.anim:update(dt) end
@@ -961,6 +981,22 @@ local function updateSilhouette(dt)
         if _G.triggerShake then _G.triggerShake(seq.reduced and 4 or 11, 0.35) end
         play("monarchStrike", "bossIceCrackle")
         InteriorFX.gust(1.0, 0.6)
+        if si.reveal then si.revealT = 0 end
+        if si.blast then
+            Ent.strike()
+            if fx.white and not fx.white.fade then fx.white.fade = { t = 0, dur = 0.45 } end
+            stopLoop("bossBlizzard")
+            if stage and stage.bbox and not reducedMotion() then
+                local gx, gy = stage.bbox.cx, (stage.cy or stage.bbox.bottomY) - 30
+                for i = 1, 70 do
+                    local ang = i / 70 * math.pi * 2 + love.math.random() * 0.2
+                    local sp = 300 + love.math.random() * 500
+                    flakes[#flakes + 1] = { x = gx, y = gy, vx = math.cos(ang) * sp, vy = math.sin(ang) * sp * 0.6,
+                                            life = 1.2 }
+                end
+            end
+            mistTarget(0.3, 0.6)
+        end
     end
 end
 
@@ -985,11 +1021,37 @@ local function drawSilhouette(w, h)
     local y = groundY + padBelow * (sk / s) - ih * sk
     if not striking then x = x + math.sin(si.t * 3) * 2 * (0.4 + 0.6 * e) end
     x, y = math.floor(x), math.floor(y)
-    local cold = { 0.70, 0.86, 1.00, a }
-    for _, off in ipairs({ { -P, 0 }, { P, 0 }, { 0, -P }, { 0, P } }) do
-        anim:draw(x + off[1], y + off[2], sk, cold)
+    local rv = si.revealT and smooth(clamp01(si.revealT / 0.45)) or 0
+    if rv < 1 then
+        local cold = { 0.70, 0.86, 1.00, a * (1 - rv) }
+        for _, off in ipairs({ { -P, 0 }, { P, 0 }, { 0, -P }, { 0, P } }) do
+            anim:draw(x + off[1], y + off[2], sk, cold)
+        end
     end
-    anim:draw(x, y, sk, { 0.02, 0.03, 0.06, a })
+    anim:draw(x, y, sk, { lerp(0.02, 1, rv), lerp(0.03, 1, rv), lerp(0.06, 1, rv), a })
+    if si.revealT and si.revealT < 0.35 then
+        love.graphics.setBlendMode("add")
+        anim:draw(x, y, sk, { 0.90, 0.97, 1.00, 0.9 * (1 - si.revealT / 0.35) })
+        love.graphics.setBlendMode("alpha")
+    end
+    -- olhos acesos dentro da nevasca (offset por quadro da animação)
+    if si.eyes and si.eyesLit then
+        local ea = smooth(clamp01((si.t - si.eyesLit) / 0.25)) * (1 - 0.7 * rv)
+        local f = anim.currentFrame or 1
+        local ox, oy = 0, 0
+        if striking and si.eyeStrike and si.eyeStrike[f] then
+            ox, oy = si.eyeStrike[f][1], si.eyeStrike[f][2]
+        elseif not striking and si.eyeWalk and si.eyeWalk[f] then
+            ox = si.eyeWalk[f]
+        end
+        for _, ey in ipairs(si.eyes) do
+            local ex, eyy = x + (ey[1] + ox) * sk, y + (ey[2] + oy) * sk
+            glowBlob(ex + sk, eyy + sk * 0.5, 16 * sk, 10 * sk, { 0.62, 0.86, 1.00 }, 0.55 * ea, 1)
+            love.graphics.setColor(0.92, 0.98, 1.00, ea)
+            love.graphics.rectangle("fill", math.floor(ex), math.floor(eyy), math.max(2, math.floor(2 * sk)),
+                math.max(1, math.floor(sk)))
+        end
+    end
     love.graphics.setColor(1, 1, 1, 1)
 end
 
@@ -1262,7 +1324,8 @@ local function drawAssemble()
     love.graphics.setColor(1, 1, 1, 1)
 end
 
-local function startCracks(gx, gy, wdt)
+-- floor: rachaduras deitadas no chão, desenhadas atrás do chefe (ele as cobre).
+local function startCracks(gx, gy, wdt, floor)
     local list = {}
     local n = 7
     for i = 1, n do
@@ -1274,17 +1337,17 @@ local function startCracks(gx, gy, wdt)
         for sgi = 1, segs do
             local a2 = ang + (love.math.random() - 0.5) * 0.9
             x = x + math.cos(a2) * len / segs
-            y = y + math.sin(a2) * len / segs * 0.42
+            y = y + math.sin(a2) * len / segs * (floor and 0.28 or 0.42)
             pts[#pts + 1] = { x, y }
         end
         list[i] = { pts = pts, delay = love.math.random() * 0.12 }
     end
-    fx.cracks = { t = 0, list = list, grow = 0.45 }
+    fx.cracks = { t = 0, list = list, grow = 0.45, back = floor or nil }
 end
 
-local function drawCracks()
+local function drawCracks(back)
     local c = fx.cracks
-    if not c then return end
+    if not c or (c.back or false) ~= (back or false) then return end
     local P = px()
     local fade = c.fadeT and (1 - clamp01(c.fadeT / 2.4)) or 1
     if fade <= 0 then return end
@@ -1536,6 +1599,12 @@ local function drawWhiteout()
         end
     end
     love.graphics.setBlendMode("alpha")
+    love.graphics.setColor(1, 1, 1, 1)
+end
+
+-- Flocos à parte: continuam caindo depois que a nevasca some.
+local function drawFlakes()
+    if #flakes == 0 then return end
     local P = px()
     for _, fl in ipairs(flakes) do
         local bx, by = math.floor(fl.x / P) * P, math.floor(fl.y / P) * P
@@ -2191,8 +2260,42 @@ local function queenDrawUI(w, h)
     drawCrownCard(w, h)
 end
 
+Ent.bind({
+    stage = function() return stage end,
+    bossId = function() return seq and seq.bossId end,
+    pal = function() return PAL end,
+    dark = function() return dark end,
+    landed = function() return landed end,
+    glowBlob = glowBlob, spawnFeather = spawnFeather, spawnDust = spawnDust,
+    play = play, playLoop = playLoop, stopLoop = stopLoop, queueSfx = queueSfx,
+    startHit = startHit, startCracks = function(gx, gy, wdt) startCracks(gx, gy, wdt, true) end, ownAnim = ownAnim, footInfo = footInfo,
+    drawOwn = drawOwn, px = px, bayer = bayer, bossClip = bossClip,
+    reduced = reducedMotion, mist = mistTarget,
+    setHidden = function(v) bossHidden = v end,
+    setLanded = function(v) landed = v end,
+    darkTo = function(to, dur)
+        darkEase = { from = dark, to = to, t = 0, dur = math.max(0.01, dur or 0.3) }
+    end,
+    bondDrag = function()
+        if stage and stage.hall and seq and T3.chained(seq.bossId) then
+            T3.bond = { id = seq.bossId, state = "drag", t = 0 }
+            return true
+        end
+        return false
+    end,
+    drawBondAt = function(x, y, s, anim, clip)
+        if not (T3.bond and anim and stage and stage.tr) then return end
+        local iw, ih = anim:getSize()
+        T3.BT.drawChainsAt(T3.bond.id, {
+            x = x, y = y, scale = s, iw = iw, ih = ih, groundY = y + ih * s,
+            clip = clip, frame = anim.currentFrame, hallTr = stage.tr,
+        })
+    end,
+})
+
 local function enterStep(st)
     local kind = st.kind
+    Ent.onStep(st)
     if queenEnter(st) then
     elseif kind == "dark" then
         darkEase = { from = dark, to = st.to or 0, t = 0, dur = math.max(0.01, st.dur or 0.3) }
@@ -2227,7 +2330,7 @@ local function enterStep(st)
         fly = nil
         fx.runes = nil
         if fx.roots and not fx.roots.retractT then fx.roots.retractT = 0 end
-        if st.cracks and stage and stage.bbox then
+        if st.cracks and stage and stage.bbox and not (fx.cracks and fx.cracks.back) then
             startCracks(stage.bbox.cx, stage.cy or stage.bbox.bottomY, stage.bbox.width or 120)
         end
         bossHidden = false
@@ -2394,6 +2497,8 @@ local function enterStep(st)
                     backlit = st.backlit ~= false, anim = ownAnim(st.clip, st.dur) }
         play("bossDescendWings", nil)
         if st.lights then darkEase = { from = dark, to = st.lights, t = 0, dur = fx.desc.dur } end
+    elseif Ent.KINDS[kind] then
+        Ent.enter(st)
     else
         if not warnedKind[kind or "nil"] then
             warnedKind[kind or "nil"] = true
@@ -2404,6 +2509,7 @@ end
 
 local function exitStep(st)
     queenExit(st)
+    Ent.exit(st)
     if st.kind == "trophy" then require("src.ui.BossTrophy").stop() end
     if st.kind == "eyes" then eyes = nil; stopLoop("bossEyesRumble") end
     if st.kind == "flyby" then
@@ -2422,6 +2528,11 @@ local function exitStep(st)
     end
     if st.kind == "walk_in" then fx.walker = nil; bossHidden = false; landed = true end
     if st.kind == "assemble" then fx.asm = nil; bossHidden = false; landed = true end
+    if st.kind == "silhouette" and st.reveal then
+        fx.sil = nil; bossHidden = false; landed = true
+        stopLoop("bossBlizzard")
+        if fx.white and not fx.white.fade then fx.white.fade = { t = 0, dur = 0.4 } end
+    end
     if st.kind == "crumble" then
         bossHidden = false
         if fx.crumble then fx.crumble.fadeT = 0 end
@@ -2654,6 +2765,7 @@ function BossCinematic.update(dt, game, ctx)
         end
     end
     if fx.desc then fx.desc.t = fx.desc.t + dt; if fx.desc.anim then fx.desc.anim:update(dt) end end
+    Ent.update(dt)
     updateMist(dt)
     T3.updateBond(dt, game, ctx)
     queenUpdate(dt, game, ctx)
@@ -2994,6 +3106,8 @@ function BossCinematic.drawBack()
     drawMist({ [1] = true })
     drawRoots()
     drawRunes()
+    Ent.drawBack(w, h)
+    drawCracks(true)
     drawFirewall(w, h)
     drawEclipse(w, h)
     if not (seq and seq.bossId == QUEEN_ID) then drawDawn(w, h) end
@@ -3006,6 +3120,7 @@ function BossCinematic.drawBack()
     drawAssemble()
     drawRise(w, h)
     drawDescend(w, h)
+    Ent.drawActors(w, h)
     drawWind()
     drawFly(w, h)
     drawEdge(w, h)
@@ -3032,14 +3147,17 @@ function BossCinematic.drawFront()
     if not stage then return end
     drawMist({ [3] = true })
     drawLavaPool()
-    drawCracks()
+    drawCracks(false)
     drawCrumble()
     drawDust()
+    Ent.drawFront()
     if not (seq and seq.phase == "intro") then drawFeathers() end
     drawCrows()
     queenDrawFront()
     drawWhiteout()
+    drawFlakes()
     drawSilhouette(stage.w, stage.h)
+    Ent.drawOver(stage.w, stage.h)
     love.graphics.setColor(1, 1, 1, 1)
 end
 

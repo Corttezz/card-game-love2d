@@ -2,6 +2,7 @@ local EffectSystem = require("src.systems.EffectSystem")
 local ComboSystem  = require("src.systems.ComboSystem")
 local TagSystem    = require("src.systems.TagSystem")
 local Resistances  = require("src.systems.Resistances")
+local ArchetypeCounters = require("src.systems.ArchetypeCounters")
 
 local DamagePreview = {}
 
@@ -24,6 +25,7 @@ local function liveState(game)
         strength  = (p and p.strength) or 0,
         dexterity = (p and p.dexterity) or 0,
         echoFired = game._echoFiredThisTurn and true or false,
+        eclipseUsed = game._eclipseUsedThisTurn and true or false,
         weak  = p and p.hasDebuff and p:hasDebuff("weak") or false,
         frail = p and p.hasDebuff and p:hasDebuff("frail") or false,
     }
@@ -87,6 +89,16 @@ function DamagePreview.cardValue(game, card, turnContext, st)
             value = sm, after = v }
     end
 
+    if (isAtk or card.type == "defense") and not st.eclipseUsed then
+        local ec = ArchetypeCounters.eclipseMult(game)
+        if ec then
+            st.eclipseUsed = true
+            v = v * ec
+            steps[#steps + 1] = { kind = "counter", counter = "eclipse_first", op = "mult",
+                value = ec, after = v }
+        end
+    end
+
     v = math.floor(v)
 
     if isAtk and st.weak then
@@ -117,7 +129,7 @@ end
 local function simEnemy(enemy)
     local vuln = enemy and enemy.hasStatus and enemy:hasStatus("vulnerable") or false
     return { health = (enemy and enemy.health) or 0, armor = (enemy and enemy.armor) or 0,
-        vuln = vuln }
+        maxArmor = (enemy and enemy.maxArmor) or math.huge, vuln = vuln }
 end
 
 local function simPlayer(game)
@@ -184,15 +196,26 @@ function DamagePreview.simulate(game, cards)
 
     local function evoke(orb, why)
         if not orb then return end
-        local v = (orb.value or 1) + P.focus
+        local focus = P.focus + EffectSystem.orbFocusBonus(game, orb)
+        local v = (orb.value or 1) + focus
         if orb.type == "lightning" or orb.type == "fire" or orb.type == "dark" then
-            extra("orb", (hitEnemy(EffectSystem.orbEvokeValue(orb, P.focus),
+            extra("orb", (hitEnemy(EffectSystem.orbEvokeValue(orb, focus),
                 Resistances.ORB_TYPE[orb.type])), { orb = orb.type, why = why })
         elseif orb.type == "ice" then
             addArmor(v)
             extra("orb_block", v, { orb = orb.type, why = why })
         elseif orb.type == "holy" then
             R.heal = R.heal + previewHeal(game, v)
+        end
+        for _, j in ipairs(game.jokerSlots or {}) do
+            for _, e in ipairs(j.effects or {}) do
+                if e.type == "on_evoke_focus" then
+                    P.focus = P.focus + math.max(1, e.value or 1)
+                elseif e.type == "on_evoke_rechannel" and why ~= "overflow"
+                    and orb.type == (e.orbType or "lightning") and #P.orbs < P.orbSlots then
+                    P.orbs[#P.orbs + 1] = { type = orb.type, value = math.max(1, e.value or 1) }
+                end
+            end
         end
     end
     local function channel(orb)
@@ -237,7 +260,7 @@ function DamagePreview.simulate(game, cards)
             end
         end
     end
-    local function triggers(card, kind)
+    local function triggers(card, kind, value)
         local function one(e, fromJoker, joker)
             if kind == "attack" and e.type == "on_attack_heal" then
                 R.heal = R.heal + previewHeal(game, e.value or 0)
@@ -252,11 +275,14 @@ function DamagePreview.simulate(game, cards)
                     local real = game._jokerThornFiredThisTurn or {}
                     if not P.thornFired[jid] and not real[jid] then
                         P.thornFired[jid] = true
-                        R.thorn = R.thorn + (e.value or 0)
+                        R.thorn = R.thorn + EffectSystem.defendThornValue(game, e, 1)
                     end
                 else
                     R.thorn = R.thorn + (e.value or 0)
                 end
+            elseif kind == "defend" and fromJoker and e.type == "on_defend_block_damage" then
+                local pct = (e.value or 0) > 0 and e.value or 50
+                extra("joker", (hitEnemy(math.floor((value or 0) * pct / 100), "physical")))
             end
         end
         for _, j in ipairs(game.jokerSlots or {}) do
@@ -285,8 +311,38 @@ function DamagePreview.simulate(game, cards)
         if attacks >= 2 then toxinBonus = toxinBonus + require("src.core.Game").TOXIN_GROWTH end
     end
 
+    local played = game._cardsPlayedBattle or 0
+    local playedTurn = game._cardsPlayedTurn or 0
+    local function cardPlayed(card)
+        played = played + 1
+        playedTurn = playedTurn + 1
+        for _, j in ipairs(game.jokerSlots or {}) do
+            for _, e in ipairs(j.effects or {}) do
+                if e.type == "on_card_played_damage" and E.health > 0 then
+                    local per = math.max(1, e.stacks or 10)
+                    extra("joker", (hitEnemy((e.value or 0) + math.floor(played / per), "physical")))
+                elseif e.type == "on_card_played_block" then
+                    addArmor(e.value or 0)
+                end
+            end
+        end
+        local gain = ArchetypeCounters.magnetArmor(game, card)
+            + ArchetypeCounters.floodArmor(game, playedTurn)
+        if gain > 0 then E.armor = math.min(E.maxArmor, E.armor + gain) end
+    end
+    local echoCard = EffectSystem.jokerEffect(game, "echo_first_card")
+    local poison0 = (game.enemy.getStatusStacks and game.enemy:getStatusStacks("poison")) or 0
+    local ash, ashPerExhaust = EffectSystem.ashBonus(game), 0
+    for _, j in ipairs(game.jokerSlots or {}) do
+        for _, e in ipairs(j.effects or {}) do
+            if e.type == "on_exhaust_ash" then ashPerExhaust = ashPerExhaust + (e.stacks or 1) end
+        end
+    end
+
     for _, card in ipairs(cards) do
         local entry = { card = card, type = card.type }
+        ctx.simPoison = poison0 + R.poison
+        ctx.simAsh = ash
         if card.type == "attack" then
             if E.health <= 0 then
                 entry.skipped = true
@@ -311,7 +367,7 @@ function DamagePreview.simulate(game, cards)
                     toxinsUsed = true
                     R.poison = R.poison + (game.toxinStacks and game:toxinStacks(toxinBonus) or 1)
                 end
-                triggers(card, "attack")
+                triggers(card, "attack", v)
                 additionalEffects(card)
                 if card.seal == "Purple" then
                     if #P.orbs >= P.orbSlots then table.remove(P.orbs, 1) end
@@ -319,20 +375,31 @@ function DamagePreview.simulate(game, cards)
                 end
             end
         elseif card.type == "defense" then
-            local v, steps = DamagePreview.cardValue(game, card, ctx, P)
+            local v, steps, _, echoUsed = DamagePreview.cardValue(game, card, ctx, P)
+            if echoUsed then P.echoFired = true end
             entry.value, entry.steps = v, steps
             addArmor(v)
-            triggers(card, "defend")
+            triggers(card, "defend", v)
             additionalEffects(card)
             if card.seal == "Purple" then
                 if #P.orbs >= P.orbSlots then table.remove(P.orbs, 1) end
                 P.orbs[#P.orbs + 1] = { type = "lightning", value = 1 }
             end
         elseif card.type == "effect" then
-            for _, e in ipairs(card.effects or {}) do effect(e, card) end
+            local reps = 1
+            if echoCard and not P.echoFired then
+                reps = math.max(1, math.floor(echoCard.value or 2))
+                P.echoFired = true
+            end
+            for _ = 1, reps do
+                for _, e in ipairs(card.effects or {}) do effect(e, card) end
+            end
         end
+        if card.type ~= "joker" and not entry.skipped then cardPlayed(card) end
+        if card.exhaust or hasEff(card, "exhaust") then ash = ash + ashPerExhaust end
         R.cards[#R.cards + 1] = entry
     end
+    ctx.simPoison, ctx.simAsh = nil, nil
 
     R.lethal = E.health <= 0 and R.enemyHealth > 0
     R.enemyHealthAfter = E.health
