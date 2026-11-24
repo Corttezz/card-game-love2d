@@ -12,7 +12,7 @@ IntroTube.T = {
     typeAt = 0.80,
     gapSub = 0.35,
     hold   = 0.90,
-    insert = 1.10,
+    insert = 1.60,
     insertHold = 0.35,
     dive   = 1.00,
     cps    = 22,
@@ -23,6 +23,26 @@ IntroTube.ART_FRAC  = 0.70
 IntroTube.SLOT_FALLBACK = { x = 0.52, y = 0.80, w = 0.34, h = 0.03 }
 IntroTube.BEZEL_PX = 20
 IntroTube.CORNER   = 0.012
+IntroTube.INS = {
+    rise = 0.50, hover = 0.62, tilt = 0.90, push = 1.12,
+    tiltMax = 1.22, focal = 4.0, hoverLift = 0.18, startDX = 0.9, startRot = -0.32,
+    glint0 = 0.28, glint1 = 0.80, strips = 48,
+    joltPx = 3.2, joltDur = 0.24, sparkLife = 0.55, nSparks = 28, ledBlink = 0.09, read = 0.45,
+}
+IntroTube.INS_SFX = {
+    { t = 0.00, name = "cardDraw" },
+    { t = 0.62, name = "cardDraw", pitch = 0.78, gain = 0.8 },
+    { t = 0.90, name = "cardShelfPlace", pitch = 0.9 },
+    { t = 1.12, name = "shopPressClunk" },
+    { t = 1.12, name = "buttonClick", pitch = 0.82 },
+    { t = 1.17, name = "effectChime", pitch = 0.84, gain = 0.7 },
+    { t = 1.27, name = "coinTick", pitch = 0.55, gain = 0.45 },
+    { t = 1.37, name = "coinTick", pitch = 0.62, gain = 0.4 },
+    { t = 1.47, name = "coinTick", pitch = 0.55, gain = 0.35 },
+}
+IntroTube.LED_FALLBACK = { x = 0.895, y = 0.867, w = 0.009, h = 0.008 }
+local LED_ON = { 1.00, 0.74, 0.30 }
+local SPARK_COLS = { { 1.00, 0.98, 0.91 }, { 1.00, 0.87, 0.55 }, { 0.91, 0.63, 0.25 } }
 
 local S = {}
 local utf8 = require("utf8")
@@ -82,7 +102,7 @@ function IntroTube.init(opts)
     opts = opts or {}
     S = {
         phase = "page",
-        t = 0, diveT = 0, insT = 0, insSfx = 0,
+        t = 0, diveT = 0, insT = 0, insSfx = 1,
         title = opts.title or I18n.t("menu.title"),
         sub = opts.subtitle or I18n.t("menu.subtitle"),
         shownTitle = 0, shownSub = 0, acc = 0, pauseT = 0, letters = 0,
@@ -123,9 +143,9 @@ local function blip()
     local ok, Narrator = pcall(require, "src.ui.Narrator")
     if ok and Narrator.playBlip then Narrator.playBlip() end
 end
-local function sfx(name)
+local function sfx(name, opts)
     local ok, Sfx = pcall(require, "src.systems.Sfx")
-    if ok and Sfx.play then pcall(Sfx.play, name) end
+    if ok and Sfx.play then pcall(Sfx.play, name, opts) end
 end
 
 local function typeStep(dt)
@@ -169,8 +189,12 @@ function IntroTube.update(dt)
         end
     elseif S.phase == "insert" then
         S.insT = S.insT + dt
-        if S.insSfx == 0 then S.insSfx = 1; sfx("cardDraw") end
-        if S.insSfx == 1 and S.insT >= IntroTube.T.insert * 0.78 then S.insSfx = 2; sfx("buttonClick") end
+        local cues = IntroTube.INS_SFX
+        while cues[S.insSfx] and S.insT >= cues[S.insSfx].t do
+            local c = cues[S.insSfx]
+            if c.pitch or c.gain then sfx(c.name, { gain = c.gain or 1, pitch = c.pitch or 1 }) else sfx(c.name) end
+            S.insSfx = S.insSfx + 1
+        end
         if S.insT >= IntroTube.T.insert + IntroTube.T.insertHold then S.phase = "dive"; S.diveT = 0 end
     elseif S.phase == "dive" then
         S.diveT = S.diveT + dt
@@ -193,11 +217,14 @@ function IntroTube.geometry(W, H)
         local sEnd = math.max(sEndX, sEndY)
         local F = IntroTube.SLOT_FALLBACK
         local sl = d.slot or { x = d.w * F.x, y = d.h * F.y, w = d.w * F.w, h = d.h * F.h }
+        local LF = IntroTube.LED_FALLBACK
+        local led = d.led or { x = d.w * LF.x, y = d.h * LF.y, w = math.max(2, d.w * LF.w), h = math.max(2, d.h * LF.h) }
         return { art = k, ax = ax, ay = ay, aw = aw, ah = ah, sx = sx, sy = sy, sw = sw, sh = sh,
                  tw = tw, th = th, cx = sx + sw / 2, cy = sy + sh / 2, sEnd = sEnd,
                  sEndX = sEndX, sEndY = sEndY,
                  innerW = sw, innerH = sh, mode = "art",
-                 slot = { x = ax + sl.x * k, y = ay + sl.y * k, w = sl.w * k, h = sl.h * k } }
+                 slot = { x = ax + sl.x * k, y = ay + sl.y * k, w = sl.w * k, h = sl.h * k },
+                 led = { x = ax + led.x * k, y = ay + led.y * k, w = led.w * k, h = led.h * k } }
     end
     local tw = math.floor(W * IntroTube.TV_FRAC)
     local th = math.floor(tw * 0.75)
@@ -294,34 +321,213 @@ local function drawTubeContent(tw, th, alpha)
     love.graphics.setColor(1, 1, 1, 1)
 end
 
-local function drawInsertCard(G, W, H)
-    if S.phase ~= "insert" or not G.slot then return end
-    local T = IntroTube.T
-    local u = easeInOutCubic(math.min(1, S.insT / T.insert))
+local function easeInQuad(t)
+    t = math.max(0, math.min(1, t))
+    return t * t
+end
+
+local function hash01(i, salt)
+    local v = math.sin(i * 127.1 + salt * 311.7) * 43758.5453
+    return v - math.floor(v)
+end
+
+function IntroTube.insertPose(t, G)
+    local I = IntroTube.INS
     local sl = G.slot
-    local cw = math.max(24, sl.w * 0.82)
+    local cw = math.max(24, sl.w * 0.78)
     local ch = cw * 1.5
-    local x0, y0 = W + cw * 0.8, H + ch * 0.6
-    local x1, y1 = sl.x + sl.w / 2, sl.y - ch / 2 + ch * 0.05
-    local x, y = x0 + (x1 - x0) * u, y0 + (y1 - y0) * u
-    local rot = -0.38 * (1 - u)
+    local cx1 = sl.x + sl.w / 2
+    local clipY = sl.y + sl.h * 0.5
+    local hoverTop = clipY - ch * I.hoverLift
+    local P = { cw = cw, ch = ch, cx = cx1, top = hoverTop, theta = 0, d = 0, rot = 0, glint = -1,
+                clipY = clipY, shadow = 1 }
+    if t < I.rise then
+        local u = t / I.rise
+        local e = easeOutBack(u)
+        local startTop = (G.screenH or (sl.y + ch)) + ch * 0.15
+        P.top = startTop + (hoverTop - startTop) * e
+        P.cx = cx1 + cw * I.startDX * (1 - easeInOutCubic(u))
+        P.rot = I.startRot * (1 - e) + 0.06 * math.sin(u * math.pi * 2) * (1 - u)
+    elseif t < I.hover then
+        local u = (t - I.rise) / (I.hover - I.rise)
+        P.top = hoverTop - math.sin(u * math.pi) * ch * 0.015
+    elseif t < I.tilt then
+        local u = easeInOutCubic((t - I.hover) / (I.tilt - I.hover))
+        P.theta = I.tiltMax * u
+        P.top = hoverTop + (clipY - hoverTop) * u
+        P.shadow = 1 - u
+    elseif t < I.push then
+        P.theta = I.tiltMax
+        P.top = clipY
+        P.d = ch * easeInQuad((t - I.tilt) / (I.push - I.tilt))
+        P.shadow = 0
+    else
+        P.theta, P.top, P.d, P.shadow = I.tiltMax, clipY, ch, 0
+    end
+    if t >= I.glint0 and t <= I.glint1 then P.glint = (t - I.glint0) / (I.glint1 - I.glint0) end
+    local glow = 0
+    if t >= I.hover and t < I.push then
+        glow = 0.15 + 0.45 * (t - I.hover) / (I.push - I.hover)
+    elseif t >= I.push then
+        local jt = t - I.push
+        glow = 0.16 + 0.84 * math.exp(-jt * 5) + 0.14 * math.max(0, math.sin(jt * 15)) * math.exp(-jt * 2.5)
+    end
+    P.glow = glow
+    P.jolt = 0
+    if t >= I.push and t < I.push + I.joltDur then
+        local jt = (t - I.push) / I.joltDur
+        P.jolt = I.joltPx * G.art * math.cos(jt * math.pi * 3.5) * (1 - jt) ^ 2
+    end
+    P.led = 0
+    if t >= I.push then
+        local jt = t - I.push
+        if jt < I.read then P.led = (math.floor(jt / I.ledBlink) % 2 == 0) and 1 or 0.25 else P.led = 1 end
+    end
+    return P
+end
+
+local function renderCardCanvas(cw, ch, glint)
+    local iw, ih = math.max(8, math.ceil(cw)), math.max(8, math.ceil(ch))
+    local c = S.cardCv
+    if not c or c:getWidth() ~= iw or c:getHeight() ~= ih then
+        local ok, cv = pcall(love.graphics.newCanvas, iw, ih)
+        if not ok then
+            warnOnce("cardcv", "canvas da carta falhou: " .. tostring(cv))
+            return nil
+        end
+        cv:setFilter("linear", "linear")
+        S.cardCv = cv
+        c = cv
+    end
     local okCB, CardBack = pcall(require, "src.ui.CardBack")
     if not okCB or not CardBack.draw then
         warnOnce("cardback", "CardBack indisponivel: abertura sem a carta na fenda")
-        return
+        return nil
     end
     love.graphics.push("all")
-    love.graphics.setScissor(0, math.floor(sl.y), W, math.max(1, H - math.floor(sl.y)))
-    local ink = Palette.INK
-    love.graphics.setColor(ink[1], ink[2], ink[3], 0.35)
-    love.graphics.push()
-    love.graphics.translate(x + 8, y + 10)
-    love.graphics.rotate(rot)
-    love.graphics.rectangle("fill", -cw / 2, -ch / 2, cw, ch, 4, 4)
-    love.graphics.pop()
+    love.graphics.setCanvas({ c, stencil = true })
+    love.graphics.origin()
+    love.graphics.clear(0, 0, 0, 0)
     love.graphics.setColor(1, 1, 1, 1)
-    CardBack.draw(x, y, cw, ch, { rot = rot, alpha = 1 })
+    local img = CardBack.getImage and CardBack.getImage()
+    if img then
+        love.graphics.draw(img, 0, 0, 0, iw / img:getWidth(), ih / img:getHeight())
+    else
+        CardBack.draw(iw / 2, ih / 2, iw, ih, { rot = 0, alpha = 1 })
+    end
+    if glint >= 0 then
+        love.graphics.stencil(function() love.graphics.rectangle("fill", 1, 1, iw - 2, ih - 2, 4, 4) end, "replace", 1)
+        love.graphics.setStencilTest("greater", 0)
+        love.graphics.setBlendMode("add")
+        local band = iw * 0.22
+        local x = -iw * 0.6 + (iw * 2.2) * glint
+        love.graphics.setColor(1, 0.9, 0.62, 0.38)
+        love.graphics.polygon("fill", x, 0, x + band, 0, x + band - ih * 0.5, ih, x - ih * 0.5, ih)
+        love.graphics.setColor(1, 0.97, 0.85, 0.45)
+        love.graphics.polygon("fill", x + band * 0.35, 0, x + band * 0.6, 0, x + band * 0.6 - ih * 0.5, ih, x + band * 0.35 - ih * 0.5, ih)
+        love.graphics.setStencilTest()
+    end
     love.graphics.pop()
+    return c
+end
+
+local function drawCardStrips(cv, P, ox, oy, color)
+    local I = IntroTube.INS
+    local iw, ih = cv:getDimensions()
+    local N = I.strips
+    local F = P.ch * I.focal
+    local st, ct = math.sin(P.theta), math.cos(P.theta)
+    S.stripQuad = S.stripQuad or love.graphics.newQuad(0, 0, 1, 1, 1, 1)
+    local q = S.stripQuad
+    love.graphics.push()
+    love.graphics.translate(P.cx + ox, P.top + oy + P.ch / 2)
+    love.graphics.rotate(P.rot)
+    love.graphics.translate(0, -P.ch / 2)
+    love.graphics.setColor(color[1], color[2], color[3], color[4])
+    for i = 0, N - 1 do
+        local s0, s1 = i / N * P.ch, (i + 1) / N * P.ch
+        if s1 > P.d then
+            s0 = math.max(s0, P.d)
+            local a, b = s0 - P.d, s1 - P.d
+            local k0, k1 = F / (F - a * st), F / (F - b * st)
+            local y0, y1 = a * ct * k0, b * ct * k1
+            local w = P.cw * (k0 + k1) / 2
+            local r0, r1 = s0 / P.ch * ih, s1 / P.ch * ih
+            if r1 - r0 > 0.01 and y1 - y0 > 0.01 then
+                q:setViewport(0, r0, iw, r1 - r0, iw, ih)
+                love.graphics.draw(cv, q, -w / 2, y0, 0, w / iw, (y1 - y0 + 0.6) / (r1 - r0))
+            end
+        end
+    end
+    love.graphics.pop()
+end
+
+local function drawSlotFx(G, P, t)
+    local sl, I = G.slot, IntroTube.INS
+    love.graphics.push("all")
+    local px = math.max(1, G.art * 4)
+    if P.glow > 0.01 then
+        love.graphics.setBlendMode("add")
+        for i = 4, 1, -1 do
+            local gx, gy = px * i * 2.2, px * i * 0.9
+            love.graphics.setColor(1, 0.72, 0.30, P.glow * 0.2 / i)
+            love.graphics.rectangle("fill", sl.x - gx, P.clipY - sl.h * 0.5 - gy, sl.w + 2 * gx, sl.h + 2 * gy)
+        end
+        love.graphics.setColor(1, 0.90, 0.60, math.min(1, P.glow * 0.9))
+        love.graphics.rectangle("fill", sl.x + px, P.clipY - px * 0.5, sl.w - 2 * px, math.max(1, px))
+    end
+    if G.led and P.led > 0 then
+        local L = G.led
+        love.graphics.setBlendMode("alpha")
+        love.graphics.setColor(LED_ON[1], LED_ON[2], LED_ON[3], P.led)
+        love.graphics.rectangle("fill", L.x, L.y, L.w, L.h)
+        love.graphics.setBlendMode("add")
+        love.graphics.setColor(LED_ON[1], LED_ON[2], LED_ON[3], 0.35 * P.led)
+        love.graphics.rectangle("fill", L.x - L.w, L.y - L.h, L.w * 3, L.h * 3)
+    end
+    local jt = t - I.push
+    if jt >= 0 and jt < I.sparkLife then
+        love.graphics.setBlendMode("add")
+        local k = G.art
+        for i = 1, I.nSparks do
+            local life = I.sparkLife * (0.6 + 0.4 * hash01(i, 1))
+            if jt < life then
+                local u = jt / life
+                local side = (i % 2 == 0) and 1 or -1
+                local x0 = sl.x + sl.w * (0.5 + side * (0.30 + 0.22 * hash01(i, 2)))
+                local vx = side * (40 + 140 * hash01(i, 3)) * k
+                local vy = -(90 + 170 * hash01(i, 4)) * k
+                local x = x0 + vx * jt
+                local y = P.clipY + vy * jt + 0.5 * 900 * k * jt * jt
+                local col = SPARK_COLS[1 + math.floor(u * 2.99)]
+                local sz = math.max(2, math.floor((3.5 - 2 * u) * k * 2.4 + 0.5))
+                love.graphics.setColor(col[1], col[2], col[3], 1 - u * u)
+                love.graphics.rectangle("fill", math.floor(x), math.floor(y), sz, sz)
+            end
+        end
+    end
+    love.graphics.pop()
+end
+
+local function drawInsertCard(G, W, H)
+    if not G.slot then return end
+    local t
+    if S.phase == "insert" then t = S.insT
+    elseif S.phase == "dive" and S.insT > 0 then t = S.insT + S.diveT
+    else return end
+    G.screenH = H
+    local P = IntroTube.insertPose(t, G)
+    if P.d < P.ch then
+        local cv = renderCardCanvas(P.cw, P.ch, P.glint)
+        if cv then
+            if P.shadow > 0.01 then
+                local ink = Palette.INK
+                drawCardStrips(cv, P, 9 * G.art, 12 * G.art, { ink[1] * 0.2, ink[2] * 0.2, ink[3] * 0.2, 0.38 * P.shadow })
+            end
+            drawCardStrips(cv, P, 0, 0, { 1, 1, 1, 1 })
+        end
+    end
+    drawSlotFx(G, P, t)
     love.graphics.setColor(1, 1, 1, 1)
 end
 
@@ -414,6 +620,10 @@ function IntroTube.draw()
         love.graphics.translate(px, py)
         love.graphics.scale(sxK, syK)
         love.graphics.translate(-G.cx, -G.cy)
+        if S.phase == "insert" and G.slot then
+            G.screenH = H
+            love.graphics.translate(0, IntroTube.insertPose(S.insT, G).jolt)
+        end
         if dive < 1 then
             local sh = Palette.INK
             love.graphics.setColor(sh[1], sh[2], sh[3], 0.40 * tvAlpha * (1 - dive))
@@ -500,7 +710,7 @@ function IntroTube.press()
     if S.phase == "done" then return end
     if IntroTube.awaitsInsert() then
         S.shownTitle, S.shownSub, S.doneTyping = S.lenTitle, S.lenSub, true
-        S.phase = "insert"; S.insT = 0
+        S.phase = "insert"; S.insT = 0; S.insSfx = 1
         return
     end
     IntroTube.skip()
