@@ -755,8 +755,10 @@ def mix_audio(spec, starts, total):
             continue
         a, b, sp = seg["a"], seg["b"], seg.get("speed", 1.0)
         abus = None
-        if axf:
-            pre, fd, hold = axf
+        # a segment may carry its own (pre, fade, hold), e.g. a longer tail so its bed overlaps the next shot
+        sxf = seg.get("amb_xfade", axf)
+        if sxf:
+            pre, fd, hold = sxf
             abus = np.zeros_like(mix)
             a_lo = a - int(pre * SRC_FPS * sp)
         else:
@@ -780,7 +782,7 @@ def mix_audio(spec, starts, total):
             allow = seg.get("sfx_allow")
             if allow and not re.search(allow, code):
                 continue
-            for rx, db in (spec.get("sfx_boost") or {}).items():
+            for rx, db in list((spec.get("sfx_boost") or {}).items()) + list((seg.get("sfx_boost") or {}).items()):
                 if re.search(rx, code):
                     vol *= 10 ** (db / 20)
             if not allow and SFX_BLOCK.search(code):
@@ -796,6 +798,13 @@ def mix_audio(spec, starts, total):
                 if keep is not None and re.search(keep_rx, code):
                     tgt = keep
                 clip = decode(e["path"])
+                # sfx_fade {rx: (s, from_db)}: the clip enters on a dB ramp instead of at full level
+                for rx, (fs_, fdb) in (seg.get("sfx_fade") or {}).items():
+                    if re.search(rx, code):
+                        nf = min(len(clip), int(fs_ * SR))
+                        clip = clip.copy()
+                        clip[:nf] *= (10 ** (fdb * (1 - np.arange(nf) / nf) / 20)).astype(np.float32)[:, None]
+                        break
                 t_ev = starts[i] + (f - a) / SRC_FPS / sp
                 if t_ev < 0:
                     clip, t_ev = clip[int(-t_ev * SR):], 0.0
@@ -815,6 +824,11 @@ def mix_audio(spec, starts, total):
             bg[bg <= 10 ** (-89 / 20)] = 0.0  # a -90 dB gate point is true silence
         mix += bus * bg[:, None]
     if keep is not None and not os.environ.get("TRAILER_NOKEEP"):
+        if spec.get("keep_env"):
+            # keep_env: a gain curve (t, dB) over the kept sfx, e.g. the TV fading into the road instead of stopping dead
+            env = [(resolve(a, starts), b) for a, b in spec["keep_env"]]
+            ts = np.arange(0, len(keep), 480) / SR
+            keep = keep * np.repeat(np.array([env_gain(env, x) for x in ts], np.float32), 480)[:len(keep)][:, None]
         mix += keep * 10 ** (spec.get("keep_db", 0) / 20)
     for st in spec.get("stingers", []):
         place(mix, decode(st["path"]), resolve(st["t"], starts), 10 ** (st.get("db", 0) / 20), st.get("pitch", 1))
