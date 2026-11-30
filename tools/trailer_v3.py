@@ -805,6 +805,14 @@ def mix_audio(spec, starts, total):
                         clip = clip.copy()
                         clip[:nf] *= (10 ** (fdb * (1 - np.arange(nf) / nf) / 20)).astype(np.float32)[:, None]
                         break
+                # sfx_attack [(f, rx, s, db)]: one event (by its source frame) starts on its first audible sample (the file's
+                # leading silence cut, so the strike lands on the hit frame) and gets db more on its attack, falling to 0 dB over s
+                for af, rx, as_, adb in seg.get("sfx_attack") or ():
+                    if af == f and re.search(rx, code):
+                        on = np.nonzero(np.abs(clip).max(axis=1) > np.abs(clip).max() * 10 ** (-40 / 20))[0]
+                        clip = clip[max(0, int(on[0]) - int(0.005 * SR)) if len(on) else 0:].copy()
+                        nf = min(len(clip), int(as_ * SR))
+                        clip[:nf] *= (10 ** (adb * (1 - np.arange(nf) / nf) / 20)).astype(np.float32)[:, None]
                 t_ev = starts[i] + (f - a) / SRC_FPS / sp
                 if t_ev < 0:
                     clip, t_ev = clip[int(-t_ev * SR):], 0.0
