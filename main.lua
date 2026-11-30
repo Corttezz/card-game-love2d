@@ -963,6 +963,12 @@ function love.load(loveArgs)
         return
     end
 
+    if loveArgs and loveArgs[1] and tostring(loveArgs[1]):match("^sim_") then
+        local ok = require("tools." .. loveArgs[1]).run(loveArgs[2])
+        love.event.quit(ok and 0 or 1)
+        return
+    end
+
     if loveArgs and loveArgs[1] == "test_all" then
         local ok = require("tools.run_all_tests").run()
         love.event.quit(ok and 0 or 1)

@@ -68,7 +68,10 @@ local function mean(t)
 end
 
 function M.run(seedsArg)
+    io.stdout:setvbuf("no")
     local seeds = tonumber(seedsArg or os.getenv("SIM509_SEEDS") or "6") or 6
+    local fightLimit = tonumber(os.getenv("SIM509_FIGHT_SEC") or "60") or 60
+    local tRun = os.clock()
     local BS = require("tools.balance_sim")
     local Autoplay = BS.setup("expert")
     local Kits = require("src.data.enemies")
@@ -78,6 +81,8 @@ function M.run(seedsArg)
     local realSpec = AC.spec
     local realSig = Autoplay.stateSignature
     local realPrint = print
+    local AI = require("tools.balance_ai")
+    local realPlan = AI.planLeva
 
     local missing = {}
     for _, e in ipairs(M.ENGINES) do
@@ -87,6 +92,13 @@ function M.run(seedsArg)
     if #missing > 0 then realPrint("[sim509] ids ausentes: " .. table.concat(missing, ", ")) end
 
     local trace
+    AI.planLeva = function(game, bctx, popts)
+        local picks, why = realPlan(game, bctx, popts)
+        if trace and trace.turn and #picks > 0 then
+            trace.lv[trace.turn] = (trace.lv[trace.turn] or 0) + 1
+        end
+        return picks, why
+    end
     Autoplay.stateSignature = function(game, label, turn)
         local e = game.enemy
         if trace then
@@ -95,6 +107,10 @@ function M.run(seedsArg)
                 e.health = e.maxHealth
             end
             trace.hp[#trace.hp + 1] = e.health
+            trace.turn = turn
+            local pool = #(game.hand or {}) + #(game.deck or {}) + #(game.discard or {})
+            trace.pool0 = trace.pool0 or pool
+            trace.poolMax = math.max(trace.poolMax or 0, pool)
         end
         return ""
     end
@@ -111,21 +127,53 @@ function M.run(seedsArg)
             hp = opts.hp or 80, maxHp = opts.hp or 80, baseMana = 4,
         }
         AC.spec = opts.counterOff and function() return nil end or realSpec
-        trace = { hp = {}, hpMul = opts.hpMul }
+        trace = { hp = {}, hpMul = opts.hpMul, lv = {} }
+        local t0 = os.clock()
+        if os.getenv("SIM509_TRACE") then
+            io.stderr:write(("[sim509] %s/%s seed %d %s\n"):format(engine.arch, kitId, seed, opts.counterOff and "off" or "on"))
+            io.stderr:flush()
+        end
         Autoplay.traceSink = {}
         print = function() end
+        debug.sethook(function()
+            if os.clock() - t0 > fightLimit then
+                debug.sethook()
+                error("tempo-limite de " .. fightLimit .. "s")
+            end
+        end, "", 100000)
         local ok, r = pcall(Autoplay.replayBattle, snap, seed)
+        debug.sethook()
         print = realPrint
         Autoplay.traceSink = nil
         AC.spec = realSpec
         local dealt = {}
         for i = 2, #trace.hp do dealt[#dealt + 1] = math.max(0, trace.hp[i - 1] - trace.hp[i]) end
+        if os.getenv("SIM509_TRACE") then
+            io.stderr:write(("[sim509]   %.1fs turnos %s\n"):format(os.clock() - t0, tostring(ok and r.turns or r)))
+            io.stderr:flush()
+        end
+        local lvMax, capTurns = 0, 0
+        for _, n in pairs(trace.lv) do
+            lvMax = math.max(lvMax, n)
+            if n >= 8 then capTurns = capTurns + 1 end
+        end
+        local pool0, poolMax = trace.pool0 or 0, trace.poolMax or 0
         trace = nil
-        if not ok then return { err = tostring(r) } end
+        if not ok then
+            realPrint(("[sim509] erro %s/%s semente %d: %s"):format(engine.arch, kitId, seed, tostring(r)))
+            return { err = tostring(r), lvMax = lvMax, capTurns = capTurns, pool0 = pool0, poolMax = poolMax }
+        end
         r.dealt = dealt
+        r.lvMax, r.capTurns, r.pool0, r.poolMax = lvMax, capTurns, pool0, poolMax
         return r
     end
 
+    local only = os.getenv("SIM509_ONLY")
+    if only and only ~= "" then
+        local keep = {}
+        for _, e in ipairs(M.ENGINES) do if only:find(e.arch, 1, true) then keep[#keep + 1] = e end end
+        M.ENGINES = keep
+    end
     local out = {}
     local function line(s) out[#out + 1] = s; realPrint(s) end
     local function pick(d, a, b)
@@ -136,13 +184,19 @@ function M.run(seedsArg)
 
     line("## Bola de neve (vida do inimigo ×8, jogador com 999 de vida, contra desligado, " .. seeds .. " sementes)")
     line("")
-    line("| Motor | Coringas | Dano T1-2 | Dano T5-6 | Pico | Crescimento | Sem coringa T5-6 |")
-    line("|---|---|---|---|---|---|---|")
+    line("| Motor | Coringas | Dano T1-2 | Dano T5-6 | Pico | Crescimento | Sem coringa T5-6 | Jogadas máx/turno | Grimório início → máx | Combo infinito |")
+    line("|---|---|---|---|---|---|---|---|---|---|")
     local snowRows = {}
     for _, e in ipairs(M.ENGINES) do
         local early, late, peak, lateNo = {}, {}, 0, {}
+        local lvMax, capTurns, pool0, poolMax, errs = 0, 0, 0, 0, 0
         for s = 1, seeds do
             local r = fight(e, e.counters[1], { counterOff = true, hpMul = 8, hp = 999 }, 509000 + s * 17)
+            lvMax = math.max(lvMax, r.lvMax or 0)
+            capTurns = capTurns + (r.capTurns or 0)
+            pool0 = math.max(pool0, r.pool0 or 0)
+            poolMax = math.max(poolMax, r.poolMax or 0)
+            if r.err then errs = errs + 1 end
             if r.dealt then
                 local a, b = pick(r.dealt, 1, 2), pick(r.dealt, 5, 6)
                 if #a > 0 then early[#early + 1] = mean(a) end
@@ -154,9 +208,16 @@ function M.run(seedsArg)
             if #b0 > 0 then lateNo[#lateNo + 1] = mean(b0) end
         end
         local a, b = mean(early), mean(late)
-        snowRows[e.arch] = { early = a, late = b, peak = peak, lateNo = mean(lateNo) }
-        line(("| %s | %s | %.0f | %.0f | %d | ×%.1f | %.0f |"):format(e.arch, table.concat(e.jokers, " + "),
-            a, b, peak, a > 0 and b / a or 0, mean(lateNo)))
+        local infinite = capTurns > 0 or errs > 0 or poolMax > pool0 * 1.5
+        local why = {}
+        if capTurns > 0 then why[#why + 1] = capTurns .. " turnos no limite de 8 jogadas" end
+        if poolMax > pool0 * 1.5 then why[#why + 1] = "grimório cresce sem parar" end
+        if errs > 0 then why[#why + 1] = errs .. " lutas com erro ou tempo-limite" end
+        snowRows[e.arch] = { early = a, late = b, peak = peak, lateNo = mean(lateNo),
+            lvMax = lvMax, capTurns = capTurns, pool0 = pool0, poolMax = poolMax, infinite = infinite }
+        line(("| %s | %s | %.0f | %.0f | %d | ×%.1f | %.0f | %d | %d → %d | %s |"):format(e.arch, table.concat(e.jokers, " + "),
+            a, b, peak, a > 0 and b / a or 0, mean(lateNo), lvMax, pool0, poolMax,
+            infinite and ("sim (" .. table.concat(why, "; ") .. ")") or "não"))
     end
 
     line("")
@@ -189,7 +250,10 @@ function M.run(seedsArg)
         end
     end
 
+    line("")
+    line(("Tempo total: %.0f s (limite por luta: %d s)."):format(os.clock() - tRun, fightLimit))
     Autoplay.stateSignature = realSig
+    AI.planLeva = realPlan
     BS.teardown()
     love.filesystem.write("sim_combos_509.md", table.concat(out, "\n") .. "\n")
     realPrint("[sim509] relatório: " .. love.filesystem.getSaveDirectory() .. "/sim_combos_509.md")
