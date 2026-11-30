@@ -5347,7 +5347,9 @@ function LMG.drawEncounterFront(g, x, w, camZ)
     if es.floating then
         local ER = require("src.ui.EnemyRenderer")
         local now = love.timer.getTime()
-        lift = -ER.poseOffsetY(e.spriteId, e.ih * s, now, 0)
+        local F = ER._flap
+        local flapPh = (F.n > 0 and F.id == e.spriteId) and F.ph or nil
+        lift = -ER.poseOffsetY(e.spriteId, e.ih * s, now, 0, flapPh, F.k)
         shX = cx + ShadowEngine.tipShiftAt(cx) * lift * 0.55
         cx = cx + ER.poseOffsetX(e.spriteId, e.ih * s, now, 0)
         shX = shX + ER.poseOffsetX(e.spriteId, e.ih * s, now, 0)
