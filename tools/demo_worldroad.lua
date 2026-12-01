@@ -133,7 +133,7 @@ local function runTour()
         { name = "worldroad_k6_vista", simTicks = 40, showEnemy = true,
           setup = function()
               for _ = 1, 80 do WorldRoad.update(1 / 30) end
-              WorldRoad._camZ = WorldRoad.TRAVEL_DISTANCE * 8 * 0.92
+              WorldRoad._camZ = WorldRoad.SEGMENT_LEN * 0.92
               WorldRoad._props = {}
           end },
     }
@@ -313,7 +313,7 @@ local function runInteractive(postgate)
             end)
         elseif key == "b" and not WorldRoad.isEntering() then
             WorldRoad._segBase = 0
-            WorldRoad._camZ = WorldRoad.TRAVEL_DISTANCE * 8
+            WorldRoad._camZ = WorldRoad.SEGMENT_LEN
             WorldRoad.enterCastle({
                 onComplete = function()
                     demoFadeIn = 1
@@ -323,7 +323,7 @@ local function runInteractive(postgate)
                and not WorldRoad.isEntering() then
             WorldRoad.travel({
                 onComplete = function()
-                    local seg = WorldRoad.TRAVEL_DISTANCE * 8
+                    local seg = WorldRoad.SEGMENT_LEN
                     local prog = (WorldRoad._camZ - (WorldRoad._segBase or 0)) / seg
                     if prog >= 0.92 then
                         WorldRoad.enterCastle({
@@ -349,7 +349,7 @@ local function runInteractive(postgate)
             local nxt = cur >= 1 and 0 or (cur >= 0.5 and 1 or 0.5)
             WorldRoad.setTimeOfDay(nxt)
         elseif key == "v" then
-            WorldRoad._camZ = WorldRoad.TRAVEL_DISTANCE * 8 * 0.92
+            WorldRoad._camZ = WorldRoad.SEGMENT_LEN * 0.92
             WorldRoad._props = {}
         elseif key == "r" then
             WorldRoad._camZ = 6

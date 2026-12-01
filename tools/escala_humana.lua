@@ -168,7 +168,7 @@ local function world(scene, tod, bio)
     end
     if scene == "castelo" then
         WorldRoad._segBase = 0
-        WorldRoad._camZ = WorldRoad.TRAVEL_DISTANCE * 8 * 0.85
+        WorldRoad._camZ = WorldRoad.SEGMENT_LEN * 0.85
         tick(30, false)
     elseif scene == "viagem" then
         local EnemyRenderer = require("src.ui.EnemyRenderer")

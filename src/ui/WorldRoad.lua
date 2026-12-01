@@ -200,7 +200,8 @@ WorldRoad.BATTLE_REL_NEAR = 9
 WorldRoad.BATTLE_REL_FAR  = 16.5
 WorldRoad.TRAVEL_DISTANCE = 20
 WorldRoad.TRAVEL_DURATION = 6.5
-local SEGMENT_LEN = WorldRoad.TRAVEL_DISTANCE * 8
+local SEGMENT_LEN = WorldRoad.TRAVEL_DISTANCE * (require("src.systems.MapManager").FLOORS_PER_ACT - 1)
+WorldRoad.SEGMENT_LEN = SEGMENT_LEN
 
 local KIND_SIZE = {
     tree = 6.3, pine = 6.7, deadtree = 5.9, fence = 1.55, sign = 1.7,
@@ -2401,14 +2402,19 @@ end
 local CASTLE_APPROACH = {
     fields = 2.9, highlands = 2.9, abyss = 3.1,
     frost = 2.3, marsh = 2.9, dusk = 2.7,
-    far = 1.3,
+    far = 1.3, start = 0.55,
 }
 local CASTLE_SINK_EXTRA = {
     fields = 0.06, frost = 0.07, marsh = 0.06, dusk = 0.06,
 }
+function WorldRoad.castleGrowK(bid, progress)
+    local start = CASTLE_APPROACH.start
+    local full = CASTLE_APPROACH.far + (CASTLE_APPROACH[bid] or 2.9)
+    return start * (full / start) ^ math.min(1, math.max(0, progress or 0))
+end
 function WorldRoad.castleScale(g, w, bid, progress)
     local refW = math.min(w, g.h * 1.5)
-    return (refW * 0.155) / 218 * (CASTLE_APPROACH.far + (progress ^ 1.4) * (CASTLE_APPROACH[bid] or 2.9))
+    return (refW * 0.155) / 218 * WorldRoad.castleGrowK(bid, progress)
 end
 function WorldRoad.castleBaseY(g, bid, cx, s, iw, ih, progress)
     local baseY = g.crestYAt(cx) + ih * s * (0.03 + 0.20 * (1 - progress) + (CASTLE_SINK_EXTRA[bid] or 0) * progress)
@@ -2419,7 +2425,7 @@ WorldRoad.CASTLE_SPILL = { from = 0.74, to = 0.875 }
 WorldRoad.CASTLE_LIGHT_Z = 999
 WorldRoad.GATE_SPILL = { minY = 0.75, radiusK = 0.16, sy = 0.30, intensity = 0.30, doorK = 0.6 }
 WorldRoad.HORIZON_Z = 998
-WorldRoad.HORIZON = { rimK = 1.08, steps = { 0.935, 0.955, 0.972, 0.988 }, rimH = 0.003, stepH = 0.012 }
+WorldRoad.HORIZON = { rimK = 0.95, steps = { 0.935, 0.955, 0.972, 0.988 }, rimH = 0.003, stepH = 0.012 }
 function WorldRoad.castleSpillK(progress)
     if WorldRoad._entry then return 1 end
     local c = WorldRoad.CASTLE_SPILL
@@ -3018,7 +3024,6 @@ function PropCut.castleNeed(p, kind, variant, big)
     local img = getSprite(kind, variant, p.bid)
     if not (cast and img) then return need end
     local base = (math.min(w, g.h * 1.5) * 0.155) / 218
-    local growth = CASTLE_APPROACH[p.bid] or 2.9
     local seg = WorldRoad._segBase or 0
     local CD = require("src.ui.CastleDrift")
     local _, ihv = PropCut.get(img, kind)
@@ -3028,7 +3033,7 @@ function PropCut.castleNeed(p, kind, variant, big)
         local t = g.tOf(rel) or 0
         if t > K.castleT then break end
         local prog = math.min(1, math.max(0, (p.z - rel - seg) / SEGMENT_LEN))
-        local cs = base * (CASTLE_APPROACH.far + prog ^ 1.4 * growth)
+        local cs = base * WorldRoad.castleGrowK(p.bid, prog)
         local ch = cast:getHeight() * cs
         local cBase = g.crestYAt(g.cx) + ch * (0.03 + 0.20 * (1 - prog) + (CASTLE_SINK_EXTRA[p.bid] or 0) * prog)
         local ts = g.scaleAt(size * PropCut.crestK(kind, t), t, img:getHeight()) * K.varMax
@@ -3465,15 +3470,6 @@ function WorldRoad.showFork(nodes, onChosen)
     return WorldRoad._openFork(nodes, onChosen)
 end
 
-function WorldRoad.setForkMap(map)
-    WorldRoad._forkMap = map
-end
-function WorldRoad.nextTypesOf(node)
-    if not node then return nil end
-    if type(node.nextTypes) == "table" then return #node.nextTypes > 0 and node.nextTypes or nil end
-    return require("src.systems.MapManager").nextTypes(WorldRoad._forkMap, node)
-end
-
 function WorldRoad._openFork(nodes, onChosen)
     local n = math.min(3, #nodes)
     local dirs = WorldRoad.forkDirs(nodes, n)
@@ -3484,9 +3480,7 @@ function WorldRoad._openFork(nodes, onChosen)
         onChosen = onChosen,
         markZ = WorldRoad._camZ + MARK_REL,
         markBoxes = {},
-        next = {},
     }
-    for i = 1, n do WorldRoad._fork.next[i] = WorldRoad.nextTypesOf(nodes[i]) end
     LMG.layoutMarks(WorldRoad._fork)
     LMG.clearFreshCover(WorldRoad._fork)
     PropCut.forkHideAll(WorldRoad._fork, false)
@@ -4070,6 +4064,14 @@ function WorldRoad.forkClearK(a)
     return math.min(1, a * 2.5)
 end
 WorldRoad.FORK_END = { from = 0.4, len = 2.4 }
+WorldRoad.ROAD_TIP = { t = 0.085, dark = 0.62, pow = 1.4, levels = 6 }
+function WorldRoad.roadTipK(t)
+    local T = WorldRoad.ROAD_TIP
+    if t >= T.t then return 1 end
+    local d = T.dark * (1 - math.max(0, t) / T.t) ^ T.pow
+    return 1 - math.floor(d * T.levels + 0.5) / T.levels
+end
+WorldRoad._tipSpans = { n = 0, l = {}, r = {}, a = {}, sl = {}, sr = {}, y = {} }
 WorldRoad.FORK_RECEDE = { by = 0.5 }
 function WorldRoad.forkFarK(f, i, rel)
     if not f or not f.converge or i == f.chosen then return 1 end
@@ -4176,6 +4178,8 @@ local function drawRoad(g, x, w, camZ)
         return xL, xR
     end
 
+    local TS = WorldRoad._tipSpans
+    TS.n = 0
     local SEG = 16
     local function span(cxRow, sL, sR, band, aMul, bright, vrow, sh, lrow, hsK)
         if sR <= sL then return end
@@ -4197,7 +4201,15 @@ local function drawRoad(g, x, w, camZ)
             sL, band = bandR0, 0
             if sR <= sL then return end
         end
-        local tm = (st.tm0 + RBL[k] * st.tmK) * bright
+        local tip = WorldRoad.roadTipK(t)
+        local tm = (st.tm0 + RBL[k] * st.tmK) * bright * tip
+        if k == 1 then
+            local n = TS.n + 1
+            TS.n = n
+            TS.l[n], TS.r[n], TS.a[n] = sL, sR, aMul
+            TS.sl[n], TS.y[n] = love.graphics.transformPoint(sL, g.latY((sL + sR) / 2 - cx, t))
+            TS.sr[n] = love.graphics.transformPoint(sR, 0)
+        end
         local farK = math.min((t - st.farT0) / (st.farT1 - st.farT0),
             1 - math.max(0, math.min(1, (RDV[k] - st.farDv) / (0.8 * (st.S or 1)))))
         local far = farK < 1
@@ -4223,7 +4235,7 @@ local function drawRoad(g, x, w, camZ)
                     (vrow - du0 * sh) / th, (vrow - du1 * sh) / th, -lrow * (step + 1.5) / step / th,
                     tm, tm, tm, aL, aR)
             else
-                rect(segX, segY, segW, step + 1.5, roadA[1] * bright, roadA[2] * bright, roadA[3] * bright, aMul)
+                rect(segX, segY, segW, step + 1.5, roadA[1] * bright * tip, roadA[2] * bright * tip, roadA[3] * bright * tip, aMul)
             end
             segX = segX + segW
         end
@@ -4238,7 +4250,7 @@ local function drawRoad(g, x, w, camZ)
         if dR and hash(rowId * 11 + 4) > 0.25 then
             rect(xR, yR, 2, step, roadEdge[1], roadEdge[2], roadEdge[3], 0.85 * aMul)
         end
-        if not newRow then return end
+        if not newRow or t < WorldRoad.ROAD_TIP.t then return end
         dL, dR = dL and oL ~= false, dR and oR ~= false
         local pp = g.persp(t)
         if hash(rowId * 17 + 9) > 0.72 then
@@ -4365,104 +4377,10 @@ function WorldRoad.forkLabel(node)
     return node.label or tostring(node.type or "?"), node.desc
 end
 
-LMG.SIGN = { glyph = 15, castle = 21, gap = 4, padX = 6, padY = 4, post = 10, maxN = 3 }
-function LMG.signScale(g)
-    return math.max(1, math.floor(g.h / 540))
-end
-function LMG.signSize(types, sc)
-    local S = LMG.SIGN
-    local m = math.min(S.maxN, #types)
-    local cw = 0
-    for k = 1, m do cw = cw + (types[k] == "boss" and S.castle or S.glyph) end
-    return (cw + (m - 1) * S.gap + 2 * S.padX) * sc, (S.glyph + 2 * S.padY) * sc
-end
-function LMG.drawSignpost(x, footY, types, alpha, sc, lc)
-    if alpha <= 0.01 or not types or #types == 0 then return nil end
-    local S = LMG.SIGN
-    local Ink = require("src.ui.RunJournalInk")
-    local m = math.min(S.maxN, #types)
-    local bw, bh = LMG.signSize(types, sc)
-    local postH = S.post * sc
-    x, footY = math.floor(x), math.floor(footY)
-    local bx = math.floor(x - bw / 2)
-    local by = footY - postH - bh
-    local lg = love.graphics
-    local function wood(r, gg, b)
-        lg.setColor(r * lc[1], gg * lc[2], b * lc[3], alpha)
-    end
-    lg.setColor(0, 0, 0, 0.28 * alpha)
-    lg.ellipse("fill", x, footY, 4 * sc, 1.5 * sc)
-    wood(0.29, 0.19, 0.10)
-    lg.rectangle("fill", x - math.floor(1.5 * sc), by + bh, 3 * sc, postH)
-    wood(0.44, 0.30, 0.17)
-    lg.rectangle("fill", x - math.floor(1.5 * sc), by + bh, sc, postH)
-    wood(0.26, 0.16, 0.08)
-    lg.rectangle("fill", bx - sc, by - sc, bw + 2 * sc, bh + 2 * sc)
-    wood(0.60, 0.42, 0.24)
-    lg.rectangle("fill", bx, by, bw, bh)
-    wood(0.71, 0.52, 0.31)
-    lg.rectangle("fill", bx, by, bw, sc)
-    wood(0.49, 0.33, 0.18)
-    lg.rectangle("fill", bx + 2 * sc, by + bh - 2 * sc, math.floor(bw * 0.55), sc)
-    lg.rectangle("fill", bx + math.floor(bw * 0.62), by + 2 * sc, math.floor(bw * 0.30), sc)
-    local pk = 0.55 + 0.45 * (lc[1] + lc[2] + lc[3]) / 3
-    local P = Ink.PAPER_LIGHT
-    lg.setColor(P[1] * pk, P[2] * pk, P[3] * pk, alpha)
-    lg.rectangle("fill", bx + 3 * sc, by + 2 * sc, bw - 6 * sc, bh - 4 * sc)
-    wood(0.20, 0.15, 0.11)
-    lg.rectangle("fill", bx + sc, by + math.floor(bh / 2), sc, sc)
-    lg.rectangle("fill", bx + bw - 2 * sc, by + math.floor(bh / 2), sc, sc)
-    Ink.begin()
-    local cx = bx + S.padX * sc
-    local cy = by + bh / 2
-    for k = 1, m do
-        local ty = types[k]
-        local col = Ink.mapTypeColor(ty)
-        if ty == "boss" then
-            local cw, ch = Ink.castleSize()
-            Ink.castleHand(cx, cy - ch * sc / 2, sc, col, alpha, 61 + k)
-            cx = cx + (S.castle + S.gap) * sc
-        else
-            Ink.mapGlyph(ty, cx + S.glyph * sc / 2, cy, sc, col, alpha)
-            cx = cx + (S.glyph + S.gap) * sc
-        end
-    end
-    Ink.flush()
-    lg.setColor(1, 1, 1, 1)
-    return bx, by, bw, bh
-end
-function LMG.signAt(f, i, geo, g)
-    local nt = f.next and f.next[i]
-    if not nt or #nt == 0 or not geo then return nil end
-    local sc = LMG.signScale(g)
-    local bw = LMG.signSize(nt, sc)
-    local cs = geo.clear or 0
-    local sx
-    if cs ~= 0 then
-        sx = geo.px - cs * (geo.iw * geo.s * 0.45 + bw * 0.5)
-    else
-        local sd = (f.dirs[i] or 0) ~= 0 and f.dirs[i] or 1
-        sx = geo.px + sd * (geo.iw * geo.s * 0.5 + bw * 0.5 + 3 * sc)
-    end
-    return sx, g.latY(sx - g.cx, geo.t or 0.5) + 2 * sc, nt, sc
-end
-
 local function drawForkMarks(g, x, w, camZ)
     local f = WorldRoad._fork
     if not f or not f._geo then return end
     local FontManager = require("src.ui.FontManager")
-    f._signs = f._signs or {}
-    for i = 1, f.n do
-        local geo = f._geo[i]
-        local lk = f.converge and math.max(0, 1 - (f.converge.t or 0) / 0.25) or 1
-        local sx, sy, nt, sc = LMG.signAt(f, i, geo, g)
-        f._signs[i] = nil
-        if sx and lk > 0.01 then
-            LMG.signC = Scene.Grade.color("landmark", geo.t or 0.5, LMG.signC)
-            local bx, by, bw, bh = LMG.drawSignpost(sx, sy, nt, geo.aMul * lk, sc, LMG.signC)
-            if bx then f._signs[i] = { x = bx, y = by, w = bw, h = bh, types = nt } end
-        end
-    end
     for i = 1, f.n do
         local node = f.nodes[i]
         local geo = f._geo[i]
@@ -4580,6 +4498,14 @@ function LMG.clutterEnv(g, x, w, camZ)
     return e
 end
 
+function LMG.tipCover(px, pad)
+    local TS = WorldRoad._tipSpans
+    local c = 0
+    for i = 1, TS.n do
+        if px > TS.l[i] - pad and px < TS.r[i] + pad then c = math.max(c, TS.a[i]) end
+    end
+    return math.min(1, c)
+end
 local function drawCrestFog(g, x, w)
     local fog = envColor("fog")
     local fogLimitY = g.crestApexY + (g.bottomY - g.crestApexY) * 0.22
@@ -4589,7 +4515,7 @@ local function drawCrestFog(g, x, w)
         local cy = g.crestYAt(x + sx)
         local dx = math.abs((x + sx) - g.cx)
         if cy < fogLimitY and dx < halfW then
-            local fade = 1 - (dx / halfW) ^ 2
+            local fade = (1 - (dx / halfW) ^ 2) * (1 - LMG.tipCover(x + sx + 3, 6))
             love.graphics.setColor(fog[1], fog[2], fog[3],
                 (fog[4] or 0.5) * 0.42 * fade)
             love.graphics.draw(gv, x + sx, cy, 0, 6, 16 / 256)

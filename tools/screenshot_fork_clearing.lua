@@ -94,9 +94,8 @@ function M.run()
                 shoot(tag .. "_1_escolha")
                 local line = {}
                 for i = 1, f.n do
-                    local sg = f._signs and f._signs[i]
                     line[i] = ("%s -> mapa[%s] placa[%s]"):format(f.nodes[i].type, mapNextOf(r.actMap, f.nodes[i]),
-                        sg and table.concat(sg.types, ",") or "-")
+                        (f._signs or f.next) and "SIM" or "nenhuma")
                 end
                 print(("%s: %s"):format(tag, table.concat(line, " | ")))
                 local pick = pickOf(f.nodes)

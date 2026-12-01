@@ -58,10 +58,10 @@ function M.run(arg)
             for fi, fr in ipairs(frames) do
                 for di, dr in ipairs(drifts) do
                     WorldRoad._segBase = 0
-                    WorldRoad._camZ = fr.p * WorldRoad.TRAVEL_DISTANCE * 8
+                    WorldRoad._camZ = fr.p * (WorldRoad.SEGMENT_LEN or WorldRoad.TRAVEL_DISTANCE * 8)
                     WorldRoad._entry = nil
                     WorldRoad.update(1 / 30)
-                    WorldRoad._camZ = fr.p * WorldRoad.TRAVEL_DISTANCE * 8
+                    WorldRoad._camZ = fr.p * (WorldRoad.SEGMENT_LEN or WorldRoad.TRAVEL_DISTANCE * 8)
                     WorldRoad._props = {}
                     M.setDrift(dr, WorldRoad._camZ)
                     if fr.door then

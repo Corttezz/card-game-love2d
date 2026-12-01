@@ -746,10 +746,23 @@ function GrassField.draw(ctx)
         local roadC = ctx.roadCenter(camZ + ctx.relCrest - 0.2, 0.01)
         local halfC = ctx.roadHalf(0.01)
         local cgap = ctx.castleGapHalf or 0
+        local padC = 4 + CLUMP_W * 0.5 * scaleC * 1.25
+        local csC, aKC, wsC
+        if ctx.roadCenters then csC, aKC, wsC = ctx.roadCenters(camZ + ctx.relCrest - 0.2, 0.01) end
         for k = 0, math.floor(w / stepC) do
             local hk = hash(k * 13 + 7, 91)
             local px = ctx.x + k * stepC + (hk - 0.5) * stepC
-            if math.abs(px - roadC) > halfC + 4
+            local onRoad = math.abs(px - roadC) <= halfC + padC
+            if csC and not onRoad then
+                for a = 1, #csC do
+                    if (not wsC or (wsC[a] or 1) > 0.05)
+                       and math.abs(px - csC[a]) <= halfC * (aKC or 1) + padC then
+                        onRoad = true
+                        break
+                    end
+                end
+            end
+            if not onRoad
                and math.abs(px - (ctx.castleGapX or g.cx)) > cgap then
                 local cy = g.crestYAt(px)
                 if cy < g.bottomY - 6 then

@@ -25,23 +25,50 @@ local function step(WorldRoad, bio, canvas, n, cond)
     end
 end
 
-local function expectedNext(map, node)
-    local row = map.floors[node.mapFloor + 1]
-    if not row then return nil end
-    local out = {}
-    for _, j in ipairs(node.mapNext or {}) do out[#out + 1] = row[j] and row[j].type end
-    return #out > 0 and out or nil
+local function lum(r, g, b) return 0.30 * r + 0.59 * g + 0.11 * b end
+
+local function median(v)
+    if #v == 0 then return 0 end
+    table.sort(v)
+    return v[math.floor((#v + 1) / 2)]
 end
 
-local function same(a, b)
-    if a == nil or b == nil then return a == b end
-    if #a ~= #b then return false end
-    for i = 1, #a do if a[i] ~= b[i] then return false end end
-    return true
+local function tipOf(WorldRoad, bio, canvas)
+    frame(WorldRoad, bio, canvas)
+    local TS = WorldRoad._tipSpans
+    local img = canvas:newImageData()
+    local tip, ref, n, green = {}, {}, 0, 0
+    for i = 1, TS.n do
+        local l, r, y = TS.sl[i], TS.sr[i], TS.y[i]
+        if TS.a[i] > 0.5 and r - l >= 8 then
+            for x = math.floor(l + (r - l) * 0.2), math.floor(r - (r - l) * 0.2), 2 do
+                for yy = math.floor(y) + 3, math.floor(y) + 6 do
+                    if x >= 0 and x < W and yy >= 0 and yy < H then
+                        local pr, pg, pb = img:getPixel(x, yy)
+                        n = n + 1
+                        tip[#tip + 1] = lum(pr, pg, pb)
+                        if pg > pr * 1.08 and pg > pb then green = green + 1 end
+                    end
+                end
+            end
+        end
+    end
+    for x = W / 2 - 20, W / 2 + 20, 2 do
+        for yy = H - 70, H - 50, 2 do
+            local pr, pg, pb = img:getPixel(x, yy)
+            ref[#ref + 1] = lum(pr, pg, pb)
+        end
+    end
+    img:release()
+    return n, green / math.max(1, n), median(tip), median(ref)
 end
 
-local function str(list)
-    return list and table.concat(list, ",") or "nada"
+local function tipCheck(t, WorldRoad, bio, canvas, tag)
+    local n, green, tl, rl = tipOf(WorldRoad, bio, canvas)
+    t:check(("%s: ponta da trilha sem grama por cima (%d px, %.1f%% verde)"):format(tag, n, green * 100),
+        n > 0 and green < 0.06)
+    t:check(("%s: ponta da trilha escura, sem linha clara (luz %.3f, estrada perto %.3f)"):format(tag, tl, rl),
+        n > 0 and tl < rl * 0.8)
 end
 
 local function armAt(WorldRoad, bio, canvas, i, rel)
@@ -50,10 +77,6 @@ local function armAt(WorldRoad, bio, canvas, i, rel)
     frame(WorldRoad, bio, canvas)
     WorldRoad._armProbe = nil
     return p
-end
-
-local function overlap(a, b)
-    return a.x < b.x2 and b.x1 < a.x + a.w and a.y < b.y2 and b.y1 < a.y + a.h
 end
 
 local function pickOf(choices)
@@ -65,21 +88,6 @@ end
 
 local function walkAct(t, WorldRoad, MapManager, act, canvas)
     local map = MapManager.buildActMap(act)
-    WorldRoad.setForkMap(map)
-
-    local bad, total = {}, 0
-    for r = 1, #map.floors do
-        for _, node in ipairs(map.floors[r]) do
-            total = total + 1
-            local got = WorldRoad.nextTypesOf(MapManager.copyNode(node))
-            local want = expectedNext(map, node)
-            if not same(got, want) then
-                bad[#bad + 1] = ("andar %d: %s~=%s"):format(r, str(got), str(want))
-            end
-        end
-    end
-    t:check(("ato %d: placa de cada nó = ligações do mapa (%d nós, %d erradas %s)")
-        :format(act, total, #bad, bad[1] or ""), #bad == 0)
 
     WorldRoad.clearCache()
     WorldRoad.restoreProgress(act, 1)
@@ -103,14 +111,12 @@ local function walkAct(t, WorldRoad, MapManager, act, canvas)
         step(WorldRoad, act, canvas, 45)
         t:check(("%s: encruzilhada abriu com %d opções"):format(tag, #choices), f ~= nil and f.n == #choices)
         if not f then return end
+        tipCheck(t, WorldRoad, act, canvas, tag)
 
         for i = 1, f.n do
             local node = f.nodes[i]
             local name = ("%s opção %d (%s)"):format(tag, i, node.type)
-            local want = expectedNext(map, node)
-            local sg = f._signs and f._signs[i]
-            t:check(("%s: placa %s = mapa %s"):format(name, str(sg and sg.types), str(want)),
-                sg ~= nil and same(sg.types, want))
+            t:check(("%s: sem placa ao lado da opção"):format(name), f._signs == nil and f.next == nil)
             t:eq(("%s: trilha não some depois do marco"):format(name), WorldRoad.forkFarK(f, i, MARK + 6), 1)
             local far = armAt(WorldRoad, act, canvas, i, MARK + 5)
             t:check(("%s: trilha desenhada adiante do marco (%d linhas)"):format(name, far.n), far.n > 0)
@@ -120,14 +126,6 @@ local function walkAct(t, WorldRoad, MapManager, act, canvas)
                 local off = p.n > 0 and ((geo.px < p.xL) or (geo.px > p.xR))
                 t:check(("%s: marco na clareira ao lado da trilha (centro %.0f, trilha %.0f..%.0f)")
                     :format(name, geo.px, p.xL or -1, p.xR or -1), geo.clear ~= 0 and off)
-            end
-            if sg then
-                local hit
-                for j = 1, f.n do
-                    local b = f.markBoxes[j]
-                    if j ~= i and b and overlap(sg, b) then hit = j end
-                end
-                t:check(("%s: placa não cobre a opção vizinha %s"):format(name, tostring(hit or "-")), hit == nil)
             end
         end
 
@@ -146,6 +144,7 @@ local function walkAct(t, WorldRoad, MapManager, act, canvas)
                 lm ~= nil and (lm.clear or 0) ~= 0)
         end
         step(WorldRoad, act, canvas, 45)
+        tipCheck(t, WorldRoad, act, canvas, tag .. " estrada seguindo")
         castleW[fl] = WorldRoad._castleTop and WorldRoad._castleTop.w or 0
         choices = MapManager.choicesFrom(map, fl + 1, chosen or f.nodes[pick])
     end
@@ -156,7 +155,7 @@ local function walkAct(t, WorldRoad, MapManager, act, canvas)
 end
 
 function M.run()
-    local t = TK.new("encruzilhada: nenhuma opção encerra a estrada, placas batem com o mapa, castelo cresce")
+    local t = TK.new("encruzilhada: nenhuma opção encerra a estrada, sem placas, ponta escura sem grama, castelo cresce")
     _G.EventManager = _G.EventManager or require("engine.EventManager")
     _G.Event = _G.Event or require("engine.Event")
     local Rng = require("src.systems.Rng")
@@ -172,7 +171,7 @@ function M.run()
             collectgarbage()
         end
         local ws, ps, grow, full = {}, {}, true, nil
-        for fl = 1, MapManager.FLOORS_PER_ACT - 1 do
+        for fl = 1, MapManager.FLOORS_PER_ACT do
             WorldRoad.restoreProgress(2, fl)
             WorldRoad.setBiome(2)
             frame(WorldRoad, 2, canvas)
@@ -186,10 +185,19 @@ function M.run()
         end
         t:check(("castelo cresce andar a andar até o tamanho cheio (andar 1 %.1f px, cheio no andar %s, andar %d %.1f px)")
             :format(ws[1], tostring(full or "-"), #ws, ws[#ws]), grow)
+        t:eq("castelo só chega ao tamanho cheio no andar do chefe", full, MapManager.FLOORS_PER_ACT)
+        t:check(("castelo começa longe: andar 1 tem %.0f%% da largura cheia"):format(ws[1] / ws[#ws] * 100),
+            ws[1] < ws[#ws] * 0.22)
+        local ratio, rmin, rmax = nil, math.huge, 0
+        for fl = 2, #ws do
+            ratio = ws[fl] / math.max(1, ws[fl - 1])
+            rmin, rmax = math.min(rmin, ratio), math.max(rmax, ratio)
+        end
+        t:check(("castelo aproxima aos poucos: cada andar cresce entre %.2fx e %.2fx"):format(rmin, rmax),
+            rmin > 1.05 and rmax < 1.35)
     end)
     love.timer.getTime = realTime
     WorldRoad._armProbe = nil
-    WorldRoad.setForkMap(nil)
     canvas:release()
     t:truthy("execução sem erro: " .. tostring(err), ok)
     WorldRoad.resetRun()

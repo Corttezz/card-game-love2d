@@ -343,7 +343,6 @@ showMapSelection = function()
     local pending = game.runManager:getPendingNodes()
     run = game.runManager.currentRun
     local WorldRoad = require("src.ui.WorldRoad")
-    WorldRoad.setForkMap(run and run.actMap)
     if GameplayScene.SCENE_MODE == "worldroad"
        and WorldRoad.showFork(pending, onNodeChosen) then
         currentState = "mapSelection"
