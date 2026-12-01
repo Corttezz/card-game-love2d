@@ -56,16 +56,20 @@ local function cell(hs, list, bid, env)
     return e, v, img
 end
 
+local function uOf(hs)
+    return DATA.uMin + hash01(hs * 7.13 + 0.71) * (DATA.uMax - DATA.uMin)
+end
+
 local function lateral(hs, z, t, side, env)
     local half = env.roadHalfK * env.w * (0.30 + 0.70 * (t ^ 1.15))
-    local u = DATA.uMin + hash01(hs * 7.13 + 0.71) * (DATA.uMax - DATA.uMin)
-    return env.g.cx + env.wobble(z, t, env.w) + side * half * u, half
+    return env.g.cx + env.wobble(z, t, env.w) + side * half * uOf(hs), half
 end
 
 local function fill(p, z, side, bid, e, img, v, hs, env)
     local pv = Var.of(hs * 0.913 + 0.37, "clutter", DATA.variation)
     p.z, p.side, p.bid, p.e, p.img, p.v = z, side, bid, e, img, v
     p.variant = bid
+    p.u = uOf(hs)
     p.ph = hs * 1.7
     p.vs = 1 + (pv.scale - 1) * (e.solid and 1 or 0.6)
     p.tr, p.tg, p.tb = pv.tintR, pv.tintG, pv.tintB
@@ -109,6 +113,8 @@ function GroundClutter.collect(out, env)
                         local rel = z - camZ
                         local t = rel >= DATA.relMin and rel <= relMax
                             and (rel >= 0 and g.tOf(rel) or (1 - rel / env.relCrest) ^ env.tPow)
+                        local pk = t and env.postNear and env.postNear(z, side, uOf(hs)) or 0
+                        if pk >= 1 then t = nil end
                         if t then
                             local px, half = lateral(hs, z, t, side, env)
                             n = n + 1
@@ -132,7 +138,7 @@ function GroundClutter.collect(out, env)
                                 local fz = env.forkK and env.forkK(px, rel, t, hw) or 0
                                 local ck = env.castleK and env.castleK(px, t) or 0
                                 p.px, p.py, p.s, p.t, p.rel = px, py, s, t, rel
-                                p.fk = bk * (1 - fz) * (1 - hk) * (1 - ck)
+                                p.fk = bk * (1 - fz) * (1 - hk) * (1 - ck) * (1 - pk)
                                 out[#out + 1] = p
                                 if t >= DATA.tFore and hk == 0 and top <= g.bottomY + 2 then
                                     if side < 0 then st.left = st.left + 1 else st.right = st.right + 1 end
@@ -168,7 +174,8 @@ function GroundClutter.collectBehind(out, env)
                     if img then
                         local z = (ci + hash01(hs * 3.11 + 0.37)) * C
                         local rel = z - camZ
-                        if rel > r0 and rel <= r1 then
+                        local pk = rel > r0 and rel <= r1 and env.postNear and env.postNear(z, side, uOf(hs)) or 0
+                        if rel > r0 and rel <= r1 and pk < 1 then
                             local px = lateral(hs, z, 0, side, env)
                             if math.abs(px - g.cx) < w * 0.26 then
                                 n = n + 1
@@ -180,7 +187,7 @@ function GroundClutter.collectBehind(out, env)
                                 p.em = 1 - (rel - r0) / env.band
                                 local fz = env.forkK and env.forkK(px, rel, 0, img:getWidth() * p.s * 0.5) or 0
                                 local ck = env.castleK and env.castleK(px, 0) or 0
-                                p.fk = bk * (1 - fz) * (1 - ck)
+                                p.fk = bk * (1 - fz) * (1 - ck) * (1 - pk)
                                 out[#out + 1] = p
                             end
                         end

@@ -4111,12 +4111,12 @@ function WorldRoad.forkClearK(a)
     return math.min(1, a * 2.5)
 end
 WorldRoad.FORK_END = { from = 0.4, len = 2.4 }
-WorldRoad.ROAD_TIP = { t = 0.085, dark = 0.62, pow = 1.4, levels = 6 }
+WorldRoad.ROAD_TIP = { t = 0.085, dark = 0.62, pow = 1.4 }
+-- degradê contínuo (#1093): arredondar em degraus deixava faixas visíveis na ponta
 function WorldRoad.roadTipK(t)
     local T = WorldRoad.ROAD_TIP
     if t >= T.t then return 1 end
-    local d = T.dark * (1 - math.max(0, t) / T.t) ^ T.pow
-    return 1 - math.floor(d * T.levels + 0.5) / T.levels
+    return 1 - T.dark * (1 - math.max(0, t) / T.t) ^ T.pow
 end
 WorldRoad._tipSpans = { n = 0, l = {}, r = {}, a = {}, sl = {}, sr = {}, y = {} }
 WorldRoad.FORK_RECEDE = { by = 0.5 }
@@ -4508,6 +4508,23 @@ function LMG.clutterCastleK(px, t)
     local kx = math.min(1, math.max(0, (math.abs(px - ct.cx) - ct.w * 0.5) / (ct.w * 0.24)))
     return (1 - math.min(1, math.max(0, (t - 0.24) / 0.12))) * (1 - kx)
 end
+-- #1093: pedra, toco ou tufo solto não nasce no pé do poste da beira da estrada
+-- (front/back em unidades de z do clutter em relação ao poste, u = afastamento em meias-estradas).
+-- Devolve 0..1: o poste recém-sorteado na borda da crista apaga o clutter em fade, sem estalo.
+WorldRoad.POST_CLEAR = { front = 4.5, back = 3.6, u = 2.7 }
+function LMG.clutterPostNear(z, side, u)
+    local e, C = LMG.cEnv, WorldRoad.POST_CLEAR
+    if u >= C.u then return 0 end
+    local pz, ps, pk = e.postZ, e.postS, e.postK
+    local k = 0
+    for i = 1, e.postN do
+        if ps[i] == side then
+            local dz = z - pz[i]
+            if dz > -C.front and dz < C.back and pk[i] > k then k = pk[i] end
+        end
+    end
+    return k
+end
 function LMG.clutterEnv(g, x, w, camZ)
     local e = LMG.cEnv
     e.g, e.x, e.w, e.camZ = g, x, w, camZ
@@ -4526,6 +4543,20 @@ function LMG.clutterEnv(g, x, w, camZ)
     e.fork = WorldRoad._fork ~= nil
     e.forkK = WorldRoad._fork and LMG.clutterForkK or nil
     e.castleK = WorldRoad._castleTop and LMG.clutterCastleK or nil
+    local pz, ps, pk, pn = e.postZ or {}, e.postS or {}, e.postK or {}, 0
+    -- o pé limpa enquanto o poste sobe pela faixa da crista: por distância, não por tempo,
+    -- para valer igual em qualquer velocidade de viagem
+    local cz, far = WorldRoad._camZ or 0, REL_CREST + EMERGE_BAND
+    for _, p in ipairs(WorldRoad._props) do
+        local d = LuminaireEngine.def(p.bid, p.kind)
+        if d and d.roadside then
+            pn = pn + 1
+            pz[pn], ps[pn] = p.z, p.side
+            pk[pn] = math.min(1, math.max(0, (far - (p.z - cz)) / EMERGE_BAND))
+        end
+    end
+    e.postZ, e.postS, e.postK, e.postN = pz, ps, pk, pn
+    e.postNear = pn > 0 and LMG.clutterPostNear or nil
     local bl = WorldRoad._blend
     e.bidPrev, e.bidK = nil, 1
     if bl and WorldRoad._prevBiomeIndex then
