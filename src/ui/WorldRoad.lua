@@ -1432,7 +1432,8 @@ local LANDMARK_SHADOW_PAD = {
 }
 WorldRoad.LANDMARK_SHADOW_PAD, WorldRoad.LANDMARK_SIZE = LANDMARK_SHADOW_PAD, LANDMARK_SIZE
 local LANDMARK_LIGHT = {
-    landmark_rest  = { color = { 1.00, 0.62, 0.28 }, radiusK = 0.95, intensity = 0.85 },
+    landmark_rest  = { color = { 1.00, 0.62, 0.28 }, radiusK = 0.95, intensity = 0.85,
+                       ground = { radiusK = 1.9, sy = 0.30, k = 1.0 } },
     landmark_elite = { color = { 0.72, 0.38, 1.00 }, radiusK = 0.45, intensity = 0.50 },
     landmark_shop  = { color = { 1.00, 0.72, 0.38 }, radiusK = 0.30, intensity = 0.45 },
     landmark_event = { color = { 0.45, 0.80, 1.00 }, radiusK = 0.30, intensity = 0.45 },
@@ -1665,6 +1666,17 @@ local function submitLandmarkLight(key, px, py, iw, ih, s, rel, seed, alphaK, lm
     })
     LightEngine.submitMicro(fxT, fyT, r * 0.45 * fr,
         L.color, L.intensity * fi * alphaK, rel)
+    local G = L.ground
+    if G then
+        -- poça de luz no chão em volta da fogueira (tronco, pedras e grama recebem o calor)
+        local gxT, gyT = love.graphics.transformPoint(fx, py - ih * s * 0.06)
+        LightEngine.submit({
+            x = gxT, y = gyT, radius = iw * s * G.radiusK * fr, sy = G.sy,
+            color = L.color, intensity = L.intensity * G.k * fi * alphaK,
+            dither = true, ditherAmt = 0.28, levels = 6,
+            seed = sd + 11, z = rel,
+        })
+    end
 end
 
 WorldRoad._hitScene = {}
@@ -2426,6 +2438,20 @@ WorldRoad.CASTLE_LIGHT_Z = 999
 WorldRoad.GATE_SPILL = { minY = 0.75, radiusK = 0.16, sy = 0.30, intensity = 0.30, doorK = 0.6 }
 WorldRoad.HORIZON_Z = 998
 WorldRoad.HORIZON = { rimK = 0.95, steps = { 0.935, 0.955, 0.972, 0.988 }, rimH = 0.003, stepH = 0.012 }
+-- perspectiva aérea: castelo longe desbota para a cor da névoa e volta a ter contraste ao chegar
+WorldRoad.CASTLE_HAZE = { k = 0.40, pow = 1.4 }
+function WorldRoad.castleHazeK(progress)
+    local H = WorldRoad.CASTLE_HAZE
+    return H.k * (1 - math.min(1, math.max(0, progress or 0))) ^ H.pow
+end
+function LMG.flatShader()
+    if LMG._flatSh == nil then
+        local ok, sh = pcall(love.graphics.newShader, "shaders/occluder.glsl")
+        LMG._flatSh = ok and sh or false
+    end
+    return LMG._flatSh
+end
+LMG.hazeC = { 0, 0, 0 }
 function WorldRoad.castleSpillK(progress)
     if WorldRoad._entry then return 1 end
     local c = WorldRoad.CASTLE_SPILL
@@ -2514,9 +2540,27 @@ local function drawCastleOf(g, x, w, camZ, bid, alpha, segBase)
     local spillK = WorldRoad.castleSpillK(progress)
 
     local cc = Scene.Grade.color("castle", 0.35 + 0.65 * progress, LMG.c)
-    love.graphics.setColor(cc[1], cc[2], cc[3], alpha)
+    local hz = WorldRoad.castleHazeK(progress)
+    local fsh = hz > 0.01 and Scene.Grade.isActive() and LMG.flatShader()
+    if not fsh then hz = 0 end
+    love.graphics.setColor(cc[1] * (1 - hz), cc[2] * (1 - hz), cc[3] * (1 - hz), alpha)
     love.graphics.draw(img, math.floor(cx - iw * s / 2),
         math.floor(baseY - ih * s), 0, s, s)
+    if fsh then
+        local fr, fg, fb = Scene.Grade.fogRaw()
+        local hc = LMG.hazeC
+        hc[1], hc[2], hc[3] = fr * hz * alpha, fg * hz * alpha, fb * hz * alpha
+        local bm, am = love.graphics.getBlendMode()
+        local prev = love.graphics.getShader()
+        love.graphics.setBlendMode("add", "alphamultiply")
+        love.graphics.setShader(fsh)
+        fsh:send("flatColor", hc)
+        love.graphics.setColor(1, 1, 1, 1)
+        love.graphics.draw(img, math.floor(cx - iw * s / 2),
+            math.floor(baseY - ih * s), 0, s, s)
+        love.graphics.setShader(prev)
+        love.graphics.setBlendMode(bm, am)
+    end
     if alpha >= 1 and lmc and lmc.lowFog and progress > 0.55 then
         WeatherEngine.drawLowFog(cx - iw * s * 0.6, baseY - ih * s * 0.12, iw * s * 1.2,
             ih * s * 0.12 + 4, Scene.Grade.cfg("lowFog"), (progress - 0.55) / 0.45 * 0.8)

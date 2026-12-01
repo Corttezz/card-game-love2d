@@ -26,6 +26,10 @@ function M.run()
     local W, H = 1280, 720
     local restore = patchDims(W, H)
     local cv = love.graphics.newCanvas(W, H)
+    -- a ponta escura da estrada na curva do mundo e proposital (#1073, test_fork_clearing cobre);
+    -- aqui so interessa faixa criada pela luz do castelo
+    local tipDark = WorldRoad.ROAD_TIP.dark
+    WorldRoad.ROAD_TIP.dark = 0
     local ok, err = pcall(function()
         t:eq("sem luz do castelo no chao antes da chegada", WorldRoad.castleSpillK(0.59), 0)
         t:eq("luz inteira no andar do chefe", WorldRoad.castleSpillK(0.875), 1)
@@ -72,6 +76,7 @@ function M.run()
             collectgarbage()
         end
     end)
+    WorldRoad.ROAD_TIP.dark = tipDark
     cv:release()
     restore()
     restoreT()
