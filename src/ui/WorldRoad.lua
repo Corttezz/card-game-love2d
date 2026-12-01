@@ -4053,10 +4053,11 @@ function WorldRoad.roadWidthK(z, side)
     local sd = side < 0 and 11.3 or 29.7
     local VN = WorldRoad.valueNoise
     local k = (VN(z * S.wanderF, sd) * 0.65 + VN(z * S.wanderF * 2.3, sd + 5.1) * 0.35 - 0.5) * 2 * S.wander
+    -- sem if: math.max vira instrução sem desvio e o JIT consegue compilar o laço da franja
     local nb = VN(z * S.bayF, sd + 17.9)
-    if nb > S.bayT then k = k + (nb - S.bayT) / (1 - S.bayT) * S.bay end
+    k = k + math.max(0, nb - S.bayT) / (1 - S.bayT) * S.bay
     local nn = VN(z * S.bayF * 1.3, sd + 41.3)
-    if nn < S.narrowT then k = k - (S.narrowT - nn) / S.narrowT * S.narrow end
+    k = k - math.max(0, S.narrowT - nn) / S.narrowT * S.narrow
     return math.min(0.12, k)
 end
 
