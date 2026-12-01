@@ -362,24 +362,43 @@ local function hash01(n)
     return (math.sin(n * 127.1 + 311.7) * 43758.5453) % 1
 end
 
+-- campos opcionais da brasa: spread (largura da chama onde nasce, fração de sh), drift (deriva
+-- lateral que cresce com a subida), hot/cool (nasce mais clara e apaga avermelhada), lift/rise
+-- (onde nasce acima da âncora e quanto sobe, frações de sh: a brasa precisa sair da chama para aparecer)
+local function emberColor(em, life)
+    local c, hot, cool = em.color, em.hot, em.cool
+    if not hot then return c[1], c[2], c[3] end
+    if life < 0.35 then
+        local k = life / 0.35
+        return hot[1] + (c[1] - hot[1]) * k, hot[2] + (c[2] - hot[2]) * k, hot[3] + (c[3] - hot[3]) * k
+    end
+    local k = (life - 0.35) / 0.65
+    return c[1] + (cool[1] - c[1]) * k, c[2] + (cool[2] - c[2]) * k, c[3] + (cool[3] - c[3]) * k
+end
+
 function LuminaireEngine.drawEmbersSpec(em, fx, fy, sh, seed)
     if not em or sh < 14 then return end
     local time = love.timer.getTime()
-    local c = em.color
-    for i = 1, em.count do
+    local n = em.count
+    if em.spread and _G.gameSettings and _G.gameSettings.lightMode then n = math.ceil(n / 2) end
+    local spread, drift = (em.spread or 0) * sh, (em.drift or 0) * sh
+    for i = 1, n do
         local h1 = hash01(seed * 7.13 + i * 13.7)
         local h2 = hash01(seed * 3.71 + i * 29.3)
+        local h3 = em.spread and hash01(seed * 5.17 + i * 41.9) or 0.5
         local cycle = 1.1 + h1 * 0.9
         local life = (time / cycle + h2) % 1
-        local rise = life * sh * 0.55
+        local rise = (em.lift or 0) * sh + life * sh * (em.rise or 0.55) * (em.spread and (0.75 + 0.5 * h3) or 1)
         local wob = math.sin(time * 2.2 + h1 * 6.28 + life * 5.0)
             * sh * 0.05
+        local dx = (h3 - 0.5) * 2 * spread + drift * life * life * (0.4 + h1)
         local aK = (1 - life) * (1 - life) * math.min(1, life * 6)
         if aK > 0.05 then
             local sz = math.max(1, math.floor(sh * 0.03 * (1 - life * 0.5)))
-            love.graphics.setColor(c[1], c[2], c[3], aK)
+            local r, g, b = emberColor(em, life)
+            love.graphics.setColor(r, g, b, aK)
             love.graphics.rectangle("fill",
-                math.floor(fx + wob), math.floor(fy - rise), sz, sz)
+                math.floor(fx + dx + wob), math.floor(fy - rise), sz, sz)
         end
     end
     love.graphics.setColor(1, 1, 1, 1)

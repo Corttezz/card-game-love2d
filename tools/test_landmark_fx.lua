@@ -42,6 +42,35 @@ function M.run()
         LuminaireEngine.drawEmbers("abyss", "brazier", 100, 100, 40, 1)
         LuminaireEngine.drawEmbersSpec = realSpec
         t:eq("drawEmbers delega em drawEmbersSpec", calls, 1)
+
+        -- brasas da fogueira: nascem espalhadas na chama, esfriam ao subir e o modo leve corta pela metade
+        local em = WorldRoad.EMBERS
+        local xs, cols, nN = {}, {}, 0
+        local realColor = love.graphics.setColor
+        local cr, cg = 0, 0
+        love.graphics.setColor = function(r, g, ...) cr, cg = r, g; return realColor(r, g, ...) end
+        love.graphics.rectangle = function(_, x)
+            nN = nN + 1
+            xs[#xs + 1] = x
+            cols[#cols + 1] = cg / math.max(0.01, cr)
+        end
+        LuminaireEngine.drawEmbersSpec(em, 300, 300, 120, 7)
+        local nNormal = nN
+        nN = 0
+        _G.gameSettings.lightMode = true
+        LuminaireEngine.drawEmbersSpec(em, 300, 300, 120, 7)
+        _G.gameSettings.lightMode = nil
+        love.graphics.rectangle = realRect
+        love.graphics.setColor = realColor
+        local x0, x1, g0, g1 = math.huge, -math.huge, math.huge, -math.huge
+        for i = 1, nNormal do
+            x0, x1 = math.min(x0, xs[i]), math.max(x1, xs[i])
+            g0, g1 = math.min(g0, cols[i]), math.max(g1, cols[i])
+        end
+        t:truthy(("brasas da fogueira: %d acesas (de %d)"):format(nNormal, em.count), nNormal >= 3)
+        t:truthy(("brasas espalhadas na largura da chama (%.0f px)"):format(x1 - x0), x1 - x0 >= 6)
+        t:truthy(("brasas mudam de cor ao subir (verde/vermelho %.2f..%.2f)"):format(g0, g1), g1 - g0 > 0.05)
+        t:truthy(("modo leve: no máximo metade das brasas (%d)"):format(nN), nN <= math.ceil(em.count / 2))
     end
 
     do

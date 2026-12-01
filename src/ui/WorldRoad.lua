@@ -1571,7 +1571,9 @@ LMG.fc = {}
 LMG.pvCopy = { windPhase = 0, canopy = 0, trunk = 0 }
 LMG.tint4 = { 1, 1, 1, 1 }
 LMG.LIGHT_SHOP_GLOW = { 1.00, 0.72, 0.38 }
-LMG.EMBERS = { color = { 1.00, 0.62, 0.22 }, count = 3 }
+LMG.EMBERS = { color = { 1.00, 0.62, 0.22 }, count = 8, spread = 0.07, drift = 0.06, lift = 0.30, rise = 0.80,
+    hot = { 1.00, 0.92, 0.62 }, cool = { 0.70, 0.20, 0.08 } }
+WorldRoad.EMBERS = LMG.EMBERS
 LMG.SELF_LIGHT = { 1.00, 0.90, 0.74 }
 LMG.SHADE = { 0.42, 0.42, 0.50 }
 LMG.PASS_FADE = { 0.88, 1.08 }
