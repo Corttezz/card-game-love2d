@@ -85,7 +85,8 @@ local lastCtx = nil
 local windP = GrassField.PRESETS.fields
 local camZ0 = 0
 local veilRel = 0
-WeatherEngine.VEIL_K = 0.25
+-- perspectiva aérea no chão: longe puxa mais para a cor da névoa; o escurecimento (groundFar) continua
+WeatherEngine.VEIL_K = 0.5
 local function veilAlphaAt(t) return SceneGrade.fogAlpha(t) * WeatherEngine.VEIL_K end
 WeatherEngine._veilAlphaAt = veilAlphaAt
 

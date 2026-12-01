@@ -28,6 +28,15 @@ function M.run(arg)
     local EnemyRenderer = require("src.ui.EnemyRenderer")
     local ShadowEngine = require("engine.ShadowEngine")
     local biomes = require("src.data.biomes")
+    -- variantes A/B do véu de profundidade (REAL_VEIL = força, REAL_GFAR = escurecimento do chão longe)
+    local WeatherEngine = require("engine.WeatherEngine")
+    local SceneGrade = require("engine.SceneGrade")
+    local veilWas, groundWas = WeatherEngine.VEIL_K, SceneGrade.ground
+    if os.getenv("REAL_VEIL") then WeatherEngine.VEIL_K = tonumber(os.getenv("REAL_VEIL")) end
+    if os.getenv("REAL_GFAR") then
+        local gf = tonumber(os.getenv("REAL_GFAR"))
+        SceneGrade.ground = function() local _, gr = groundWas(); return gf, gr end
+    end
     local realTime = love.timer.getTime
     love.timer.getTime = function() return 100 end
     local dir = "realismo_atos/" .. label
@@ -120,6 +129,7 @@ function M.run(arg)
     cv:release()
     restore()
     love.timer.getTime = realTime
+    WeatherEngine.VEIL_K, SceneGrade.ground = veilWas, groundWas
     print("[ok] " .. love.filesystem.getSaveDirectory() .. "/" .. dir)
     return true
 end
