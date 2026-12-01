@@ -33,6 +33,7 @@ return {
         crt_low = "Bajo",
         crt_normal = "Normal",
         lighting  = "Iluminación",
+        light_mode = "Modo ligero",
         screenshake = "Vibración",
         language    = "Idioma",
         on          = "ON",

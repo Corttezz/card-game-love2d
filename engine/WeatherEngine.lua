@@ -94,6 +94,10 @@ WeatherEngine.disabled = false
 WeatherEngine.ffMute = 0
 WeatherEngine.stats = { particles = 0, quads = 0, flushes = 0, veilBands = 0, lowFogBands = 0 }
 
+-- modo leve (PC fraco): metade das partículas de clima
+function WeatherEngine.liteK()
+    return (_G.gameSettings and _G.gameSettings.lightMode) and 0.5 or 1
+end
 local function reduced()
     return (_G.gameSettings and _G.gameSettings.reducedMotion) or false
 end
@@ -269,11 +273,12 @@ function WeatherEngine.update(dt, ctx)
     end
 
     local I = cur and intensityOf(cur) or 0
-    local want = cur and floor(cur.count * I * (rm and 0.35 or 1) + 0.5) or 0
+    local lk = WeatherEngine.liteK()
+    local want = cur and floor(cur.count * I * (rm and 0.35 or 1) * lk + 0.5) or 0
     local wantRise = (cur and cur.rise) and floor(cur.rise.count * (0.4 + 0.6 * I)
-        * (rm and 0.35 or 1)) or 0
+        * (rm and 0.35 or 1) * lk) or 0
     local wantFF = (cur and cur.ff) and floor(cur.ff.count * night
-        * (rm and 0.5 or 1) + 0.5) or 0
+        * (rm and 0.5 or 1) * lk + 0.5) or 0
 
     if geo then
         local relCrest = geo.relCrest

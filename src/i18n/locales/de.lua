@@ -33,6 +33,7 @@ return {
         crt_low = "Niedrig",
         crt_normal = "Normal",
         lighting  = "Beleuchtung",
+        light_mode = "Leichter Modus",
         screenshake = "Bildschirmwackeln",
         language    = "Sprache",
         on          = "AN",

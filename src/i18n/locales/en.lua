@@ -33,6 +33,7 @@ return {
         crt_low = "Low",
         crt_normal = "Normal",
         lighting  = "Lighting",
+        light_mode = "Light mode",
         screenshake = "Screen shake",
         reduced_motion = "Reduced motion",
         act_intros = "Act intro scenes",

@@ -37,6 +37,11 @@ function M.run(arg)
         local gf = tonumber(os.getenv("REAL_GFAR"))
         SceneGrade.ground = function() local _, gr = groundWas(); return gf, gr end
     end
+    -- REAL_LITE=1: modo leve (PC fraco) ligado, para comparar com o normal
+    local gsWas = _G.gameSettings
+    if os.getenv("REAL_LITE") == "1" then
+        _G.gameSettings = setmetatable({ lightMode = true }, { __index = gsWas })
+    end
     local realTime = love.timer.getTime
     love.timer.getTime = function() return 100 end
     local dir = "realismo_atos/" .. label
@@ -130,6 +135,7 @@ function M.run(arg)
     restore()
     love.timer.getTime = realTime
     WeatherEngine.VEIL_K, SceneGrade.ground = veilWas, groundWas
+    _G.gameSettings = gsWas
     print("[ok] " .. love.filesystem.getSaveDirectory() .. "/" .. dir)
     return true
 end

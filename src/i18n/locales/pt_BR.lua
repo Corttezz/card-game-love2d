@@ -33,6 +33,7 @@ return {
         crt_low = "Baixo",
         crt_normal = "Normal",
         lighting  = "Iluminação",
+        light_mode = "Modo leve",
         screenshake = "Tremor de tela",
         reduced_motion  = "Movimento reduzido",
         act_intros = "Cenas de abertura de ato",

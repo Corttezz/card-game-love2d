@@ -453,7 +453,7 @@ local function emit(x, y, sx, sy, ox, oy, qw, qh, q, R, G, B,
     p.w1, p.w2, p.w3, p.w4 = w1, w2, w3, w4
 end
 
-local KEY_N = 22
+local KEY_N = 23
 local keyNow, keyPrev = {}, {}
 local function fillKey(k, ctx)
     local g, c = ctx.geom, ctx.colors
@@ -467,12 +467,20 @@ local function fillKey(k, ctx)
     k[20] = ctx.forkSig or 0
     k[21] = ctx.roadCenters and 1 or 0
     k[22] = GF_DEBUG and 1 or 0
+    k[23] = GrassField.lite() and 1 or 0
 end
 local function sameKey()
     for i = 1, KEY_N do
         if keyNow[i] ~= keyPrev[i] then return false end
     end
     return true
+end
+
+-- modo leve (PC fraco): menos tufos por fileira (mais largos, cobrem o mesmo chão),
+-- menos preenchimento na beira, franja da estrada pela metade e, ao longe, fileiras mais espaçadas
+GrassField.LITE = { nk = 56, fill = 2, fringe = 0.5, rowGap = 0.44, rowNK = 96 }
+function GrassField.lite()
+    return (_G.gameSettings and _G.gameSettings.lightMode) and true or false
 end
 
 local Z_CELL = 0.26
@@ -579,7 +587,13 @@ function GrassField.draw(ctx)
     local last = math.floor(
         (camZ + math.min(ctx.relCrest - 0.05, relTo)) / Z_CELL)
 
-    local NK = 96
+    local lite = GrassField.lite()
+    local NK = lite and GrassField.LITE.nk or 96
+    local rowGap = lite and GrassField.LITE.rowGap or 0.22
+    if NK ~= GrassField.LITE.rowNK then
+        GrassField.LITE.rowNK = NK
+        for kci in pairs(rowCache) do rowCache[kci] = nil end
+    end
     for ci = last, first, -1 do
         local z = ci * Z_CELL
         local rel = z - camZ
@@ -592,7 +606,7 @@ function GrassField.draw(ctx)
                 local t2 = g.tOf(rel - Z_CELL)
                 local dy = t2 and (g.latY(0, t2) - g.latY(0, t)) or ch
                 local M = 1
-                while dy * M < ch * 0.22 and M < 64 do M = M * 2 end
+                while dy * M < ch * rowGap and M < 64 do M = M * 2 end
                 if GF_DEBUG then
                     Debug.log(string.format(
                         "ci=%d rel=%.2f t=%.4f dy=%.2f ch=%.2f M=%d draw=%s",
@@ -712,7 +726,7 @@ function GrassField.draw(ctx)
                         if onField and (nearEdge or narrow) then
                             local fr, fg, fb = clumpColor(e, P, cDark, cMid, cLight)
                             lastKey = -1
-                            local nF = FILL.n
+                            local nF = lite and GrassField.LITE.fill or FILL.n
                             for j = 0, nF - 1 do
                                 local hj = hash(ci * 29 + j * 7, k * 13 + 3)
                                 local hz = hash(ci * 31 + j * 5, k * 19 + 7)
@@ -883,7 +897,7 @@ function GrassField.draw(ctx)
         local fz0 = math.floor((camZ + math.max(0.05, relFrom)) / FR.cell)
         local fz1 = math.floor((camZ + math.min(ctx.relCrest - 0.05, relTo)) / FR.cell)
         local dens = FR.perPx * math.min(1, 0.45 + (P.density or 1) * 0.6)
-            * (0.5 + 0.5 * (P.carpet or 1))
+            * (0.5 + 0.5 * (P.carpet or 1)) * (lite and GrassField.LITE.fringe or 1)
         for fi = fz0, fz1 do
             local ta = g.tOf(fi * FR.cell - camZ)
             local tb = g.tOf((fi + 1) * FR.cell - camZ)

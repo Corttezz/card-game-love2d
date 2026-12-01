@@ -30,6 +30,7 @@ local DEFAULT_SETTINGS = {
     screenshake   = 1.0,
     reducedMotion = false,
     lighting      = true,
+    lightMode     = false,
     vsync         = true,
     combatSpeed   = 1,
     uiScale       = 1,

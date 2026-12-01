@@ -307,7 +307,7 @@ function M.run()
             "pause.hint", "pause.hint_confirm",
             "settings.tab_audio", "settings.tab_video", "settings.tab_game",
             "settings.vsync", "settings.combat_speed", "settings.back", "settings.hint",
-            "settings.mute_unfocused",
+            "settings.mute_unfocused", "settings.light_mode",
         }
         for _, loc in ipairs({ "pt_BR", "en", "es", "fr", "de" }) do
             local chunk = love.filesystem.load("src/i18n/locales/" .. loc .. ".lua")

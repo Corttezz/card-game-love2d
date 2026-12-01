@@ -30,7 +30,7 @@ local ARROW_W   = 28
 
 local U = 1
 local function S(v) return math.floor(v * U + 0.5) end
-local MAX_ROWS  = 6
+local MIN_ROWS  = 6
 
 local LANG_BADGE = { pt_BR = "PT", en = "EN", es = "ES", fr = "FR", de = "DE" }
 
@@ -212,6 +212,9 @@ function SettingsMenu:_tabs()
             toggle("lighting", "settings.lighting",
                 function() return gs().lighting ~= false end,
                 function(v) gs().lighting = v end),
+            toggle("light_mode", "settings.light_mode",
+                function() return gs().lightMode and true or false end,
+                function(v) gs().lightMode = v end),
             toggle("act_intros", "settings.act_intros",
                 function() return gs().actIntros ~= false end,
                 function(v) gs().actIntros = v end),
@@ -308,6 +311,9 @@ end
 function SettingsMenu:rebuild()
     self.tabs = self:_tabs()
     if self.tab > #self.tabs then self.tab = 1 end
+    -- altura fixa entre abas: a maior aba manda (no mínimo 6 linhas)
+    local MAX_ROWS = MIN_ROWS
+    for _, tb in ipairs(self.tabs) do MAX_ROWS = math.max(MAX_ROWS, #tb.rows) end
 
     local sw, sh = love.graphics.getWidth(), love.graphics.getHeight()
     U = 1
@@ -322,6 +328,11 @@ function SettingsMenu:rebuild()
             + ZONE_GAP + BACK_H + PAD
     end
     while total(rowH) > sh - 24 and rowH > 30 do rowH = rowH - 2 end
+    -- janela muito baixa: aperta o vão entre linhas e deixa a linha descer até 26
+    if total(rowH) > sh - 24 then
+        ROW_GAP = math.min(ROW_GAP, 2)
+        while total(rowH) > sh - 24 and rowH > 26 do rowH = rowH - 2 end
+    end
     local ph = math.min(total(rowH), sh - 16)
     local px = math.floor((sw - pw) / 2)
     local py = math.floor((sh - ph) / 2)
@@ -444,6 +455,7 @@ function SettingsMenu:_persist()
         crtShader     = CRTShader.isEnabled(),
         crtLevel      = CRTShader.getLevel(),
         lighting      = g.lighting ~= false,
+        lightMode     = g.lightMode and true or false,
         reducedMotion = g.reducedMotion and true or false,
         screenshake   = g.screenshake or 1.0,
         combatSpeed   = tonumber(g.combatSpeed) or 1,
