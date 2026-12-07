@@ -664,3 +664,80 @@ prensa), que o piloto converte melhor do que a 3ª vaga de coringa. A regra
 "se cair mais de 8 pontos, subir para 0,65" não disparou: a chance fica em
 0,5. Relatórios em `reports/balance/joker_slot_chance` e
 `reports/balance/joker_slot_control` da worktree agent-aa28a148b0b6b979b.
+
+## Bateria #1467 (07/Dez/2026): o jogo de hoje caiu muito abaixo da banda
+
+HEAD `047ef254` (main = origin/main, 0.9.3), selo 0, seeds 720000+ (as
+mesmas da baseline de 13/Out), oferta do dia ligada (padrão). Já mede o #509
+(coringas em bola de neve, contras de arquétipo, Selos 11–15, Cristal com preço
+crescente), o mapa de 12 andares, a Donzela no A6 e as mudanças de 01/12.
+
+- `python tools/balance.py --runs 60 --classes all --pilots expert_full --seeds 720000 --procs 10 --label b1467-full` (180 runs, 32 min)
+- `python tools/balance.py --runs 60 --classes all --pilots average,expert_fast --seeds 720000 --procs 10 --label b1467-fast` (360 runs, 1 min)
+
+Relatórios em `reports/balance/b1467-full`, `b1467-fast` (+ `analise.md` com
+chefes, mortes e cartas/coringas das vitórias) e `b1467-anom` (diagnóstico das
+anomalias).
+
+| expert_full (60/classe) | 13/Out (head-sustain-fog-full, 30/classe) | 17/Out (bancada sorteada) | **07/Dez** | IC 95% | dif. vs 13/Out |
+|---|---|---|---|---|---|
+| guerreiro | 60% | 50% | **30%** (18/60) | 20–43 | −30 pp |
+| mago | 80% | 53% | **25%** (15/60) | 16–37 | −55 pp |
+| ladino | 83% | 63% | **20%** (12/60) | 12–32 | −63 pp |
+| média | 74% | 56% | **25%** (45/180) | 19–32 | −49 pp |
+
+Pilotos rápidos: average G 2% · M 0% · L 2% (média 1% [0–4], era 11% em
+13/Out; banda 12–25%); expert_fast G 8% · M 0% · L 2% (média 3% [2–7]; banda
+30–50%). Todas as classes e todos os pilotos estão ABAIXO da banda; nenhuma acima.
+
+**Onde morre (expert_full):** A1 3% · A2 19% · A3 24% · A4 10% · A5 9% · A6 10%
+das runs (13/Out: quase tudo no A5–A6). Elite 77 das 135 mortes (57%), chefe 40
+(30%), mini 11, luta comum 7. Batalhas por run 30,5 (era 26,5, +15% com o mapa
+de 12 andares); duração estimada 79 min por run e 131 min por vitória (alvo
+40–75).
+- guerreiro × Tirano do Abismo (A3): 20 mortes em 43 que chegaram (47%). O
+  contra dele é `strength_tax` (min 4): no fim de cada turno rouba metade da
+  Força do jogador. É o muro do guerreiro (A3 = 31 das 42 mortes dele).
+- mago no A2: 16 mortes (storm_griffin 7/46, spectral_knight 6, rune_golem 3)
+  e Rei Carniça no A1 (5/60).
+- ladino espalhado: tower_lich 6/52 (contra `card_flood` a partir da 7ª
+  carta), A4–A6 elites (glacier_knight 5, blood_duke 5, dullahan 4), Colosso 4/25.
+- pilotos rápidos: Rei Carniça (A1) matou 71 das 321 runs que chegaram nele
+  (22%), quase só mago e ladino.
+
+**O que aparece nas vitórias:** coringas Senhor Vampiro (joker_003, 64% de
+vitória em 22 runs, +39 pp; ladino 58% das vitórias × 10% das derrotas),
+Chapéu do Bufão (joker_005, 56% em 16), Deus do Abismo (joker_001, 5/6) e
+Coração do Tirano (4/7). Bancada de coringa comprada: 9 de 10 runs venceram
+(+65 pp), mas o piloto quase não compra. Coroa da Carniça é pega em 71% das
+ofertas e não muda nada (−2 pp); os coringas-contra (Lanterna, Braseiro, Fraco,
+Pedra de afiar) saem em 0–2% das ofertas. Cartas: ladino Tempestade de Aço
+(92% das vitórias × 40% das derrotas) e Sósia (92 × 56); guerreiro Provocar
+(72 × 29); mago Tempestade Primordial e Meteoro (53 × 24). Forja: 6+ forjas
+49% de vitória × 0–12% com menos (confundido com sobrevivência).
+
+**Ressalvas de medição:** (1) as 119.670 "anomalias" do piloto são todas
+"cartas sumiram/apareceram" do LADINO: falso positivo da checagem de pool
+(`tools/autoplay.lua` ~1041), que não conta a cópia criada em batalha por
+`copy_to_discard`/Espelho de Forja (#509/#533); mago e guerreiro 0. Não muda o
+resultado. (2) O piloto não conhece `ArchetypeCounters` (nenhuma referência
+em tools/): não segura a Força abaixo de 4 contra o Tirano nem para na 6ª
+carta contra o Lich. Parte da queda pode ser do bot (lição de Jul/2026:
+corrigir o bot antes de nerfar o jogo).
+
+**Ajustes propostos (NADA aplicado, decisão do dono):**
+1. Medição primeiro: ensinar o piloto a ler os contras (strength_tax,
+   card_flood, magnet, copy_exile) e contar cópias de batalha no pool; rodar
+   de novo 60/classe. Só então mexer nos números abaixo.
+2. Tirano × guerreiro: `strength_tax` min 4 → 6 e roubo de 1/2 → 1/3 (ou uma
+   vez por luta).
+3. Elites do A2–A3 (41 mortes) e blood_duke no A6 (11): sweep de
+   `BALANCE_ENEMY_POWER_ACT` só em elite, mirando vida ×0,85–0,9 no A2–A3.
+4. tower_lich: `card_flood` from 7 → 9 (o padrão do código é 9).
+5. Rei Carniça (A1): contra só a partir do A2 ou vida −10%, para o average
+   morrer no A2–A4 como diz a banda, e não no 1º chefe.
+6. Duração: 12 andares deram +15% de batalhas e vitória estimada em 131 min;
+   cortar 1–2 lutas comuns por ato ou subir a cura entre atos.
+7. Coringas: Coroa da Carniça e os coringas-contra precisam de motivo para
+   serem pegos; Senhor Vampiro e a bancada são os mais fortes, não mexer
+   antes do item 1.
