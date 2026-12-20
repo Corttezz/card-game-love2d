@@ -1,0 +1,19 @@
+"AppBuild"
+{
+	// Runemoire, app 5930360. Caminhos relativos a ESTE arquivo.
+	// Conteudo gerado por: python tools/build_release.py --bytecode
+	// Sem credenciais aqui: o login e feito no steamcmd, nunca neste arquivo.
+	"AppID"        "5930360"
+	"Desc"         "Runemoire 0.9.3 Windows"
+	"BuildOutput"  "../build/steam/output/"
+	"ContentRoot"  "../build/steam/windows/content/"
+	// Vazio = nao publica sozinho. Publique pela pagina de Builds.
+	"SetLive"      ""
+	// "1" = so simula (lista arquivos), nao envia. Troque para "0" no envio real.
+	"Preview"      "1"
+
+	"Depots"
+	{
+		"5930361" "depot_build_5930361.vdf"
+	}
+}

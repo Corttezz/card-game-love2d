@@ -296,6 +296,8 @@ return {
     },
 
     achievements = {
+        -- GERADO por tools/achievement_text.py (texto-fonte dos 5
+        -- idiomas e do painel da Steam). Edite la, nao aqui.
         list = {
             primeiro_chefe = { name = "Coroa Partida", desc = "Derrote seu primeiro chefe." },
             capitulo_final = { name = "O Terceiro Capítulo", desc = "Derrote o chefe do Ato 3." },
@@ -331,9 +333,9 @@ return {
             ciclo_5 = { name = "Cinco Voltas", desc = "Feche o ciclo 5 do Sem Fim." },
             ciclo_10 = { name = "Ouroboros", desc = "Feche o ciclo 10 do Sem Fim." },
             primeiro_selo = { name = "Lacre Rompido", desc = "Vença uma corrida com um Selo do Grimório." },
-            selo_max_guerreiro = { name = "Último Selo: Guerreiro", desc = "Vença com o Guerreiro no Selo 10." },
-            selo_max_mago = { name = "Último Selo: Mago", desc = "Vença com o Mago no Selo 10." },
-            selo_max_ladino = { name = "Último Selo: Ladino", desc = "Vença com o Ladino no Selo 10." },
+            selo_max_guerreiro = { name = "Último Selo: Guerreiro", desc = "Vença com o Guerreiro no Selo 15." },
+            selo_max_mago = { name = "Último Selo: Mago", desc = "Vença com o Mago no Selo 15." },
+            selo_max_ladino = { name = "Último Selo: Ladino", desc = "Vença com o Ladino no Selo 15." },
         },
         hint = "ESC fecha | setas ou clique escolhem",
         secret_name = "???",

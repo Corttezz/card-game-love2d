@@ -310,6 +310,33 @@ def community_icon():
     base.alpha_composite(src)
     return base.convert("RGB").resize((184, 184), Image.LANCZOS)
 
+# (arquivo final, args do love, env extra, arquivo gerado no save dir)
+# TOOL_WINDOW abre a janela de captura em 1920x1080 antes do tool;
+# TOOL_LOCALE / *_LOCALE escolhem o idioma ({loc}).
+SHOTS = [
+    ("01_menu", ["screenshot_menu_v2"], {}, "menu_v2_osd.png"),
+    ("02_class_select", ["screenshot_class_select"],
+     {"CS_SIZES": "1920x1080"}, "class_select_1920x1080_pick.png"),
+    ("03_road_battle", ["test_one", "screenshot_damage_preview"],
+     {"PREVIEW_W": "1920", "PREVIEW_H": "1080", "PREVIEW_LOCALE": "{loc}"},
+     "dmgprev_1920x1080_{loc}_sel3.png"),
+    ("04_boss_room", ["screenshot_enemy_scene", "3_boss"],
+     {"ENEMY_SCENE_VIRTUAL": "1920x1080", "ENEMY_SCENE_CLEAN": "1",
+      "ENEMY_SCENE_INTENT": "kind=strong,perHit=24,hits=1", "TOOL_WINDOW": ""},
+     "enemy_scene_3_boss_intent_strong_1920x1080.png"),
+    ("05_shop", ["screenshot_shop"], {"SHOP_LOCALE": "{loc}"},
+     "shop_1_repouso.png"),
+    ("06_road_fork", ["screenshot_worldroad", "b1_forkhover"],
+     {"STORE_NOTOPBAR": "1"}, "worldroad_screenshot.png"),
+    ("07_act_map", ["test_one", "shot_act_map_509"], {},
+     "act_map_509/ato1_andar1_mapa.png"),
+    ("08_collection", ["screenshot_collection", "warrior_bash"],
+     {"STORE_REVEAL": "1"}, "collection_grid.png"),
+    ("09_victory", ["test_one", "screenshot_end_screens", "{loc}"], {},
+     "end_victory_{loc}_1920x1080.png"),
+]
+
+
 def shots(locales=("en", "pt_BR")):
     for loc in locales:
         dest = os.path.join(OUT, "screenshots", loc)

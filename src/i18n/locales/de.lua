@@ -284,6 +284,8 @@ return {
     },
 
     achievements = {
+        -- GERADO por tools/achievement_text.py (texto-fonte dos 5
+        -- idiomas e do painel da Steam). Edite la, nao aqui.
         list = {
             primeiro_chefe = { name = "Zerbrochene Krone", desc = "Besiege deinen ersten Boss." },
             capitulo_final = { name = "Das Dritte Kapitel", desc = "Besiege den Boss von Akt 3." },
@@ -319,9 +321,9 @@ return {
             ciclo_5 = { name = "Fünf Runden", desc = "Schließe Zyklus 5 des Endlosmodus ab." },
             ciclo_10 = { name = "Ouroboros", desc = "Schließe Zyklus 10 des Endlosmodus ab." },
             primeiro_selo = { name = "Gebrochenes Siegel", desc = "Gewinne einen Lauf mit einem Grimoire-Siegel." },
-            selo_max_guerreiro = { name = "Letztes Siegel: Krieger", desc = "Gewinne mit dem Krieger auf Siegel 10." },
-            selo_max_mago = { name = "Letztes Siegel: Magier", desc = "Gewinne mit dem Magier auf Siegel 10." },
-            selo_max_ladino = { name = "Letztes Siegel: Schurke", desc = "Gewinne mit dem Schurken auf Siegel 10." },
+            selo_max_guerreiro = { name = "Letztes Siegel: Krieger", desc = "Gewinne mit dem Krieger auf Siegel 15." },
+            selo_max_mago = { name = "Letztes Siegel: Magier", desc = "Gewinne mit dem Magier auf Siegel 15." },
+            selo_max_ladino = { name = "Letztes Siegel: Schurke", desc = "Gewinne mit dem Schurken auf Siegel 15." },
         },
         hint = "ESC schließt | Pfeile oder Klick wählen",
         secret_name = "???",

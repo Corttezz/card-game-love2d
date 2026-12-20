@@ -284,6 +284,8 @@ return {
     },
 
     achievements = {
+        -- GERADO por tools/achievement_text.py (texto-fonte dos 5
+        -- idiomas e do painel da Steam). Edite la, nao aqui.
         list = {
             primeiro_chefe = { name = "Couronne Brisée", desc = "Vainquez votre premier boss." },
             capitulo_final = { name = "Le Troisième Chapitre", desc = "Vainquez le boss de l'Acte 3." },
@@ -319,9 +321,9 @@ return {
             ciclo_5 = { name = "Cinq Tours", desc = "Bouclez le cycle 5 du mode infini." },
             ciclo_10 = { name = "Ouroboros", desc = "Bouclez le cycle 10 du mode infini." },
             primeiro_selo = { name = "Sceau Brisé", desc = "Gagnez une partie avec un Sceau du Grimoire." },
-            selo_max_guerreiro = { name = "Dernier Sceau : Guerrier", desc = "Gagnez avec le Guerrier au Sceau 10." },
-            selo_max_mago = { name = "Dernier Sceau : Mage", desc = "Gagnez avec le Mage au Sceau 10." },
-            selo_max_ladino = { name = "Dernier Sceau : Voleur", desc = "Gagnez avec le Voleur au Sceau 10." },
+            selo_max_guerreiro = { name = "Dernier Sceau : Guerrier", desc = "Gagnez avec le Guerrier au Sceau 15." },
+            selo_max_mago = { name = "Dernier Sceau : Mage", desc = "Gagnez avec le Mage au Sceau 15." },
+            selo_max_ladino = { name = "Dernier Sceau : Voleur", desc = "Gagnez avec le Voleur au Sceau 15." },
         },
         hint = "ÉCHAP ferme | flèches ou clic choisissent",
         secret_name = "???",

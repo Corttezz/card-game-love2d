@@ -3800,6 +3800,7 @@ local function forkOffset(f, i, rel, w, plan)
     end
     return off
 end
+WorldRoad._forkOffset = forkOffset
 
 function WorldRoad.branchTurn(f, i, g, w)
     if not f or not f.dirs or (f.dirs[i] or 0) == 0 then return 0 end
@@ -4547,6 +4548,11 @@ function LMG.clutterEnv(g, x, w, camZ)
     -- o pé limpa enquanto o poste sobe pela faixa da crista: por distância, não por tempo,
     -- para valer igual em qualquer velocidade de viagem
     local cz, far = WorldRoad._camZ or 0, REL_CREST + EMERGE_BAND
+    -- #1899: poste que some da lista (reciclado para a crista ou lista refeita na bifurcação)
+    -- deixa um fantasma no z antigo até o clutter que ele limpava sair da tela por baixo,
+    -- senão esse clutter brota de estalo na borda de baixo
+    local GH = LMG.postGhost or { z = {}, s = {}, n = 0, pz = {}, ps = {}, pn = 0 }
+    LMG.postGhost = GH
     for _, p in ipairs(WorldRoad._props) do
         local d = LuminaireEngine.def(p.bid, p.kind)
         if d and d.roadside then
@@ -4555,6 +4561,32 @@ function LMG.clutterEnv(g, x, w, camZ)
             pk[pn] = math.min(1, math.max(0, (far - (p.z - cz)) / EMERGE_BAND))
         end
     end
+    for i = 1, GH.pn do
+        local oz, os_ = GH.pz[i], GH.ps[i]
+        local gone = true
+        for j = 1, pn do
+            if pz[j] == oz and ps[j] == os_ then gone = false break end
+        end
+        if gone and oz - cz < far - EMERGE_BAND then
+            GH.n = GH.n + 1
+            GH.z[GH.n], GH.s[GH.n] = oz, os_
+        end
+    end
+    for i = 1, pn do GH.pz[i], GH.ps[i] = pz[i], ps[i] end
+    for i = pn + 1, GH.pn do GH.pz[i], GH.ps[i] = nil, nil end
+    GH.pn = pn
+    local keep, back = 0, WorldRoad.POST_CLEAR.back + 10
+    for i = 1, GH.n do
+        local gz = GH.z[i]
+        if cz - gz < back and gz - cz < far then
+            keep = keep + 1
+            GH.z[keep], GH.s[keep] = gz, GH.s[i]
+            pn = pn + 1
+            pz[pn], ps[pn], pk[pn] = gz, GH.s[i], 1
+        end
+    end
+    for i = keep + 1, GH.n do GH.z[i], GH.s[i] = nil, nil end
+    GH.n = keep
     e.postZ, e.postS, e.postK, e.postN = pz, ps, pk, pn
     e.postNear = pn > 0 and LMG.clutterPostNear or nil
     local bl = WorldRoad._blend

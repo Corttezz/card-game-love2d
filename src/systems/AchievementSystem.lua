@@ -6,6 +6,9 @@ local Sfx = require("src.systems.Sfx")
 
 local AchievementSystem = {}
 
+-- Ultimo Selo = o teto real dos Selos (15 desde #509), lido dos dados.
+AchievementSystem.SEAL_MAX = #require("src.data.run_modifiers").SEALS
+
 AchievementSystem.CLASSES = { "warrior", "mage", "rogue" }
 AchievementSystem.CLASS_WIN = {
     warrior = "vitoria_guerreiro", mage = "vitoria_mago", rogue = "vitoria_ladino",
@@ -328,7 +331,7 @@ function AchievementSystem.onVictory(game)
     end
     local seal = run.seal or 0
     if seal >= 1 then AchievementSystem.unlock("primeiro_selo", game) end
-    if seal >= 10 and AchievementSystem.SEAL_MAX_WIN[classId] then
+    if seal >= AchievementSystem.SEAL_MAX and AchievementSystem.SEAL_MAX_WIN[classId] then
         AchievementSystem.unlock(AchievementSystem.SEAL_MAX_WIN[classId], game)
     end
     local won = AchievementSystem.progressOf("trindade")

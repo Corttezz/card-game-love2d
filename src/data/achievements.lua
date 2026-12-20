@@ -82,9 +82,9 @@ return {
     { id = "primeiro_selo",    steam = "ACH_PRIMEIRO_SELO",    tier = "skill",
       name = "Lacre Rompido", desc = "Venca uma corrida com um Selo do Grimorio." },
     { id = "selo_max_guerreiro", steam = "ACH_SELO_MAX_GUERREIRO", tier = "skill",
-      name = "Ultimo Selo: Guerreiro", desc = "Venca com o Guerreiro no Selo 10." },
+      name = "Ultimo Selo: Guerreiro", desc = "Venca com o Guerreiro no Selo 15." },
     { id = "selo_max_mago",    steam = "ACH_SELO_MAX_MAGO",    tier = "skill",
-      name = "Ultimo Selo: Mago", desc = "Venca com o Mago no Selo 10." },
+      name = "Ultimo Selo: Mago", desc = "Venca com o Mago no Selo 15." },
     { id = "selo_max_ladino",  steam = "ACH_SELO_MAX_LADINO",  tier = "skill",
-      name = "Ultimo Selo: Ladino", desc = "Venca com o Ladino no Selo 10." },
+      name = "Ultimo Selo: Ladino", desc = "Venca com o Ladino no Selo 15." },
 }

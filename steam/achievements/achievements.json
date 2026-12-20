@@ -456,11 +456,11 @@
         "german": "Lebende Tinte"
       },
       "desc": {
-        "brazilian": "Dispare 4 combos no mesmo turno.",
-        "english": "Trigger 4 combos in the same turn.",
-        "spanish": "Activa 4 combos en el mismo turno.",
-        "french": "Déclenchez 4 combos dans le même tour.",
-        "german": "Löse 4 Combos im selben Zug aus."
+        "brazilian": "Dispare os 3 combos (Saraivada, Muralha e Par) na mesma jogada.",
+        "english": "Trigger all 3 combos (Volley, Wall and Pair) in the same play.",
+        "spanish": "Activa los 3 combos (Ráfaga, Muralla y Pareja) en la misma jugada.",
+        "french": "Déclenchez les 3 combos (Salve, Rempart et Paire) dans le même coup.",
+        "german": "Löse alle 3 Kombos (Salve, Bollwerk und Paar) im selben Zug aus."
       }
     },
     {
@@ -764,11 +764,11 @@
         "german": "Letztes Siegel: Krieger"
       },
       "desc": {
-        "brazilian": "Vença com o Guerreiro no Selo 10.",
-        "english": "Win with the Warrior on Seal 10.",
-        "spanish": "Gana con el Guerrero en el Sello 10.",
-        "french": "Gagnez avec le Guerrier au Sceau 10.",
-        "german": "Gewinne mit dem Krieger auf Siegel 10."
+        "brazilian": "Vença com o Guerreiro no Selo 15.",
+        "english": "Win with the Warrior on Seal 15.",
+        "spanish": "Gana con el Guerrero en el Sello 15.",
+        "french": "Gagnez avec le Guerrier au Sceau 15.",
+        "german": "Gewinne mit dem Krieger auf Siegel 15."
       }
     },
     {
@@ -786,11 +786,11 @@
         "german": "Letztes Siegel: Magier"
       },
       "desc": {
-        "brazilian": "Vença com o Mago no Selo 10.",
-        "english": "Win with the Mage on Seal 10.",
-        "spanish": "Gana con el Mago en el Sello 10.",
-        "french": "Gagnez avec le Mage au Sceau 10.",
-        "german": "Gewinne mit dem Magier auf Siegel 10."
+        "brazilian": "Vença com o Mago no Selo 15.",
+        "english": "Win with the Mage on Seal 15.",
+        "spanish": "Gana con el Mago en el Sello 15.",
+        "french": "Gagnez avec le Mage au Sceau 15.",
+        "german": "Gewinne mit dem Magier auf Siegel 15."
       }
     },
     {
@@ -808,11 +808,11 @@
         "german": "Letztes Siegel: Schurke"
       },
       "desc": {
-        "brazilian": "Vença com o Ladino no Selo 10.",
-        "english": "Win with the Rogue on Seal 10.",
-        "spanish": "Gana con el Pícaro en el Sello 10.",
-        "french": "Gagnez avec le Voleur au Sceau 10.",
-        "german": "Gewinne mit dem Schurken auf Siegel 10."
+        "brazilian": "Vença com o Ladino no Selo 15.",
+        "english": "Win with the Rogue on Seal 15.",
+        "spanish": "Gana con el Pícaro en el Sello 15.",
+        "french": "Gagnez avec le Voleur au Sceau 15.",
+        "german": "Gewinne mit dem Schurken auf Siegel 15."
       }
     }
   ]

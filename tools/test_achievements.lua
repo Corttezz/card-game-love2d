@@ -303,6 +303,18 @@ function M.run()
     t:truthy("tinta_crua: so comuns", has("tinta_crua"))
     t:falsy("enciclopedia: deck pequeno", has("enciclopedia"))
 
+    t:eq("SEAL_MAX = 15 (teto real dos Selos)", AS.SEAL_MAX, 15)
+    victory({ classId = "warrior", seal = 14 })
+    t:truthy("primeiro_selo: selo 14", has("primeiro_selo"))
+    t:falsy("selo_max_guerreiro: selo 14 nao da", has("selo_max_guerreiro"))
+    victory({ classId = "warrior", seal = 15 })
+    t:truthy("selo_max_guerreiro: selo 15 da", has("selo_max_guerreiro"))
+    t:falsy("selo_max_mago: venceu com guerreiro", has("selo_max_mago"))
+    victory({ classId = "mage", seal = 15 })
+    t:truthy("selo_max_mago: selo 15", has("selo_max_mago"))
+    victory({ classId = "rogue", seal = 15 })
+    t:truthy("selo_max_ladino: selo 15", has("selo_max_ladino"))
+
     local big = {}
     for i = 1, 30 do big[i] = common end
     big[30] = { id = rare, up = 1 }

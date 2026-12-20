@@ -284,6 +284,8 @@ return {
     },
 
     achievements = {
+        -- GERADO por tools/achievement_text.py (texto-fonte dos 5
+        -- idiomas e do painel da Steam). Edite la, nao aqui.
         list = {
             primeiro_chefe = { name = "Broken Crown", desc = "Defeat your first boss." },
             capitulo_final = { name = "The Third Chapter", desc = "Defeat the Act 3 boss." },
@@ -319,9 +321,9 @@ return {
             ciclo_5 = { name = "Five Turns", desc = "Close cycle 5 of endless mode." },
             ciclo_10 = { name = "Ouroboros", desc = "Close cycle 10 of endless mode." },
             primeiro_selo = { name = "Broken Seal", desc = "Win a run with a Grimoire Seal." },
-            selo_max_guerreiro = { name = "Last Seal: Warrior", desc = "Win with the Warrior on Seal 10." },
-            selo_max_mago = { name = "Last Seal: Mage", desc = "Win with the Mage on Seal 10." },
-            selo_max_ladino = { name = "Last Seal: Rogue", desc = "Win with the Rogue on Seal 10." },
+            selo_max_guerreiro = { name = "Last Seal: Warrior", desc = "Win with the Warrior on Seal 15." },
+            selo_max_mago = { name = "Last Seal: Mage", desc = "Win with the Mage on Seal 15." },
+            selo_max_ladino = { name = "Last Seal: Rogue", desc = "Win with the Rogue on Seal 15." },
         },
         hint = "ESC closes | arrows or click select",
         secret_name = "???",

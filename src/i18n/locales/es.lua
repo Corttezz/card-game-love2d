@@ -284,6 +284,8 @@ return {
     },
 
     achievements = {
+        -- GERADO por tools/achievement_text.py (texto-fonte dos 5
+        -- idiomas e do painel da Steam). Edite la, nao aqui.
         list = {
             primeiro_chefe = { name = "Corona Rota", desc = "Derrota a tu primer jefe." },
             capitulo_final = { name = "El Tercer Capítulo", desc = "Derrota al jefe del Acto 3." },
@@ -319,9 +321,9 @@ return {
             ciclo_5 = { name = "Cinco Vueltas", desc = "Cierra el ciclo 5 del modo infinito." },
             ciclo_10 = { name = "Uróboros", desc = "Cierra el ciclo 10 del modo infinito." },
             primeiro_selo = { name = "Lacre Roto", desc = "Gana una partida con un Sello del Grimorio." },
-            selo_max_guerreiro = { name = "Último Sello: Guerrero", desc = "Gana con el Guerrero en el Sello 10." },
-            selo_max_mago = { name = "Último Sello: Mago", desc = "Gana con el Mago en el Sello 10." },
-            selo_max_ladino = { name = "Último Sello: Pícaro", desc = "Gana con el Pícaro en el Sello 10." },
+            selo_max_guerreiro = { name = "Último Sello: Guerrero", desc = "Gana con el Guerrero en el Sello 15." },
+            selo_max_mago = { name = "Último Sello: Mago", desc = "Gana con el Mago en el Sello 15." },
+            selo_max_ladino = { name = "Último Sello: Pícaro", desc = "Gana con el Pícaro en el Sello 15." },
         },
         hint = "ESC cierra | flechas o clic eligen",
         secret_name = "???",

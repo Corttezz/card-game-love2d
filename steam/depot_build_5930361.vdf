@@ -1,0 +1,18 @@
+"DepotBuild"
+{
+	// Depot 5930361 "Runemoire Content" (Windows 64-bit).
+	"DepotID"      "5930361"
+	"ContentRoot"  "../build/steam/windows/content/"
+
+	"FileMapping"
+	{
+		"LocalPath"  "*"
+		"DepotPath"  "."
+		"Recursive"  "1"
+	}
+
+	// steam_appid.txt e so de desenvolvimento: NUNCA vai no depot.
+	"FileExclusion" "steam_appid.txt"
+	"FileExclusion" "*.pdb"
+	"FileExclusion" "*.log"
+}

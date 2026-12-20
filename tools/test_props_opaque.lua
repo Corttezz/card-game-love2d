@@ -66,12 +66,10 @@ function M.capture(act, seed, scenario)
         local f = WorldRoad._fork
         if f and f.offK and not f.converge and (f.animIn or 0) > 0.5 and a > 0.5 and not p.forkHide then
             local rel = p.z - WorldRoad._camZ
-            local k = math.min(1, math.max(0, (rel - 10) / 7.5))
-            k = k * k * (3 - 2 * k)
             local tt = src == "behind" and 0 or t
             local hc = 0.15 * M.VW * (0.30 + 0.70 * (tt ^ 1.15)) * 0.78
             for i = 1, f.n do
-                if f.dirs[i] ~= 0 and rel > 8.5 and math.abs(x - (M.VW * 0.5 + f.offK[i] * M.VW * k)) < hc then
+                if f.dirs[i] ~= 0 and rel > 8.5 and math.abs(x - (M.VW * 0.5 + WorldRoad._forkOffset(f, i, rel, M.VW, true))) < hc then
                     if not onRoad[p.uid or 0] and #log.roadL < 6 then
                         log.roadL[#log.roadL + 1] = string.format("    ramo f=%d uid=%d %s ramo=%d off=%.3f rel=%.1f x=%.0f %s",
                             frame, p.uid or 0, p.kind, i, f.offK[i], rel, x, src)

@@ -227,11 +227,11 @@ Hidden ........: no
 Set by ........: Client
 Achieved icon .: icons/ACH_TINTA_VIVA.png
 Unachieved icon: icons/ACH_TINTA_VIVA_locked.png
-  [brazilian] Tinta Viva | Dispare 4 combos no mesmo turno.
-  [english] Living Ink | Trigger 4 combos in the same turn.
-  [spanish] Tinta Viva | Activa 4 combos en el mismo turno.
-  [french] Encre Vivante | Déclenchez 4 combos dans le même tour.
-  [german] Lebende Tinte | Löse 4 Combos im selben Zug aus.
+  [brazilian] Tinta Viva | Dispare os 3 combos (Saraivada, Muralha e Par) na mesma jogada.
+  [english] Living Ink | Trigger all 3 combos (Volley, Wall and Pair) in the same play.
+  [spanish] Tinta Viva | Activa los 3 combos (Ráfaga, Muralla y Pareja) en la misma jugada.
+  [french] Encre Vivante | Déclenchez les 3 combos (Salve, Rempart et Paire) dans le même coup.
+  [german] Lebende Tinte | Löse alle 3 Kombos (Salve, Bollwerk und Paar) im selben Zug aus.
 
 API Name ......: ACH_GOLPE_TINTA
 Hidden ........: no
@@ -381,31 +381,31 @@ Hidden ........: no
 Set by ........: Client
 Achieved icon .: icons/ACH_SELO_MAX_GUERREIRO.png
 Unachieved icon: icons/ACH_SELO_MAX_GUERREIRO_locked.png
-  [brazilian] Último Selo: Guerreiro | Vença com o Guerreiro no Selo 10.
-  [english] Last Seal: Warrior | Win with the Warrior on Seal 10.
-  [spanish] Último Sello: Guerrero | Gana con el Guerrero en el Sello 10.
-  [french] Dernier Sceau : Guerrier | Gagnez avec le Guerrier au Sceau 10.
-  [german] Letztes Siegel: Krieger | Gewinne mit dem Krieger auf Siegel 10.
+  [brazilian] Último Selo: Guerreiro | Vença com o Guerreiro no Selo 15.
+  [english] Last Seal: Warrior | Win with the Warrior on Seal 15.
+  [spanish] Último Sello: Guerrero | Gana con el Guerrero en el Sello 15.
+  [french] Dernier Sceau : Guerrier | Gagnez avec le Guerrier au Sceau 15.
+  [german] Letztes Siegel: Krieger | Gewinne mit dem Krieger auf Siegel 15.
 
 API Name ......: ACH_SELO_MAX_MAGO
 Hidden ........: no
 Set by ........: Client
 Achieved icon .: icons/ACH_SELO_MAX_MAGO.png
 Unachieved icon: icons/ACH_SELO_MAX_MAGO_locked.png
-  [brazilian] Último Selo: Mago | Vença com o Mago no Selo 10.
-  [english] Last Seal: Mage | Win with the Mage on Seal 10.
-  [spanish] Último Sello: Mago | Gana con el Mago en el Sello 10.
-  [french] Dernier Sceau : Mage | Gagnez avec le Mage au Sceau 10.
-  [german] Letztes Siegel: Magier | Gewinne mit dem Magier auf Siegel 10.
+  [brazilian] Último Selo: Mago | Vença com o Mago no Selo 15.
+  [english] Last Seal: Mage | Win with the Mage on Seal 15.
+  [spanish] Último Sello: Mago | Gana con el Mago en el Sello 15.
+  [french] Dernier Sceau : Mage | Gagnez avec le Mage au Sceau 15.
+  [german] Letztes Siegel: Magier | Gewinne mit dem Magier auf Siegel 15.
 
 API Name ......: ACH_SELO_MAX_LADINO
 Hidden ........: no
 Set by ........: Client
 Achieved icon .: icons/ACH_SELO_MAX_LADINO.png
 Unachieved icon: icons/ACH_SELO_MAX_LADINO_locked.png
-  [brazilian] Último Selo: Ladino | Vença com o Ladino no Selo 10.
-  [english] Last Seal: Rogue | Win with the Rogue on Seal 10.
-  [spanish] Último Sello: Pícaro | Gana con el Pícaro en el Sello 10.
-  [french] Dernier Sceau : Voleur | Gagnez avec le Voleur au Sceau 10.
-  [german] Letztes Siegel: Schurke | Gewinne mit dem Schurken auf Siegel 10.
+  [brazilian] Último Selo: Ladino | Vença com o Ladino no Selo 15.
+  [english] Last Seal: Rogue | Win with the Rogue on Seal 15.
+  [spanish] Último Sello: Pícaro | Gana con el Pícaro en el Sello 15.
+  [french] Dernier Sceau : Voleur | Gagnez avec le Voleur au Sceau 15.
+  [german] Letztes Siegel: Schurke | Gewinne mit dem Schurken auf Siegel 15.
 
