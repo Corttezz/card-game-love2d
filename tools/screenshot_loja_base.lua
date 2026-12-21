@@ -39,7 +39,18 @@ local function setup(bio)
         love.graphics.setCanvas(cv)
         love.graphics.clear(0, 0, 0, 1)
         WorldRoad.draw(0, TOPBAR, VW, VH - TOPBAR, bio)
-        WorldRoad.drawOverlays(0, TOPBAR, VW, VH - TOPBAR)
+        if os.getenv("LOJA_NOLABELS") == "1" then
+            local rp, rr = love.graphics.print, love.graphics.rectangle
+            love.graphics.print = function() end
+            love.graphics.rectangle = function(m, x, y, w, h, rx, ...)
+                if rx == 6 or rx == 5 then return end
+                return rr(m, x, y, w, h, rx, ...)
+            end
+            WorldRoad.drawOverlays(0, TOPBAR, VW, VH - TOPBAR)
+            love.graphics.print, love.graphics.rectangle = rp, rr
+        else
+            WorldRoad.drawOverlays(0, TOPBAR, VW, VH - TOPBAR)
+        end
         love.graphics.setColor(0.1, 0.08, 0.06, 1)
         love.graphics.rectangle("fill", 0, 0, VW, TOPBAR)
         love.graphics.setColor(1, 1, 1, 1)

@@ -6,10 +6,14 @@ function M.run()
     local I18n = require("src.i18n.I18n")
     I18n.init(); I18n.setLocale(os.getenv("CARD_LOCALE") or "en", true)
     require("src.ui.PixelCanvas").enableNearest()
+    if os.getenv("CARD_NOTEXT") == "1" then
+        love.graphics.print = function() end
+        love.graphics.printf = function() end
+    end
     local db = require("src.systems.CardDatabase"):new()
     db:loadData()
     local S = tonumber(os.getenv("CARD_SCALE")) or 1
-    local dir = "card_faces"
+    local dir = (os.getenv("CARD_NOTEXT") == "1") and "card_faces_notext" or "card_faces"
     love.filesystem.createDirectory(dir)
     for id in (os.getenv("CARD_IDS") or ""):gmatch("[^,]+") do
         local def = db:getCard(id)
