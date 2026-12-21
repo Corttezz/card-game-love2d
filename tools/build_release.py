@@ -330,8 +330,7 @@ def main():
     stage = os.path.join(BUILD, "stage")
     luas = copy_tree(runtime, stage, strip=True)
     with open(os.path.join(stage, "build_info.lua"), "w", encoding="utf-8", newline="\n") as f:
-        f.write("-- gerado por tools/build_release.py; a presenca deste arquivo = RELEASE\n"
-                f'return {{ release = true, version = "{version}", commit = "{commit}'
+        f.write(f'return {{ release = true, version = "{version}", commit = "{commit}'
                 f'{"+dirty" if dirty else ""}", date = "{stamp}", bytecode = {str(args.bytecode).lower()} }}\n')
     log(f"[2/6] comentarios removidos de {len(luas)} .lua")
 
