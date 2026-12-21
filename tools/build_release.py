@@ -79,7 +79,12 @@ LOVE_RUNTIME = ["love.dll", "lua51.dll", "mpg123.dll", "msvcp120.dll",
 
 
 def log(msg):
-    print(msg, flush=True)
+    # console do Windows em cp1252: caractere fora dele (\u2192 do test_all) nao pode derrubar o build
+    try:
+        print(msg, flush=True)
+    except UnicodeEncodeError:
+        enc = getattr(sys.stdout, "encoding", None) or "ascii"
+        print(msg.encode(enc, errors="replace").decode(enc), flush=True)
 
 
 def die(msg):
