@@ -167,6 +167,7 @@ function EnemyStates.reset()
     resetSt()
     ST.enemyRef, ST.dmg0, ST.prevArmor = nil, nil, 0
     ST.sweepT = -1
+    ST.shudderT, ST.trembleT, ST.rageT, ST.shrugT = 0, 0, 0, 0
     ST.nActive, ST.nKinds, ST.nEmit = 0, 0, 0
     B.id = nil
 end

@@ -17,6 +17,17 @@ function M.run()
     TK.bootstrap()
     local EnemyRenderer = require("src.ui.EnemyRenderer")
     local ShadowEngine = require("engine.ShadowEngine")
+    do
+        local ES = require("src.ui.EnemyStates")
+        local gs = _G.gameSettings
+        _G.gameSettings = { reducedMotion = false }
+        ES.shrug()
+        _G.gameSettings = gs
+        local antes = ES.stretchPx()
+        ES.reset()
+        t:truthy("reset do inimigo zera tremor/encolhida herdados do anterior (" .. antes .. " -> " .. ES.stretchPx() .. ")",
+            antes ~= 0 and ES.stretchPx() == 0 and ES.jitterPx() == 0)
+    end
 
     local savedSettings = _G.gameSettings
     _G.gameSettings = { reducedMotion = false }
