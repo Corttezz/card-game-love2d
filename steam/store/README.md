@@ -34,10 +34,11 @@ Each file is well under Steam's size limits. The largest is the hero at about 65
 4. Boss room (act 3, with a heavy-attack intent)
 5. Shop (relics, packs, Scribe's Dice)
 6. Road fork (battle / rest / shop)
-7. Card collection
-8. Victory screen
+7. Act map (act 1, floor 1 of 12)
+8. Card collection
+9. Victory screen
 
-These are clean frames: no start-of-run toasts (`ENEMY_SCENE_CLEAN=1`), no empty top-bar strip (`STORE_NOTOPBAR=1`) and a fully revealed catalogue (`STORE_REVEAL=1`). `TOOL_WINDOW=1920x1080` opens the capture window at that size before the tool builds its layout, and `TOOL_LOCALE` picks the language.
+These are clean frames: no start-of-run toasts (`ENEMY_SCENE_CLEAN=1`), no empty top-bar strip (`STORE_NOTOPBAR=1`) and a fully revealed catalogue (`STORE_REVEAL=1`). `TOOL_WINDOW=1920x1080` opens the capture window at that size before the tool builds its layout, and `TOOL_LOCALE` picks the language. The act map is captured with `STORE_NOCHEAT=1`, which hides the cheat tab the tool needs to jump to the act.
 
 ## Regenerating
 

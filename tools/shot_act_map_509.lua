@@ -9,6 +9,7 @@ function M.run()
     local Flow = require("tools.estrada_fluxo")
     local MapManager = require("src.systems.MapManager")
     local W, H = 1920, 1080
+    if os.getenv("TOOL_LOCALE") then _G.TOOL_FORCE_LOCALE = os.getenv("TOOL_LOCALE") end
     local ok, err = Flow.boot(W, H)
     if not ok then print("[FAIL] boot: " .. tostring(err)) return false end
     local WorldRoad = require("src.ui.WorldRoad")
@@ -38,7 +39,10 @@ function M.run()
         love.graphics.setCanvas(cv)
         love.graphics.clear(0, 0, 0, 1)
         love.graphics.origin()
+        local cheatWas = CheatMode.active
+        if os.getenv("STORE_NOCHEAT") == "1" then CheatMode.active = false end
         love.draw()
+        CheatMode.active = cheatWas
         love.graphics.setCanvas()
         love.graphics.present()
         local d = cv:newImageData()

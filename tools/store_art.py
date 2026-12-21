@@ -328,7 +328,7 @@ SHOTS = [
      "shop_1_repouso.png"),
     ("06_road_fork", ["screenshot_worldroad", "b1_forkhover"],
      {"STORE_NOTOPBAR": "1"}, "worldroad_screenshot.png"),
-    ("07_act_map", ["test_one", "shot_act_map_509"], {},
+    ("07_act_map", ["test_one", "shot_act_map_509"], {"STORE_NOCHEAT": "1"},
      "act_map_509/ato1_andar1_mapa.png"),
     ("08_collection", ["screenshot_collection", "warrior_bash"],
      {"STORE_REVEAL": "1"}, "collection_grid.png"),
