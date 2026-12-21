@@ -286,8 +286,6 @@ def patch_locales():
         start = s.index("\n    achievements = {\n") + 1
         end = s.index("\n    },\n", start) + len("\n    },\n")
         lines = ["    achievements = {",
-                 "        -- GERADO por tools/achievement_text.py (texto-fonte dos 5",
-                 "        -- idiomas e do painel da Steam). Edite la, nao aqui.",
                  "        list = {"]
         for k in ORDER:
             n, d = T[loc][k]

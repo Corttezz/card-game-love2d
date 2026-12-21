@@ -284,8 +284,6 @@ return {
     },
 
     achievements = {
-        -- GERADO por tools/achievement_text.py (texto-fonte dos 5
-        -- idiomas e do painel da Steam). Edite la, nao aqui.
         list = {
             primeiro_chefe = { name = "Zerbrochene Krone", desc = "Besiege deinen ersten Boss." },
             capitulo_final = { name = "Das Dritte Kapitel", desc = "Besiege den Boss von Akt 3." },
@@ -1394,7 +1392,7 @@ return {
         rogue_moonshadow        = { name = "Mondschatten",           desc = "Erhalte {def} Block. Ziehe {value} Karte." },
         rogue_shooting_star     = { name = "Sternenmedaillon",       desc = "Verursache {atk} Schaden {value}-mal." },
         effect_scroll_wisdom    = { name = "Schriftrolle der Weisheit",desc = "Ziehe {value} Karten vom Deck. Ist die Absicht verborgen (Nebel oder Schleier), wird sie {value2} Züge lang enthüllt." },
-        effect_mystery_card     = { name = "Schmiedespiegel",         desc = "Kopiert die zuvor gespielte Karte ins Grimoire (und auf den Ablagestapel). Kopiert keine Karten mit Erschöpfen. Erschöpfen." },
+        effect_mystery_card     = { name = "Schmiedespiegel",         desc = "Kopiert die vorige Karte ins Grimoire und auf den Ablagestapel. Keine Erschöpfen-Karten. Erschöpfen." },
         joker_005               = { name = "Narrenhut",              desc = "+{pct}% Schaden und Block für jede aktive Kombo im Zug (multipliziert)." },
         joker_combo_volley      = { name = "Klingenregen", desc = "Salve zählt ×{value} und hat keine Obergrenze." },
         joker_combo_wall        = { name = "Schildwall", desc = "Bollwerk zählt ×{value} und hat keine Obergrenze." },

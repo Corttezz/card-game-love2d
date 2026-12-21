@@ -284,8 +284,6 @@ return {
     },
 
     achievements = {
-        -- GERADO por tools/achievement_text.py (texto-fonte dos 5
-        -- idiomas e do painel da Steam). Edite la, nao aqui.
         list = {
             primeiro_chefe = { name = "Corona Rota", desc = "Derrota a tu primer jefe." },
             capitulo_final = { name = "El Tercer Capítulo", desc = "Derrota al jefe del Acto 3." },

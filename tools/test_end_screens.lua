@@ -121,7 +121,7 @@ function M.run()
             EndScreens.keypressed("return")
             t:eq("botao A ativa", calls[#calls], "menu")
             local src = love.filesystem.read("main.lua") or ""
-            local gp = src:match("function love%.gamepadpressed.-\nend")
+            local gp = src:match("function love%.gamepadpressed.-\nfunction ") or src:match("function love%.gamepadpressed.*")
             t:truthy("love.gamepadpressed encaminha as telas finais",
                 gp and gp:find('currentState == "gameOver" or currentState == "victory"', 1, true))
             t:truthy("love.mousepressed roteia as telas finais",

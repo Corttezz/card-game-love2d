@@ -296,8 +296,6 @@ return {
     },
 
     achievements = {
-        -- GERADO por tools/achievement_text.py (texto-fonte dos 5
-        -- idiomas e do painel da Steam). Edite la, nao aqui.
         list = {
             primeiro_chefe = { name = "Coroa Partida", desc = "Derrote seu primeiro chefe." },
             capitulo_final = { name = "O Terceiro Capítulo", desc = "Derrote o chefe do Ato 3." },
@@ -1410,7 +1408,7 @@ return {
         rogue_moonshadow        = { name = "Sombra da Lua",          desc = "Ganha {def} de Bloqueio. Compra {value} carta." },
         rogue_shooting_star     = { name = "Medalhão Estelar",       desc = "Causa {atk} de dano {value} vezes." },
         effect_scroll_wisdom    = { name = "Pergaminho da Sabedoria",desc = "Compra {value} cartas do deck. Se a intenção estiver oculta (Névoa ou véu), revela-a por {value2} turnos." },
-        effect_mystery_card     = { name = "Espelho de Forja",         desc = "Põe no seu grimório uma cópia da carta jogada antes desta (e outra no descarte). Não copia cartas com Exaurir. Exaurir." },
+        effect_mystery_card     = { name = "Espelho de Forja",         desc = "Copia a carta anterior no grimório e no descarte. Não copia cartas com Exaurir. Exaurir." },
         joker_005               = { name = "Chapéu do Bufão",        desc = "+{pct}% de dano e Bloqueio para cada combo ativo na jogada (multiplica)." },
         joker_combo_volley      = { name = "Chuva de Lâminas", desc = "Saraivada vale ×{value} e não tem teto." },
         joker_combo_wall        = { name = "Muro de Escudos", desc = "Muralha vale ×{value} e não tem teto." },

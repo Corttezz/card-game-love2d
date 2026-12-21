@@ -4548,9 +4548,6 @@ function LMG.clutterEnv(g, x, w, camZ)
     -- o pé limpa enquanto o poste sobe pela faixa da crista: por distância, não por tempo,
     -- para valer igual em qualquer velocidade de viagem
     local cz, far = WorldRoad._camZ or 0, REL_CREST + EMERGE_BAND
-    -- #1899: poste que some da lista (reciclado para a crista ou lista refeita na bifurcação)
-    -- deixa um fantasma no z antigo até o clutter que ele limpava sair da tela por baixo,
-    -- senão esse clutter brota de estalo na borda de baixo
     local GH = LMG.postGhost or { z = {}, s = {}, n = 0, pz = {}, ps = {}, pn = 0 }
     LMG.postGhost = GH
     for _, p in ipairs(WorldRoad._props) do

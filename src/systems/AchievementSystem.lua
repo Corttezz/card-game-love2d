@@ -6,7 +6,6 @@ local Sfx = require("src.systems.Sfx")
 
 local AchievementSystem = {}
 
--- Ultimo Selo = o teto real dos Selos (15 desde #509), lido dos dados.
 AchievementSystem.SEAL_MAX = #require("src.data.run_modifiers").SEALS
 
 AchievementSystem.CLASSES = { "warrior", "mage", "rogue" }

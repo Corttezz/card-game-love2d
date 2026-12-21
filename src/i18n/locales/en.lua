@@ -284,8 +284,6 @@ return {
     },
 
     achievements = {
-        -- GERADO por tools/achievement_text.py (texto-fonte dos 5
-        -- idiomas e do painel da Steam). Edite la, nao aqui.
         list = {
             primeiro_chefe = { name = "Broken Crown", desc = "Defeat your first boss." },
             capitulo_final = { name = "The Third Chapter", desc = "Defeat the Act 3 boss." },
@@ -1394,7 +1392,7 @@ return {
         rogue_moonshadow        = { name = "Moonshadow",             desc = "Gain {def} Block. Draw {value} card." },
         rogue_shooting_star     = { name = "Stellar Medallion",      desc = "Deal {atk} damage {value} times." },
         effect_scroll_wisdom    = { name = "Scroll of Wisdom",       desc = "Draw {value} cards from the deck. If the intent is hidden (Fog or veil), reveals it for {value2} turns." },
-        effect_mystery_card     = { name = "Forge Mirror",           desc = "Add a copy of the card played before this one to your grimoire (and one to the discard pile). Can't copy Exhaust cards. Exhaust." },
+        effect_mystery_card     = { name = "Forge Mirror",           desc = "Add a copy of the previous card to your grimoire (and one to the discard). Can't copy Exhaust cards. Exhaust." },
         joker_005               = { name = "Jester's Hat",           desc = "+{pct}% damage and Block for each active combo in the play (multiplies)." },
         joker_combo_volley      = { name = "Rain of Blades", desc = "Volley is worth ×{value} and has no cap." },
         joker_combo_wall        = { name = "Shield Wall", desc = "Wall is worth ×{value} and has no cap." },

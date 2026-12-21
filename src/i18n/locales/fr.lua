@@ -284,8 +284,6 @@ return {
     },
 
     achievements = {
-        -- GERADO por tools/achievement_text.py (texto-fonte dos 5
-        -- idiomas e do painel da Steam). Edite la, nao aqui.
         list = {
             primeiro_chefe = { name = "Couronne Brisée", desc = "Vainquez votre premier boss." },
             capitulo_final = { name = "Le Troisième Chapitre", desc = "Vainquez le boss de l'Acte 3." },
