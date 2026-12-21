@@ -64,6 +64,8 @@ local BASELINE_SILENT = {
 }
 
 local function typesInLine(line)
+    -- espaco na frente: o build tira a indentacao, e "[^%w_]" precisa de um caractere antes
+    line = " " .. line
     local found = nil
     for name in line:gmatch("[%w_]*%.?type%s*==%s*\"([%w_]+)\"") do
         found = found or {}; found[#found + 1] = name
@@ -85,6 +87,7 @@ local function classesInLine(line)
 end
 
 local function delegatesInLine(line)
+    line = " " .. line
     local hits = nil
     for pat, fname in pairs(DELEGATION) do
         if line:find("[^%w_]" .. pat .. "%s*%(") then

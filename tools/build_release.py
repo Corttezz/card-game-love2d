@@ -295,7 +295,11 @@ def main():
                     help="empacota bytecode LuaJIT gerado pelo proprio lovec (so Windows x64)")
     ap.add_argument("--allow-dirty", action="store_true",
                     help="permite build com working tree sujo (o pacote usa o working tree)")
+    ap.add_argument("--known-fail", default="",
+                    help="suites (separadas por virgula) que ja falham na main com o codigo original; "
+                         "falha so delas vira AVISO, qualquer outra derruba o build")
     args = ap.parse_args()
+    known_fail = {s.strip() for s in args.known_fail.split(",") if s.strip()}
 
     love_dir = args.love_dir
     lovec = os.path.join(love_dir, "lovec.exe")
@@ -338,6 +342,7 @@ def main():
                                   and os.path.splitext(f)[1].lower() not in (".py", ".md", ".sh")]
         copy_tree(verify_files, verify, strip=True)
         shards = 6
+        accepted = set()
         for si in range(1, shards + 1):
             env = dict(os.environ, CARDGAME_IDENTITY="card-game-build-verify",
                        TEST_SHARD="%d/%d" % (si, shards))
@@ -345,11 +350,20 @@ def main():
             summary = [l for l in outp.splitlines() if "suites:" in l or "TUDO VERDE" in l or "FAIL" in l]
             log("  parte %d/%d: " % (si, shards) + "\n".join(summary[-12:]))
             if code != 0:
-                open(os.path.join(BUILD, "verify_test_all.log"), "w", encoding="utf-8").write(outp)
-                die("test_all (parte %d/%d) falhou no codigo sem comentarios (build/verify_test_all.log)"
-                    % (si, shards))
+                open(os.path.join(BUILD, "verify_test_all_%d.log" % si), "w", encoding="utf-8").write(outp)
+                resumo = outp.split("RESUMO DA SUITE COMPLETA")[-1] if "RESUMO DA SUITE COMPLETA" in outp else ""
+                failed = set(re.findall(r"^\s*\[(?:FAIL|CRASH)\]\s+(\S+)\s+\w+\s*$", resumo, re.M))
+                if not failed or not failed <= known_fail:
+                    die("test_all (parte %d/%d) falhou no codigo sem comentarios (build/verify_test_all_%d.log): %s"
+                        % (si, shards, si, ", ".join(sorted(failed - known_fail)) or "sem resumo"))
+                accepted.update(failed)
+                log("  AVISO parte %d/%d: so falhas ja conhecidas da main: %s" % (si, shards, ", ".join(sorted(failed))))
         shutil.rmtree(verify, ignore_errors=True)
-        log("[4/6] test_all verde no codigo sem comentarios")
+        if accepted:
+            log("[4/6] test_all no codigo sem comentarios: verde exceto falhas ja conhecidas da main: "
+                + ", ".join(sorted(accepted)))
+        else:
+            log("[4/6] test_all verde no codigo sem comentarios")
     else:
         log("[4/6] test_all PULADO (--skip-tests)")
 
