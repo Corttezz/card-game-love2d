@@ -2,7 +2,8 @@ local M = {}
 
 function M.run()
     local Flow = require("tools.estrada_fluxo")
-    Flow.boot(1280, 720)
+    local w, h = (os.getenv("PORTA_SIZE") or "1280x720"):match("^(%d+)x(%d+)$")
+    Flow.boot(tonumber(w), tonumber(h))
     local WR = require("src.ui.WorldRoad")
     local CM = require("src.systems.CheatMode")
     local Lum = require("engine.LuminaireEngine")
@@ -14,7 +15,10 @@ function M.run()
         love.graphics.setCanvas()
         love.graphics.origin()
         love.graphics.clear(0, 0, 0, 1)
+        local cheatWas = CM.active
+        if os.getenv("STORE_NOCHEAT") == "1" then CM.active = false end
         love.draw()
+        CM.active = cheatWas
         love.graphics.captureScreenshot(function(d)
             d:encode("png", ("fork_ideias/%s_%s.png"):format(tag, name))
         end)

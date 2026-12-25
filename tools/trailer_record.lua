@@ -2184,6 +2184,66 @@ function SHOTS.gp_fork()
     closeBattle()
 end
 
+-- Mesmas cartas do trailer publicado: ordena o monte na primeira compra do turno (reshuffle = compra com monte vazio).
+local function c14Deal(ids, drop, reshuffle)
+    local g = game()
+    local cls = getmetatable(g).__index
+    local draw = type(cls) == "table" and cls.drawCard or g.drawCard
+    local function order()
+        local pool = {}
+        for _, pile in ipairs({ g.deck, g.discard }) do
+            for i = #pile, 1, -1 do
+                local c = table.remove(pile, i)
+                if c.id ~= drop then pool[#pool + 1] = c end
+            end
+        end
+        local top = {}
+        for _, id in ipairs(ids) do
+            for i, c in ipairs(pool) do
+                if c.id == id then top[#top + 1] = table.remove(pool, i) break end
+            end
+        end
+        assert(#top == #ids, "c14Deal: carta ausente")
+        for _, c in ipairs(pool) do top[#top + 1] = c end
+        return top
+    end
+    g.drawCard = function(self, delay)
+        self.drawCard = nil
+        local cards = order()
+        if reshuffle then
+            self.discard = cards
+            self.shuffleDeck = function(me) me.shuffleDeck = nil me.deck = cards end
+        else
+            self.deck = cards
+        end
+        gpLog("deal", { n = #cards })
+        return draw(self, delay)
+    end
+end
+
+-- O trailer publicado foi gravado com 5 de mana e o jogador sem perder vida nas lutas de chefe.
+local function c14BossSetup()
+    local CheatMode = require("src.systems.CheatMode")
+    require("src.core.Config").Game.PLAYER_MAX_MANA = 5
+    if not CheatMode.god then CheatMode.toggleGod() end
+end
+
+-- Mao inicial fixa: a luta refaz a mao mais de uma vez antes de comecar, entao ordena sempre que ela esta vazia.
+-- Desfeito por S.undoDeal() quando a luta abre.
+local function c14FirstHand(want)
+    local Game = require("src.core.Game")
+    local draw, n = Game.drawCard, 0
+    Game.drawCard = function(self, delay)
+        if #self.hand == 0 then n = 0 end
+        n = n + 1
+        for i, c in ipairs(self.deck) do
+            if c.id == want[n] then table.insert(self.deck, 1, table.remove(self.deck, i)) break end
+        end
+        return draw(self, delay)
+    end
+    S.undoDeal = function() Game.drawCard = draw S.undoDeal = nil end
+end
+
 function SHOTS.gp_mid()
     local CheatMode = require("src.systems.CheatMode")
     local WorldRoad = require("src.ui.WorldRoad")
@@ -2195,6 +2255,9 @@ function SHOTS.gp_mid()
     local id = os.getenv("TRAILER_GP_ENEMY") or "spectral_knight"
     local act, nt = tierOf(id)
     forceEnemy(id)
+    if id == "ram_cultist" then
+        c14FirstHand({ "warrior_iron_wave", "warrior_immolate", "warrior_ghostly_armor", "warrior_bash", "warrior_twin_strike" })
+    end
     CheatMode.jumpTo(nt or "elite")
     wait(15, function() return WorldRoad.isTraveling() end)
     wait(0.05)
@@ -2203,6 +2266,7 @@ function SHOTS.gp_mid()
     shotBegin(shotName)
     gpLog("travel")
     gpReady(60)
+    if S.undoDeal then S.undoDeal() end
     gpLog("ready")
     wait(0.8)
     gpTurn(attackFirst, 0.9, 0.45)
@@ -2378,6 +2442,7 @@ end
 
 function SHOTS.gp_monarch()
     local CheatMode = require("src.systems.CheatMode")
+    c14BossSetup()
     gpBossRun(4, "gp_monarch", nil)
     wait(0.8)
     local g = game()
@@ -2497,7 +2562,7 @@ local function c14Attacks(maxN)
     return cards
 end
 
-local function c14Cross(at, tag, maxN)
+local function c14Cross(at, tag, maxN, fixed)
     local g = game()
     local e = g.enemy
     local DP = require("src.systems.DamagePreview")
@@ -2510,7 +2575,7 @@ local function c14Cross(at, tag, maxN)
         g:settleEnemyDamage()
         return
     end
-    local dmg = math.floor(DP.simulate(g, cards).damage or 0)
+    local dmg = fixed or math.floor(DP.simulate(g, cards).damage or 0)
     e.armor = 0
     if dmg > 4 then e.health = math.min(e.maxHealth, math.floor(e.maxHealth * at) - 2 + dmg) end
     gpLog(tag .. "_pick", { n = #cards, dmg = dmg })
@@ -2533,16 +2598,20 @@ local function c14EnemyTurn(tag)
 end
 
 function SHOTS.c14_maiden()
+    c14BossSetup()
     gpBossRun(6, "c14_maiden", nil)
     wait(1.0)
+    c14Deal({ "warrior_flame_barrier", "warrior_heavy_blade", "warrior_twin_strike", "warrior_bash", "warrior_ghostly_armor" }, "warrior_demon_form")
     c14EnemyTurn("p1_enemy")
     c14Cross(0.75, "p2_totality", 2)
     wait(3.4)
     waitPlayerTurn(30)
+    c14Deal({ "warrior_immolate", "warrior_twin_strike", "warrior_colossus_blow", "warrior_iron_wave", "warrior_twin_strike" })
     c14EnemyTurn("p2_enemy")
-    c14Cross(0.50, "p3_corona", 2)
+    c14Cross(0.50, "p3_corona", 2, 43)
     wait(3.4)
     waitPlayerTurn(30)
+    c14Deal({ "warrior_flame_barrier", "warrior_heavy_blade", "warrior_bash", "warrior_ghostly_armor", "warrior_twin_strike" }, nil, true)
     c14EnemyTurn("p3_enemy")
     c14Cross(0.25, "p4_diamond", 2)
     wait(3.4)
@@ -2570,47 +2639,6 @@ function SHOTS.c14_maiden()
     shotEnd()
     moodOff()
 end
-
--- Tarefa 2128: luta de chefe por marcas de vida (75, 50 e 25%) e golpe final armado. A montagem corta antes do impacto.
-local function c14BossFight(act, name)
-    gpBossRun(act, name, nil)
-    wait(1.0)
-    c14EnemyTurn("p1_enemy")
-    c14Cross(0.75, "x1", 2)
-    wait(3.4)
-    waitPlayerTurn(30)
-    c14EnemyTurn("p2_enemy")
-    c14Cross(0.50, "x2", 2)
-    wait(3.4)
-    waitPlayerTurn(30)
-    c14EnemyTurn("p3_enemy")
-    c14Cross(0.25, "x3", 2)
-    wait(3.4)
-    waitPlayerTurn(30)
-    c14EnemyTurn("p4_enemy")
-    local g = game()
-    g.player.mana = math.max(g.player.mana or 0, 5)
-    local cards = c14Attacks(3)
-    local dmg = math.floor(require("src.systems.DamagePreview").simulate(g, cards).damage or 0)
-    g.enemy.armor = 0
-    if dmg > 4 then g.enemy.health = math.max(1, dmg - 3) end
-    g.player.health = 9
-    g.player.armor = 0
-    gpLog("lethal_pick", { n = #cards, dmg = dmg })
-    wait(1.0)
-    for _, c in ipairs(cards) do selectCard(c, 0.4) end
-    wait(1.4)
-    gpLog("lethal_ready", { dmg = dmg })
-    pressPlay()
-    wait(20, function() return game().enemy and game().enemy.health <= 0 end)
-    gpLog("dead")
-    wait(1.0)
-    shotEnd()
-    moodOff()
-end
-
-function SHOTS.c15_tyrant() c14BossFight(3, "c15_tyrant") end
-function SHOTS.c15_colossus() c14BossFight(5, "c15_colossus") end
 
 local function c14Transition(act)
     local CheatMode = require("src.systems.CheatMode")
@@ -2682,6 +2710,7 @@ local function c14BossEntrance(act, name, opts)
     CheatMode.goToAct(act, true)
     gpBuild("warrior")
     S.mx, S.my = 1500, 900
+    if opts.hand then c14FirstHand(opts.hand) end
     local pon = opts.powerOn and (tonumber(os.getenv("TRAILER_PON_AT") or "") or 5.0) or nil
     if pon then CRT.setPower(0, 1) end
     shotBegin(name)
@@ -2702,6 +2731,7 @@ local function c14BossEntrance(act, name, opts)
         return state() == "playing" and r and r.currentNode and r.currentNode.type == "boss"
             and CheatMode.combatReady(true)
     end)
+    if S.undoDeal then S.undoDeal() end
     gpLog("ready")
     if opts.turn then
         wait(0.8)
@@ -2727,7 +2757,8 @@ local function c14BossEntrance(act, name, opts)
     if pon then CRT.setPower(1, 1) end
 end
 
-function SHOTS.c14_carrion() c14BossEntrance(1, "c14_carrion", { powerOn = true, turn = true }) end
+function SHOTS.c14_carrion() c14BossEntrance(1, "c14_carrion", { powerOn = true, turn = true,
+    hand = { "warrior_ghostly_armor", "warrior_flame_barrier", "warrior_heavy_blade", "warrior_iron_wave", "warrior_bash" } }) end
 function SHOTS.c14_lich() c14BossEntrance(2, "c14_lich", { tail = 1.5 }) end
 function SHOTS.c14_colossus() c14BossEntrance(5, "c14_colossus", { tail = 1.5 }) end
 function SHOTS.c14_v4() SHOTS.c14_carrion() SHOTS.c14_lich() SHOTS.c14_colossus() end

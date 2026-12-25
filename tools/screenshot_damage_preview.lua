@@ -36,6 +36,14 @@ local function buildScene(locale)
     TK.seedRng(777)
     local game = TK.newRunGame("warrior")
     game.enemy.spriteId = "cursed_scarecrow"
+    local act = tonumber(os.getenv("PREVIEW_ACT") or "")
+    if act then
+        local run = game.runManager.currentRun
+        run.actNumber, run.floorInAct, run.currentNode = act, 3, { type = "battle" }
+        local stats = require("src.systems.ActSystem").getEnemyStats(act, 3, "battle")
+        local sid = os.getenv("PREVIEW_ENEMY") or require("src.ui.EnemyRenderer").resolveSpriteId(act, "battle")
+        game.enemy = require("src.systems.EnemyRoster").spawn(require("src.entities.Enemy"), sid, stats)
+    end
     _G.game = game
 
     local bw = Config.Utils.getResponsiveSize(Config.UI.PLAY_BUTTON_WIDTH_RATIO, 180, "width")
@@ -57,6 +65,10 @@ local function buildScene(locale)
 
     local WorldRoad = require("src.ui.WorldRoad")
     WorldRoad.clearCache()
+    if act then
+        WorldRoad.setBiome(act)
+        WorldRoad.setTimeOfDay(0.75, true)
+    end
     WorldRoad._camZ = 6
     for _ = 1, 40 do
         _G.EventManager.update(1 / 30)
@@ -144,6 +156,7 @@ function M.run()
         "warrior_strike", "warrior_iron_wave" }, 3)
     settle(GS, 0.6)
     capture("sel3")
+    if os.getenv("PREVIEW_ACT") then return true end
 
     game.player.strength = 2
     game.enemy.armor = 8
