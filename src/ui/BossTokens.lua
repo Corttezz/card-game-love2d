@@ -33,6 +33,7 @@ function BossTokens.spec(id)
 end
 
 function BossTokens.image(path)
+    if path == nil then return nil end
     if images[path] ~= nil then return images[path] or nil end
     if not love.filesystem.getInfo(path) then
         Debug.warn("[BossTokens] AVISO: sprite ausente " .. tostring(path))

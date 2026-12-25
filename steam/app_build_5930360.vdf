@@ -4,7 +4,7 @@
 	// Conteudo gerado por: python tools/build_release.py --bytecode
 	// Sem credenciais aqui: o login e feito no steamcmd, nunca neste arquivo.
 	"AppID"        "5930360"
-	"Desc"         "Runemoire 0.9.3 Windows"
+	"Desc"         "Runemoire 0.9.4 Windows"
 	"BuildOutput"  "../build/steam/output/"
 	"ContentRoot"  "../build/steam/windows/content/"
 	// Vazio = nao publica sozinho. Publique pela pagina de Builds.

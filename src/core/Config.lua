@@ -1,6 +1,6 @@
 local Config = {}
 
-Config.VERSION = "0.9.3"
+Config.VERSION = "0.9.4"
 
 Config.UI = {
     BUTTON_WIDTH_RATIO = 0.25,
