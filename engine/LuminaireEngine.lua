@@ -315,7 +315,7 @@ function LuminaireEngine.drawPool(bid, kind, a)
     love.graphics.setShader(sh)
     sh:send("levels", E.levels)
     sh:send("cell", E.cell)
-    sh:send("intensity", inten)
+    sh:send("intensity", inten * (E.groundK or 1))
     sh:send("upK", E.upK)
     love.graphics.setBlendMode("add", "alphamultiply")
     local pc = P.color or L.color
@@ -397,7 +397,7 @@ function LuminaireEngine.drawEmbersSpec(em, fx, fy, sh, seed)
         local dx = (h3 - 0.5) * 2 * spread + drift * life * life * (0.4 + h1)
         local aK = (1 - life) * (1 - life) * math.min(1, life * 6)
         if aK > 0.05 then
-            local sz = math.max(1, math.floor(sh * 0.03 * (1 - life * 0.5)))
+            local sz = math.max(1, math.floor(math.min(sh * 0.03, LuminaireEngine.EMBER_MAX or sh) * (1 - life * 0.5)))
             local r, g, b = emberColor(em, life)
             love.graphics.setColor(r, g, b, aK)
             love.graphics.rectangle("fill",

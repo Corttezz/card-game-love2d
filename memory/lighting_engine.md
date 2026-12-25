@@ -13,6 +13,27 @@ noise) + F3 parcial (vagalumes como micro-luzes, gate por LUMINÂNCIA do
 ambiente, cap 14 no escuro) + **F6.1 ENTARDECER POR ANDAR** + **OCLUSÃO POR
 SILHUETA**.
 
+## Luz com profundidade (23/Dez/2026, protótipo CENA_V2, `engine/SceneLight.lua`)
+Pedido do dono, com uma imagem de referência (`tools/preview_out/fork_ideias/referencia_luz.png`): cada fonte
+ilumina o que está em volta, de perto e de longe, com a própria cor.
+- Limite do LightEngine: ele só multiplica (teto = a cor da arte) e não sabe distância em profundidade.
+- O SceneLight copia a cena antes do multiply e monta um mapa de 1/2 resolução com o PÉ de cada sprite
+  (`ShadowEngine.mask` já é chamado por todo sprite, na ordem do painter). A luz é calculada pela distância real:
+  lado, altura e pé. Soma por `screen`, depois do composite.
+- Sprite acende pelo lado da fonte e na borda voltada para ela; relevo da folha sai da luminância da arte.
+  `own` reduz a luz da fonte sobre o próprio sprite; `core` acende só o pixel que já é claro na arte e tem a cor dela.
+- Fontes em `src/data/light_points.lua`: {x, y (fração da arte), raio (larguras), força, cor, halo, own}.
+  Postes, castelo e fator por bioma no fim do arquivo. `CENA_LUZ=0` desliga para comparar.
+- Com ele ligado, a poça emissiva antiga (`LuminaireEngine.EMIT.on`) fica desligada.
+- Custo medido em 1080p: cerca de 1 ms (CPU + GPU).
+- Trava: `test_scene_light`.
+
+### REGRA DO DONO: auditar toda emissão antes de dar ok
+Mexeu em luz, rode `python tools/auditoria_luz.py` e OLHE `tools/preview_out/fork_ideias/auditoria_luz.png`:
+toda fonte (poste perto, médio, longe, descanso, loja, evento, elite, castelo) × os 6 atos, com a referência na
+primeira linha. Senso crítico: se algo pode melhorar, refaça e audite tudo de novo. Só dar ok quando estiver bom
+em todas as distâncias e em todos os atos.
+
 ## Luz suave (Out/2026, queixa do dono: "no fim da luz fica quadriculado")
 O fim de toda poça (poste, tocha, braseiro, fogueira, porta, janela) saía em
 blocos de 4 px: a luz era POSTERIZADA (8 degraus + Bayer 4x4) no lightmap de 1/4
@@ -296,3 +317,23 @@ escura sobre fundo claro (asas no céu do pôr do sol). Saiu: sobra só a conver
 onde ficam os monstros, e crescendo para a borda do tubo. Trava em `test_crt_levels` (centro sem franja).
 
 - Out/2026: oclusor de HORIZONTE (WorldRoad._horizonLight, z=998) = a esfera esconde o que está além da crista no lightmap; luz que deve cair no chão do lado de cá precisa de z < 998 (poça do portão usa REL_CREST-0.05). Micro de intensidade 0 força o composite de dia para a curvatura valer sempre.
+
+## Inimigo na frente do castelo e chegada ao portão (24/Dez/2026, protótipo CENA_V2)
+
+- Quem emerge atrás da crista entra no mapa de profundidade por `WorldRoad.markBehind` (inimigo, postes, árvores, entulho) com alpha 0,5; o shader de profundidade corta essa parte dentro do domo. A luz do castelo é `back`: nunca ilumina a frente de quem está entre ele e a câmera. O brilho antigo do lightmap é tapado por `WorldRoad.hideFromCastle` (z entre `HORIZON_Z` e `CASTLE_LIGHT_Z`). Trava: `test_castle_glow_depth`.
+- O castelo distante não acende o chão: `floorK = castleSpillK(progress)`. Trava: `test_castle_light`.
+- Chegada: `WorldRoad.ARRIVE` (dados em `scene_v2.lua`, nil no jogo normal) abre o fim da estrada até a largura do portão e aplaina o domo de `from` a `to` do trecho. `domeGeom` e `roadK` são a fonte única; ninguém lê `ROAD_FAR` direto. Trava: `test_castle_arrival`.
+- Portão do chefe: ao escolher a bandeira do chefe, `WorldRoad.planStop(..., gate=true)` chama `planGate`, que põe dois pares simétricos de postes (`ARRIVE.posts`, rel 9,2 e 19) e tira os avulsos ainda fora da vista. Trava: `test_castle_arrival`. Captura pelo fluxo real, com sementes: `PORTA_ACTS=1-2 lovec . test_one shot_porta_castelo`.
+- Quadros da porta em `world_v2/anim/{abyss,marsh,dusk}_castle_door` saem de `python tools/portas_castelo.py` (fonte intacta em `tools/preview_out/portas_origem`): abyss tinha o vão transparente, marsh um bloco e uma folha soltos, dusk fitas amarelas.
+
+## Cena V2: acabamento de 25/12/2026 (padrão do jogo; `CENA_V2=0` volta ao cenário antigo)
+- **Sombra por fonte** (`engine/SceneLight.lua`, `blocked`): do pixel de chão marcha até a luz pelo mapa de profundidade; quem tem o pé perto da própria fonte não conta. Luz `back` não faz sombra.
+- **Resposta do chão**: no COMP o chão é normalizado pela média da região (12 amostras), senão grama escura some e estrada clara estoura.
+- **Céu** (`SceneLight.setSky`, dados em `light_points.sky`): brilho em volta do sol ou horizonte; `disc`/`core` acendem o disco pintado (atos 3 e 6).
+- **Tremulação** (`M.flicker`) usa `WorldRoad._time`, nunca `love.timer.getTime`: com relógio de parede um engasgo vira salto de brilho.
+- **Luz do marco** cai com alfa ao cubo só abaixo de 1. O destaque do cursor passa alfa 1,4: elevar ao cubo dava 2,75x num quadro.
+- **Névoa de intenção** (`WeatherEngine.HAZE_DEPTH`): densa no horizonte, quase nula perto da câmera, sem retângulo chapado.
+- **Vaga-lumes**: `FF_DUSK = { luma onde começa, luma onde completa, fração }`; dia claro tem que dar zero (`test_weather`).
+- **Outros ganchos**: `WorldRoad.EDGE_INK` (traço da borda, 0 na neve), `RoadTiles.SNOW2`, `LandmarkBase.SOFT` (borda em xadrez vira alfa suave), `LuminaireEngine.EMBER_MAX`, `WorldRoad.smokeV2`.
+- `ROAD_FAR` abaixo de 0,18 estica a textura dos ramos além do limite de `test_road_fork_surface`.
+- Conferência: `python tools/varredura_cena.py` e `python tools/varredura_cena.py paradas`.

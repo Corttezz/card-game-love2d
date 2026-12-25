@@ -320,10 +320,38 @@ local function envColor(field)
     }
 end
 
+function WorldRoad.arriveAt(progress)
+    local A = WorldRoad.ARRIVE
+    if not A then return 0 end
+    local k = math.min(1, math.max(0, (progress - A.from) / (A.to - A.from)))
+    return k * k * (3 - 2 * k)
+end
+function WorldRoad.arriveK()
+    if not WorldRoad.ARRIVE then return 0 end
+    local camZ = WorldRoad._camZ or 0
+    local a = WorldRoad.arriveAt((camZ - (WorldRoad._segBase or 0)) / SEGMENT_LEN)
+    local bl = WorldRoad._blend
+    if bl and WorldRoad._prevBiomeIndex and WorldRoad._segBasePrev then
+        local k = math.min(1, bl.t / bl.duration)
+        local b = WorldRoad.arriveAt((camZ - WorldRoad._segBasePrev) / SEGMENT_LEN)
+        a = math.max(a, b * (1 - k * k * (3 - 2 * k)))
+    end
+    return a
+end
+function WorldRoad.arriveFar()
+    local r = WorldRoad._lastRect
+    local w, h = r and r.w or 16, r and r.h or 9
+    return WorldRoad.ARRIVE.road * math.min(1, h * 1.5 / w)
+end
+
 local function domeGeom(x, y, w, h)
     local crestY = math.floor(y + h * CREST_RATIO)
     local bottomY = y + h
     local R = w * DOME_R_FACTOR
+    local arrive = WorldRoad.arriveK()
+    if arrive > 0 then
+        R = w / ((1 - arrive) / DOME_R_FACTOR + arrive / WorldRoad.ARRIVE.dome)
+    end
     local cx = x + w / 2
     local cy = crestY + R
 
@@ -396,16 +424,35 @@ local function scanContentRect(img, path, data)
     contentRect[img] = x0 and { x0 = x0, y0 = y0, x1 = x1, y1 = y1 } or false
 end
 
+function WorldRoad.artPath(name)
+    local v2 = WorldRoad.ART_V2 and ("assets/sprites/world_v2/" .. name .. ".png")
+    if v2 and love.filesystem.getInfo(v2) then return v2 end
+    return "assets/sprites/world/" .. (WorldRoad.ART_V2 and name:match("^%a+_(cloud_%d+)$") or name) .. ".png"
+end
+
+function WorldRoad.newArtImage(data, path)
+    if not path:find("world_v2", 1, true) then
+        local img = love.graphics.newImage(data)
+        img:setFilter("nearest", "nearest")
+        return img
+    end
+    local solid = WorldRoad.solidMips and (path:find("lantern", 1, true)
+        or path:find("brazier", 1, true) or path:find("torch", 1, true))
+    local img = solid and WorldRoad.solidMips(data) or love.graphics.newImage(data, { mipmaps = true })
+    img:setFilter("linear", "nearest")
+    img:setMipmapFilter("linear", 0)
+    return img
+end
+
 local function tryLoadPng(name)
-    local path = "assets/sprites/world/" .. name .. ".png"
+    local path = WorldRoad.artPath(name)
     if not love.filesystem.getInfo(path) then return nil end
     local okd, data = pcall(love.image.newImageData, path)
     if not okd or not data then return nil end
     local cdata, cut = PropCut.groundCut(data, name)
-    local ok, img = pcall(love.graphics.newImage, cdata)
+    local ok, img = pcall(WorldRoad.newArtImage, cdata, path)
     if cdata ~= data then cdata:release() end
     if not ok or not img then return nil end
-    img:setFilter("nearest", "nearest")
     scanContentRect(img, path, data)
     Scene.Contact.scan(img, data, cut)
     Scene.Contact.setFootRows(img, PropCut.data.footRows[name])
@@ -417,6 +464,14 @@ end
 
 local function readAnimFrames(key, light)
     local dir = "assets/sprites/world/anim/" .. key
+    if WorldRoad.ART_V2 then
+        local dv = "assets/sprites/world_v2/anim/" .. key
+        if love.filesystem.getInfo(dv) then
+            dir = dv
+        elseif love.filesystem.getInfo("assets/sprites/world_v2/" .. key .. ".png") then
+            return nil
+        end
+    end
     local info = love.filesystem.getInfo(dir)
     if not info or info.type ~= "directory" then return nil end
     local files = love.filesystem.getDirectoryItems(dir)
@@ -434,11 +489,11 @@ local function readAnimFrames(key, light)
             local ok, im = false, nil
             if okd and data then
                 local cdata = light and PropCut.groundCut(data, key) or data
-                ok, im = pcall(love.graphics.newImage, cdata)
+                ok, im = pcall(WorldRoad.newArtImage, cdata, path)
                 if cdata ~= data then cdata:release() end
             end
             if ok and im then
-                im:setFilter("nearest", "nearest")
+                if path:find("world_v2", 1, true) then PropCut.sizeK[im] = PropCut.data.sizeK[key] end
                 if not light then
                     scanContentRect(im, path, data)
                     Scene.Contact.scan(im, data)
@@ -505,6 +560,10 @@ local function luminairePath(bid, kind, variant)
     local hit = lumPathCache[key]
     if hit ~= nil then return hit or nil end
     local found = false
+    if WorldRoad.ART_V2 then
+        local v2 = WorldRoad.artPath(bid .. "_" .. kind .. "_" .. variant)
+        if v2:find("world_v2", 1, true) then return v2 end
+    end
     local p1 = "assets/sprites/world/" .. bid .. "_" .. kind .. "_"
         .. variant .. ".png"
     if love.filesystem.getInfo(p1) then
@@ -859,7 +918,7 @@ local MAKERS = {
 local function getSprite(kind, variant, bid)
     local key
     if kind == "cloud" then
-        key = "cloud_" .. variant
+        key = WorldRoad.ART_V2 and ((bid or rawBiome().id) .. "_cloud_" .. variant) or ("cloud_" .. variant)
     elseif kind == "castle" then
         key = (bid or rawBiome().id) .. "_castle"
     elseif kind == "mountains" then
@@ -998,6 +1057,7 @@ local function rollProp(p, z, forcedSide, noLum)
                 verdict = "skip"
             end
         end
+        if verdict ~= "skip" and WorldRoad.postTooClose(p, z) then verdict = "skip" end
         if verdict ~= "skip" and (z >= nextZ or verdict == "force") then
             p.kind = roadKind
             WorldRoad._nextLumZ[p.side] = z + LUM_STEP + rng:random() * LUM_JIT
@@ -1270,7 +1330,7 @@ function WorldRoad.travel(opts)
         onComplete = opts.onComplete,
     }
     WorldRoad.planStop(WorldRoad._camZ + dist,
-        opts.encounter and (opts.encounter.img or opts.encounter.anim) and true)
+        opts.encounter and (opts.encounter.img or opts.encounter.anim) and true, opts.gate)
     if opts.encounter and (opts.encounter.img or opts.encounter.anim) then
         local e = opts.encounter
         WorldRoad._encounter = {
@@ -1305,7 +1365,7 @@ local function roadWobble(worldZ, t, w)
     return (math.sin(worldZ * 0.11) * 0.5
         + math.sin(worldZ * 0.30 + 2.1) * 0.32
         + math.sin(worldZ * 0.71 + 0.7) * 0.18)
-        * w * 0.045 * (0.28 + 0.72 * t)
+        * w * 0.045 * (0.28 * (1 - WorldRoad.arriveK()) + 0.72 * t)
 end
 WorldRoad._roadWobble = roadWobble
 
@@ -1605,6 +1665,7 @@ local function drawLandmarkSmoke(key, px, py, iw, ih, s, alpha, thin)
     local rise = ih * s * 0.52 * (thin and 0.8 or 1)
     local cr, cg, cb = 0.80, 0.77, 0.72
     if sm and sm.color then cr, cg, cb = sm.color[1], sm.color[2], sm.color[3] end
+    if WorldRoad.smokeV2 then return WorldRoad.smokeV2(key, mx, my, ih * s, s, alpha, thin) end
     for k = 0, 2 do
         local p = (WorldRoad._time * 0.30 + k * 0.333) % 1
         local a = alpha * 0.40 * k0 * math.min(1, p * 5) * (1 - p)
@@ -1627,6 +1688,7 @@ local function drawLandmarkSmoke(key, px, py, iw, ih, s, alpha, thin)
 end
 
 local function submitLandmarkLight(key, px, py, iw, ih, s, rel, seed, alphaK, lmk)
+    if WorldRoad.landmarkGlow then WorldRoad.landmarkGlow(key, px, py, iw, ih, s, seed, alphaK or 1) end
     local L = lmCfg(LANDMARK_LIGHT, key)
     if not L or not LightEngine.submitMicro then return end
     alphaK = alphaK or 1
@@ -2093,7 +2155,7 @@ end
 local skyTopColorCache = {}
 local function mountainsSkyColor(bid)
     if skyTopColorCache[bid] ~= nil then return skyTopColorCache[bid] end
-    local path = "assets/sprites/world/" .. bid .. "_mountains.png"
+    local path = WorldRoad.artPath(bid .. "_mountains")
     local color = false
     if love.filesystem.getInfo(path) then
         local ok, data = pcall(love.image.newImageData, path)
@@ -2226,8 +2288,8 @@ local function drawClouds(g, x, y, w)
     local tr, tg, tb = normTint(tint)
     local sky = mountainsSkyColor(rawBiome().id) or envColor("skyHorizon")
     local hz = getHazeShader()
-    for _, c in ipairs(WorldRoad._clouds) do
-        local img = getSprite("cloud", c.variant)
+    for ci, c in ipairs(WorldRoad._clouds) do
+        local img = getSprite("cloud", WorldRoad.ART_V2 and (ci - 1) % 4 or c.variant)
         if img then
             local a = math.min(1, (tint[4] or 0.5) + 0.35) * (c.far and 0.7 or 1)
             local s = c.scale * sw
@@ -2312,6 +2374,14 @@ local function stripTransform(g, x, w, camZ, iw, ih, bid)
     local off = (cel and cel.painted) and (cel.painted * tileW - PropCut.sunXr(bid) * w)
         or (camZ * 2.5 * sx) % tileW
     return sx, yTop, tileW, off
+end
+
+WorldRoad.stripTransform = stripTransform
+function WorldRoad.biomeId() return rawBiome().id end
+function WorldRoad.stripSize(bid)
+    local img = getSprite("mountains", 0, bid)
+    if not img then return 1, 1 end
+    return img:getDimensions()
 end
 
 local function drawStripTiles(img, x, sx, yTop, tileW, off)
@@ -2406,7 +2476,7 @@ local function drawMountainsFront(g, x, w, camZ)
     local bl = WorldRoad._blend
     if bl and WorldRoad._prevBiomeIndex then
         local t = math.min(1, bl.t / bl.duration)
-        drawMountainsFrontOf(g, x, w, camZ, rawBiome().id, 1)
+        drawMountainsFrontOf(g, x, w, camZ, rawBiome().id, WorldRoad.CROSSFADE and t or 1)
         drawMountainsFrontOf(g, x, w, camZ, rawBiome(WorldRoad._prevBiomeIndex).id, 1 - t)
     else
         drawMountainsFrontOf(g, x, w, camZ, rawBiome().id, 1)
@@ -2638,7 +2708,7 @@ function LMG.lumPrepass(g, w, camZ)
                 local size = kindSize(p.kind, p.bid) * (p.big or 1) * (PropCut.sizeK[img] or 1)
                 local sc = g.scaleAt(size, tP, img:getHeight())
                 if PropCut.nearFade(sc, screenK, true) > 0 then
-                    local halfR = ROAD_HALF * w * (0.30 + 0.70 * (tP ^ 1.15))
+                    local halfR = ROAD_HALF * w * WorldRoad.roadK(tP)
                     local px = g.cx + WorldRoad.postCenter(p.bid, p.kind, p.side, sc, halfR, p.variant)
                         + roadWobble(p.z, tP, w)
                     local py = g.latY(px - g.cx, tP)
@@ -2711,6 +2781,13 @@ local function drawEncounterBehind(g, x, w, camZ)
     else
         love.graphics.draw(e.img, bx0, by0, 0, s, s)
     end
+    if WorldRoad.markBehind then
+        WorldRoad.markBehind(e.img, nil, bx0, by0, s, s, 0, 0, crest, e.anim and function()
+            local r, g2, b, a = love.graphics.getColor()
+            e.anim:draw(bx0, by0, s, { r, g2, b, a })
+        end or nil, e.iw, e.ih)
+        WorldRoad.hideFromCastle(e, bx0, by0, s)
+    end
 end
 
 local function drawPropsBehind(g, x, w, camZ)
@@ -2734,7 +2811,7 @@ local function drawPropsBehind(g, x, w, camZ)
             local pxX = g.cx + p.side * w * (0.11 + p.lane * 0.38)
             local edef = LuminaireEngine.def(p.bid, p.kind)
             if edef and edef.roadside then
-                pxX = g.cx + p.side * WorldRoad.postLateral(ROAD_HALF * w * 0.30, p.bid) + roadWobble(p.z, 0, w)
+                pxX = g.cx + p.side * WorldRoad.postLateral(ROAD_HALF * w * WorldRoad.roadK(0), p.bid) + roadWobble(p.z, 0, w)
             end
             local crest = g.crestYAt(pxX)
             local img = getSprite(p.kind, p.variant, p.bid)
@@ -2762,19 +2839,22 @@ local function drawPropsBehind(g, x, w, camZ)
                 local px2, pin = pxX - (lumAnc.offX or 0) * s * lumFlip, (lumAnc.offX or 0) * s * lumFlip
                 if edef.roadside then
                     local pcx
-                    pcx, lumFlip, pin = WorldRoad.postCenter(p.bid, p.kind, p.side, s, ROAD_HALF * w * 0.30, p.variant)
+                    pcx, lumFlip, pin = WorldRoad.postCenter(p.bid, p.kind, p.side, s, ROAD_HALF * w * WorldRoad.roadK(0), p.variant)
                     px2 = g.cx + pcx + roadWobble(p.z, 0, w)
                 end
                 local sink = (1 - em) * ih * s
                 local baseY = crest + sink
                 if WorldRoad._trace then
                     WorldRoad._trace(p, px2 + pin, baseY, fadeA, 0, "behind", ih * s, iw * s,
-                        g.cx + roadWobble(p.z, 0, w), ROAD_HALF * w * 0.30)
+                        g.cx + roadWobble(p.z, 0, w), ROAD_HALF * w * WorldRoad.roadK(0))
                 end
                 local cb = Scene.Grade.color(Scene.Grade.familyOf(p.kind, true), 0, LMG.c)
                 love.graphics.setColor(cb[1] * 0.7, cb[2] * 0.7, cb[3] * 0.7, fadeA)
                 love.graphics.draw(img, math.floor(px2), math.floor(baseY),
                     0, s * lumFlip, s, iw / 2, ih)
+                if WorldRoad.markBehind and fadeA >= 0.5 then
+                    WorldRoad.markBehind(img, nil, math.floor(px2), math.floor(baseY), s * lumFlip, s, iw / 2, ih, crest)
+                end
                 if WorldRoad._seq then WorldRoad._seq("prop", p, 0, px2, baseY, iw * s, ih * s, fadeA, crest) end
                 local flameTopY = baseY - ih * s * (1 - (lumAnc.ay or 0.3))
                 if flameTopY > crest - ih * s and flameTopY < crest - 1 then
@@ -2827,6 +2907,11 @@ local function drawPropsBehind(g, x, w, camZ)
                             local cprev = PropCut.beginDepth(cimg, 0)
                             PropCut.draw(cimg, p.kind, math.floor(pxX + off),
                                 math.floor(ccrest + (1 - em) * cihv * cs), 0, cs * cvv.flip, cs)
+                            if WorldRoad.markBehind and fadeA >= 0.5 then
+                                WorldRoad.markBehind(cimg, PropCut.get(cimg, p.kind), math.floor(pxX + off),
+                                    math.floor(ccrest + (1 - em) * cihv * cs), cs * cvv.flip, cs,
+                                    cimg:getWidth() / 2, cihv, ccrest)
+                            end
                             PropCut.endDepth(cprev)
                         end
                     end
@@ -2839,6 +2924,10 @@ local function drawPropsBehind(g, x, w, camZ)
                 if WorldRoad._seq then WorldRoad._seq("prop", p, 0, pxX, crest + sink, iw * s, ihv * s, fadeA, crest) end
                 PropCut.draw(img, p.kind, math.floor(pxX),
                     math.floor(crest + sink), 0, s * vflip, s)
+                if WorldRoad.markBehind and fadeA >= 0.5 then
+                    WorldRoad.markBehind(img, PropCut.get(img, p.kind), math.floor(pxX),
+                        math.floor(crest + sink), s * vflip, s, iw / 2, ihv, crest)
+                end
                 PropCut.endDepth(bprev)
             end
         end
@@ -3027,7 +3116,7 @@ local function drawTerrainDetail(g, x, w, camZ)
                 local h2 = ((ci * 69497) % 1013) / 1013
                 local side = (ci % 2 == 0) and -1 or 1
                 local roadC = g.cx + roadWobble(z, t, w)
-                local half = ROAD_HALF * w * (0.30 + 0.70 * (t ^ 1.15))
+                local half = ROAD_HALF * w * WorldRoad.roadK(t)
                 local cxr = roadC + side * (half + w * (0.03 + h2 * 0.22)
                     * (0.35 + 0.65 * t))
                 local halfW = w * (0.04 + h2 * 0.06) * (0.35 + 0.65 * t)
@@ -3151,9 +3240,48 @@ LMG.PLAN = { midLo = 6.9, midHi = 12.3, midPick = 9.0, sameGap = 5, oppGap = 2.5
                        { lo = 33.6, hi = 42.5, haveLo = 33.5, haveHi = 42.5 } } }
 WorldRoad.LUM_PLAN = LMG.PLAN
 
-function WorldRoad.planStop(stopZ, battle)
+function WorldRoad.planGate(pl)
+    local b = rawBiome()
+    local kind = LuminaireEngine.roadKind(b.id)
+    if not kind or not WorldRoad._props then return end
+    local hidden = WorldRoad._camZ + REL_CREST + (#WorldRoad.ARRIVE.posts > 0 and EMERGE_BAND or 0)
+    for _, q in ipairs(WorldRoad._props) do
+        local d = not q.ghost and not q.gate and LuminaireEngine.def(q.bid, q.kind)
+        if d and d.roadside and q.z > hidden then q.forkHide = q.forkHide or WorldRoad._time or 0 end
+    end
+    for _, rel in ipairs(WorldRoad.ARRIVE.posts) do
+        local z = pl.stop + rel
+        if z > hidden then
+            for side = -1, 1, 2 do
+                WorldRoad._uid = (WorldRoad._uid or 0) + 1
+                WorldRoad._props[#WorldRoad._props + 1] = { kind = kind, bid = b.id, side = side, z = z,
+                    lane = LuminaireEngine.ROAD_LANE, variant = 0, big = 1, jitter = 0, reserved = true,
+                    gate = true, uid = WorldRoad._uid }
+            end
+        end
+    end
+end
+
+function WorldRoad.planStop(stopZ, battle, gate)
+    local old = WorldRoad._plan
+    if old and old.gate and not battle and math.abs(old.stop - stopZ) < 0.5 then return end
     WorldRoad._plan = { stop = stopZ, battle = battle and true or false }
+    if gate and WorldRoad.ARRIVE then
+        WorldRoad._plan.gate = true
+        WorldRoad.planGate(WorldRoad._plan)
+        return
+    end
     WorldRoad._reservePosts(WorldRoad._plan)
+end
+
+WorldRoad.POST_GAP = { same = 9, opp = 4 }
+function WorldRoad.postTooClose(p, z)
+    local G = WorldRoad.POST_GAP
+    for _, q in ipairs(WorldRoad._props) do
+        local d = q ~= p and not q.ghost and not q.forkHide and LuminaireEngine.def(q.bid, q.kind)
+        if d and d.roadside and math.abs(q.z - z) < (q.side == p.side and G.same or G.opp) then return true end
+    end
+    return false
 end
 
 LMG.RESERVE = { spawnRel = REL_CREST + EMERGE_BAND, step = 0.4 }
@@ -3165,7 +3293,7 @@ function WorldRoad._reservePosts(pl, free)
         if pl.battle or not band.battle then
             local have = false
             for _, q in ipairs(WorldRoad._props) do
-                local qd = not q.ghost and LuminaireEngine.def(q.bid, q.kind)
+                local qd = not q.ghost and not q.forkHide and LuminaireEngine.def(q.bid, q.kind)
                 local qr = q.z - pl.stop
                 if qd and qd.roadside and qr >= band.haveLo and qr <= band.haveHi then have = true end
             end
@@ -3187,7 +3315,7 @@ function WorldRoad._reservePosts(pl, free)
                                 crowded = true
                             end
                         end
-                        if (pass == 2 or not crowded) and WorldRoad.lumPlanVerdict(p, z, kind, b.id) ~= "skip" then
+                        if (pass == 2 and not WorldRoad.postTooClose(p, z) or not crowded) and WorldRoad.lumPlanVerdict(p, z, kind, b.id) ~= "skip" then
                             WorldRoad._uid = (WorldRoad._uid or 0) + 1
                             p.uid = WorldRoad._uid
                             WorldRoad._props[#WorldRoad._props + 1] = p
@@ -3249,7 +3377,7 @@ function LMG.lumFits(p, z, kind, pl, bid)
         if tf and rf > FORK_REL - 0.5 and rf < P.skipHi then
             local k = math.min(1, math.max(0, (rf - FORK_REL) / (MARK_REL - FORK_REL)))
             k = k * k * (3 - 2 * k)
-            local hf = ROAD_HALF * w * (0.30 + 0.70 * (tf ^ 1.15))
+            local hf = ROAD_HALF * w * WorldRoad.roadK(tf)
             local wob = roadWobble(z, tf, w)
             local sf = g.scaleAt(size, tf, img:getHeight())
             local _, _, _, footX = WorldRoad.postCenter(bid, kind, p.side, sf, hf)
@@ -3276,7 +3404,7 @@ function WorldRoad.postBox(bid, kind, side, z, camZ, g, w, out)
     local over = math.max(0, -rel)
     local iw, ih = img:getWidth(), img:getHeight()
     local s = g.scaleAt(kindSize(kind, bid) * (PropCut.sizeK[img] or 1) * PropCut.crestK(kind, t), t, ih)
-    local halfR = ROAD_HALF * w * (0.30 + 0.70 * (t ^ 1.15))
+    local halfR = ROAD_HALF * w * WorldRoad.roadK(t)
     local wob = roadWobble(z, t, w)
     local sy = g.latY(side * WorldRoad.postLateral(halfR, bid) + wob, t) + over * g.h * 0.13
     local pcx, flip = WorldRoad.postCenter(bid, kind, side, s, halfR, 0)
@@ -3441,6 +3569,7 @@ function WorldRoad.lumPlanVerdict(p, z, kind, bid)
     local P = LMG.PLAN
     local rel = z - pl.stop
     local relN = rel - (MARK_REL - ARRIVE_REL)
+    if pl.gate and rel > P.nearLo then return "skip" end
     if (rel > P.skipLo and rel < P.skipHi) or (relN > P.skipLo and relN < P.skipHi)
        or (rel > P.nearLo and rel < P.nearHi) then
         return "skip"
@@ -3560,7 +3689,7 @@ function LMG.clearFreshCover(f)
             for dz = 0.5, 24, 0.5 do
                 local z = z0 - dz
                 if z - camZ <= -7 then break end
-                if not covers(q, z) then
+                if not covers(q, z) and not WorldRoad.postTooClose(q, z) then
                     q.z = z
                     if not WorldRoad._postBaseOnRoad(q) then moved = true break end
                     q.z = z0
@@ -3614,7 +3743,7 @@ function LMG.layoutMarks(f)
                 local hb = 10 * (0.30 + 0.70 * t)
                 local tgt = rel < MARK_REL + 1 and nearB or farB
                 tgt[#tgt + 1] = { x1 = cxp - hb, x2 = cxp + hb, rel = rel, t = t,
-                    hf = ROAD_HALF * w * (0.30 + 0.70 * (t ^ 1.15)), wob = roadWobble(p.z, t, w),
+                    hf = ROAD_HALF * w * WorldRoad.roadK(t), wob = roadWobble(p.z, t, w),
                     jag = 5 * (0.30 + 0.70 * t) + 7 * (0.35 + 0.65 * t) }
             end
         end
@@ -3775,7 +3904,7 @@ function LMG.clearSide(f, i)
 end
 function LMG.clearShift(iw, s, t, w)
     local C = LMG.CLEAR
-    local hr = ROAD_HALF * w * (0.30 + 0.70 * (math.max(0, t) ^ 1.15)) * WorldRoad.roadVis()
+    local hr = ROAD_HALF * w * WorldRoad.roadK(math.max(0, t)) * WorldRoad.roadVis()
     return hr * C.roadK + iw * s * C.iwK + C.pad
 end
 
@@ -3850,7 +3979,7 @@ function PropCut.forkHideOne(p, f, g, w, camZ, now)
     end
     if not hide and rel > FORK_REL - 1.5 and rel <= REL_CREST + EMERGE_BAND and f.n > 1 then
         local t = g.tOf(rel) or 0
-        local halfRF = ROAD_HALF * w * (0.30 + 0.70 * (t ^ 1.15))
+        local halfRF = ROAD_HALF * w * WorldRoad.roadK(t)
         for ci = 0, nc do
             local x = g.cx + p.side * w * (0.11 + 0.38 * t + p.lane * 0.38)
             if ci > 0 then
@@ -3881,7 +4010,7 @@ function WorldRoad._postBase(q, camZ, g, w, out)
     local img = getSprite(q.kind, 0, q.bid)
     if not img then return nil end
     local s = g.scaleAt(kindSize(q.kind, q.bid) * (PropCut.sizeK[img] or 1) * PropCut.crestK(q.kind, t), t, img:getHeight())
-    local hf = ROAD_HALF * w * (0.30 + 0.70 * (t ^ 1.15))
+    local hf = ROAD_HALF * w * WorldRoad.roadK(t)
     local pcx, flip = WorldRoad.postCenter(q.bid, q.kind, q.side, s, hf, 0)
     local anc = LuminaireEngine.anchor(q.bid, q.kind, 0, luminairePath(q.bid, q.kind, 0))
     local fa, fb = (anc.fL or -2) * s * flip, (anc.fR or 2) * s * flip
@@ -3941,7 +4070,7 @@ local function drawGrass(g, x, w, camZ, relFrom, relTo)
                 return g.cx + roadWobble(z, t, w)
             end,
             roadHalf = function(t)
-                return ROAD_HALF * w * (0.30 + 0.70 * (t ^ 1.15)) * vis
+                return ROAD_HALF * w * WorldRoad.roadK(t) * vis
             end,
             roadCenters = function(z, t)
                 local f = WorldRoad._fork
@@ -4019,6 +4148,30 @@ function WorldRoad.forkMousePressed(mx, my)
     return true
 end
 
+WorldRoad.sweptPosts = {}
+function WorldRoad.hideSweptPosts(f)
+    local c = f.converge
+    local cam, k0 = WorldRoad._camZ, c.k
+    local swept = {}
+    for s = 0, 40 do
+        c.k = s / 40
+        WorldRoad._camZ = c.z0 + c.dist * c.k
+        for _, p in ipairs(WorldRoad._props) do
+            local d = not p.ghost and not swept[p] and LuminaireEngine.def(p.bid, p.kind)
+            local rel = d and d.roadside and p.z - WorldRoad._camZ
+            if rel and rel > FORK_REL and rel < REL_CREST + EMERGE_BAND then
+                local on, arm = WorldRoad._postBaseOnRoad(p)
+                if on and (f.dirs[arm] or 0) ~= 0 then swept[p] = true end
+            end
+        end
+    end
+    c.k, WorldRoad._camZ = k0, cam
+    for p in pairs(swept) do
+        p.forkHide = p.forkHide or WorldRoad._time or 0
+        WorldRoad.sweptPosts[p.uid or 0] = true
+    end
+end
+
 function WorldRoad.forkChoose(i)
     local f = WorldRoad._fork
     if not f or f.converge or not f.nodes[i] or i > f.n then return false end
@@ -4026,12 +4179,13 @@ function WorldRoad.forkChoose(i)
     f.hover = i
     f.converge = { t = 0, k = 0, duration = 2.4,
                    z0 = WorldRoad._camZ, dist = MARK_REL - ARRIVE_REL }
+    WorldRoad.hideSweptPosts(f)
     Sfx.play("cardSelect")
     local node = f.nodes[i]
     local nt = node.type
     local fights = nt == "battle" or nt == "elite" or nt == "mini_boss"
     WorldRoad.planStop(WorldRoad._camZ + MARK_REL - ARRIVE_REL
-        + ((fights or nt == "boss") and WorldRoad.TRAVEL_DISTANCE or 0), fights)
+        + ((fights or nt == "boss") and WorldRoad.TRAVEL_DISTANCE or 0), fights, nt == "boss")
     local pg, pw = LMG.planGeom()
     require("src.ui.CastleDrift").pick(f.dirs[i], WorldRoad._camZ, MARK_REL - ARRIVE_REL, nt == "boss",
         WorldRoad.isWalkType(nt), WorldRoad.branchTurn(f, i, pg, pw))
@@ -4108,6 +4262,13 @@ function WorldRoad.roadVis()
 end
 WorldRoad.FORK_MARK_REL = MARK_REL
 WorldRoad.FORK_REL_MIN = FORK_REL
+WorldRoad.ROAD_FAR = 0.30
+function WorldRoad.roadK(t)
+    local F = WorldRoad.ROAD_FAR
+    local a = WorldRoad.arriveK()
+    if a > 0 then F = F + (WorldRoad.arriveFar() - F) * a end
+    return F + (1 - F) * (t ^ 1.15)
+end
 function WorldRoad.forkClearK(a)
     return math.min(1, a * 2.5)
 end
@@ -4117,7 +4278,7 @@ WorldRoad.ROAD_TIP = { t = 0.085, dark = 0.62, pow = 1.4 }
 function WorldRoad.roadTipK(t)
     local T = WorldRoad.ROAD_TIP
     if t >= T.t then return 1 end
-    return 1 - T.dark * (1 - math.max(0, t) / T.t) ^ T.pow
+    return 1 - T.dark * (1 - WorldRoad.arriveK()) * (1 - math.max(0, t) / T.t) ^ T.pow
 end
 WorldRoad._tipSpans = { n = 0, l = {}, r = {}, a = {}, sl = {}, sr = {}, y = {} }
 WorldRoad.FORK_RECEDE = { by = 0.5 }
@@ -4160,7 +4321,7 @@ local function drawRoad(g, x, w, camZ)
     end
     local hash = WorldRoad._roadHash
     local RoadFork = require("engine.RoadFork")
-    local biomeNow = rawBiome()
+    local biomeNow = WorldRoad._roadBiome or rawBiome()
     local tile = RoadSurface.get(biomeNow.id, biomeNow)
     local st = RoadSurface.style(biomeNow.id)
     local tw, th = 1, 1
@@ -4178,7 +4339,7 @@ local function drawRoad(g, x, w, camZ)
         local t = sy / groundH
         local rel = REL_CREST * (1 - t ^ (1 / T_POW))
         local worldZ = camZ + rel
-        local half0 = ROAD_HALF * w * (0.30 + 0.70 * (t ^ 1.15)) * vis
+        local half0 = ROAD_HALF * w * WorldRoad.roadK(t) * vis
         local rowId = math.floor(worldZ * 2.3)
         RT[k], RREL[k], RWZ[k], RH[k], RROW[k] = t, rel, worldZ, half0, rowId
         RBL[k] = hash(math.floor(worldZ / 1.9) * 3 + math.floor(t * 5))
@@ -4292,11 +4453,12 @@ local function drawRoad(g, x, w, camZ)
     local function decorate(xL, xR, dL, dR, aMul, oL, oR)
         local yL = math.floor(g.latY(xL - cx, t))
         local yR = math.floor(g.latY(xR - cx, t))
-        if dL and hash(rowId * 5 + 2) > 0.25 then
-            rect(xL - 2, yL, 2, step, roadEdge[1], roadEdge[2], roadEdge[3], 0.85 * aMul)
+        local ink = WorldRoad.EDGE_INK and WorldRoad.EDGE_INK[WorldRoad.biomeId()] or 0.85
+        if dL and ink > 0 and hash(rowId * 5 + 2) > 0.25 then
+            rect(xL - 2, yL, 2, step, roadEdge[1], roadEdge[2], roadEdge[3], ink * aMul)
         end
-        if dR and hash(rowId * 11 + 4) > 0.25 then
-            rect(xR, yR, 2, step, roadEdge[1], roadEdge[2], roadEdge[3], 0.85 * aMul)
+        if dR and ink > 0 and hash(rowId * 11 + 4) > 0.25 then
+            rect(xR, yR, 2, step, roadEdge[1], roadEdge[2], roadEdge[3], ink * aMul)
         end
         if not newRow or t < WorldRoad.ROAD_TIP.t then return end
         dL, dR = dL and oL ~= false, dR and oR ~= false
@@ -4394,10 +4556,23 @@ local function drawRoad(g, x, w, camZ)
         local prevShader = love.graphics.getShader()
         love.graphics.setShader(st.glow and tile and RoadSurface.glowShader() or QuadMesh.untexturedShader())
         local rc = Scene.Grade.color("road", 1, LMG.c)
-        love.graphics.setColor(rc[1], rc[2], rc[3], 1)
+        love.graphics.setColor(rc[1], rc[2], rc[3], WorldRoad._roadAlpha or 1)
         qm:draw(0, qm.n, tile)
         love.graphics.setShader(prevShader)
     end
+end
+
+function WorldRoad.drawRoadPass(g, x, w, camZ)
+    local bl = WorldRoad._blend
+    if WorldRoad.CROSSFADE and bl and WorldRoad._prevBiomeIndex then
+        WorldRoad._roadBiome = rawBiome(WorldRoad._prevBiomeIndex)
+        drawRoad(g, x, w, camZ)
+        WorldRoad._roadBiome, WorldRoad._roadAlpha = nil, math.min(1, bl.t / bl.duration)
+        drawRoad(g, x, w, camZ)
+        WorldRoad._roadAlpha = nil
+        return
+    end
+    drawRoad(g, x, w, camZ)
 end
 
 function WorldRoad.forkE(fork)
@@ -4475,6 +4650,7 @@ local function shadowOpts(alphaK, flip, footPad, prof)
     o.alphaK, o.flip, o.footPad = alphaK, flip, footPad
     if prof then
         o.baseK, o.riseK, o.lenK = prof.baseK, prof.riseK, prof.lenK
+        o.alphaK = (alphaK or 1) * (prof.alphaK or 1)
     else
         o.baseK, o.riseK, o.lenK = nil, nil, nil
     end
@@ -4488,7 +4664,7 @@ function LMG.clutterForkK(px, rel, t, hw)
     local e = LMG.cEnv
     local g, w = e.g, e.w
     local tt = math.min(1, math.max(0, t))
-    local halfRF = ROAD_HALF * w * (0.30 + 0.70 * (tt ^ 1.15))
+    local halfRF = ROAD_HALF * w * WorldRoad.roadK(tt)
     local halfCorr = halfRF * (f2.n > 1 and 0.78 or 1) + (hw or 0)
     local keep = 1
     for bi = 1, f2.n do
@@ -4535,6 +4711,7 @@ function LMG.clutterEnv(g, x, w, camZ)
     e.getSprite, e.wobble, e.shadowOpts = getSprite, roadWobble, shadowOpts
     e.seq = WorldRoad._seq
     e.roadHalfK = ROAD_HALF
+    e.roadK = WorldRoad.roadK
     e.screenK = WorldRoad.enemyScreenK(g.h)
     e.pixRef = PropCut.PIX.ref
     e.flipToSun = PropCut.flipToSun
@@ -4666,6 +4843,19 @@ local function drawProps(g, x, w, camZ)
         else nearPass[#nearPass + 1] = p end
     end
     if Scene.Clutter.collect(nearPass, LMG.clutterEnv(g, x, w, camZ)) > 0 then
+        local k = 0
+        for i = 1, #nearPass do
+            local p = nearPass[i]
+            local tc = p.clutter and g.tOf(p.z - camZ)
+            if tc and tc < 0.25 then
+                farPass[#farPass + 1] = p
+            else
+                k = k + 1
+                nearPass[k] = p
+            end
+        end
+        for i = #nearPass, k + 1, -1 do nearPass[i] = nil end
+        table.sort(farPass, propZDesc)
         table.sort(nearPass, propZDesc)
     end
 
@@ -4771,7 +4961,7 @@ local function drawProps(g, x, w, camZ)
         love.graphics.draw(img, math.floor(lx), math.floor(py), 0, s, s, iw / 2, ih, kxF, 0)
         if WorldRoad._seq then WorldRoad._seq("landmark", lm.key, lm.z, lx, py, iw * s, ih * s, aL) end
         ShadowEngine.mask(img, nil, math.floor(lx), math.floor(py), 0, s, s, iw / 2, ih, kxF, t)
-        LMG.Base.over(lm.key, lx, py, iw, LMG.refH(lm.key, ih), s, t, aL, lc)
+        LMG.Base.over(lm.key, lx, py, iw, LMG.refH(lm.key, ih), s, t, aL, lc, lm.side)
         love.graphics.setColor(1, 1, 1, 1)
         if not (lmk and lmk.smoke == "thin" and _G.gameSettings and _G.gameSettings.reducedMotion) then
             drawLandmarkSmoke(lm.key, lx, py, iw, ih, s, aL, lmk and lmk.smoke == "thin")
@@ -4788,7 +4978,7 @@ local function drawProps(g, x, w, camZ)
         if lmk and lmk.dust and aL > 0.5 and not (_G.gameSettings and _G.gameSettings.reducedMotion)
            and love.math.random() < lmk.dust.rate / 60 then
             local ra = envColor("roadA")
-            local halfF = ROAD_HALF * (0.30 + 0.70 * (t ^ 1.15))
+            local halfF = ROAD_HALF * WorldRoad.roadK(t)
             WeatherEngine.emitDust((lx - g.cx) / w + (love.math.random() - 0.5) * halfF * 1.6,
                 lm.z, t, 0.01,
                 { math.min(1, ra[1] * 1.4), math.min(1, ra[2] * 1.35), math.min(1, ra[3] * 1.2) },
@@ -4866,7 +5056,7 @@ local function drawProps(g, x, w, camZ)
                 love.graphics.draw(img, math.floor(px), math.floor(py), 0, s, s, iw / 2, ih, kxF, 0)
                 if WorldRoad._seq then WorldRoad._seq("landmark", key, f.markZ, px, py, iw * s, ih * s, aMul) end
                 ShadowEngine.mask(img, nil, math.floor(px), math.floor(py), 0, s, s, iw / 2, ih, kxF, tM)
-                LMG.Base.over(key, px, py, iw, LMG.refH(key, ih), s, tM, aMul, LMG.lcH)
+                LMG.Base.over(key, px, py, iw, LMG.refH(key, ih), s, tM, aMul, LMG.lcH, cs)
                 if not (lmk and lmk.smoke == "thin" and _G.gameSettings and _G.gameSettings.reducedMotion) then
                     drawLandmarkSmoke(key, px, py, iw, ih, s, aMul, lmk and lmk.smoke == "thin")
                 end
@@ -4883,7 +5073,7 @@ local function drawProps(g, x, w, camZ)
                 if lmk and lmk.dust and not (_G.gameSettings and _G.gameSettings.reducedMotion)
                    and love.math.random() < lmk.dust.rate / 60 then
                     local ra = envColor("roadA")
-                    local halfF = ROAD_HALF * (0.30 + 0.70 * (tM ^ 1.15))
+                    local halfF = ROAD_HALF * WorldRoad.roadK(tM)
                     WeatherEngine.emitDust((px - g.cx) / w + (love.math.random() - 0.5) * halfF * 1.6,
                         camZ + relM, tM, 0.01,
                         { math.min(1, ra[1] * 1.4), math.min(1, ra[2] * 1.35), math.min(1, ra[3] * 1.2) },
@@ -4930,7 +5120,7 @@ local function drawProps(g, x, w, camZ)
             local rdef = LuminaireEngine.def(p.bid, p.kind)
             local roadHalf = nil
             if rdef and rdef.roadside then
-                roadHalf = ROAD_HALF * w * (0.30 + 0.70 * (t ^ 1.15))
+                roadHalf = ROAD_HALF * w * WorldRoad.roadK(t)
                 lateral = p.side * WorldRoad.postLateral(roadHalf, p.bid) + roadWobble(p.z, t, w)
             end
             local pxX = g.cx + lateral
@@ -4952,7 +5142,7 @@ local function drawProps(g, x, w, camZ)
 
             if img and not roadLum and not PropCut.kinds[p.kind] and WorldRoad._fork and rel > FORK_REL - 1.5 then
                 local f2 = WorldRoad._fork
-                local halfRF = ROAD_HALF * w * (0.30 + 0.70 * (t ^ 1.15))
+                local halfRF = ROAD_HALF * w * WorldRoad.roadK(t)
                 local halfCorr = halfRF * (f2.n > 1 and 0.78 or 1)
                 for bi = 1, f2.n do
                     if f2.dirs[bi] ~= 0 then
@@ -5191,8 +5381,13 @@ local function drawProps(g, x, w, camZ)
                         or (oc2.tuftsMin + math.floor(hsh * (oc2.tuftsMax - oc2.tuftsMin + 1)))
                     local hpx = oc2.baseCover * ihv * s * (isTree and 0.6 or 1)
                         * (oc2.tuftScale[1] + hsh * (oc2.tuftScale[2] - oc2.tuftScale[1]))
-                    GrassField.requireTufts(rel - 0.05, pxX, iw * s * 0.8, nT,
-                        hpx / GrassField.CELL_H, (p.z * 977.31) % 65536 + (p.side or 0) * 7)
+                    if WorldRoad.footTufts then
+                        WorldRoad.footTufts(img, rel, pxX, s * lumFlip * vflip, nT, hpx,
+                            (p.z * 977.31) % 65536 + (p.side or 0) * 7, iw * s * 0.8)
+                    else
+                        GrassField.requireTufts(rel - 0.05, pxX, iw * s * 0.8, nT,
+                            hpx / GrassField.CELL_H, (p.z * 977.31) % 65536 + (p.side or 0) * 7)
+                    end
                 end
 
                 if not p.ghost and p.kind ~= "tuft" and p.kind ~= "flowers" then
@@ -5594,7 +5789,7 @@ function WorldRoad.draw(x, y, w, h, actNumber)
     _profMark('dome')
     drawTerrainDetail(g, x, w, WorldRoad._camZ)
     _profMark('terrain')
-    drawRoad(g, x, w, WorldRoad._camZ)
+    WorldRoad.drawRoadPass(g, x, w, WorldRoad._camZ)
     _profMark('road')
     do
         local gg = g
@@ -5605,7 +5800,7 @@ function WorldRoad.draw(x, y, w, h, actNumber)
             relCrest = REL_CREST,
             roadCenter = function(z, t) return gg.cx + roadWobble(z, t, w) end,
             roadHalf = function(t)
-                return ROAD_HALF * w * (0.30 + 0.70 * (t ^ 1.15)) * 0.82
+                return ROAD_HALF * w * WorldRoad.roadK(t) * 0.82
             end,
             tint = envColor,
             forkActive = WorldRoad._fork ~= nil,
@@ -5765,6 +5960,9 @@ local function prewarmJobs(idx)
     getSprite("mountains", 0, bid); y()
     mountainsSkyColor(bid); y()
     getSprite("mountains_front", 0, bid); y()
+    if WorldRoad.ART_V2 then
+        for v = 0, 3 do getSprite("cloud", v, bid); y() end
+    end
     getSprite("castle", 0, bid); y()
     landmarkFrames(bid .. "_castle"); y()
     landmarkFrames(bid .. "_castle_door"); y()
@@ -5864,6 +6062,10 @@ function WorldRoad.clearCache()
     WorldRoad._landmark = nil
     WorldRoad._stop = nil
     WorldRoad._pendingFork = nil
+end
+
+if os.getenv("CENA_V2") ~= "0" then
+    require("src.data.scene_v2").apply(WorldRoad)
 end
 
 return WorldRoad

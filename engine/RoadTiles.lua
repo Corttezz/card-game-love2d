@@ -550,7 +550,38 @@ local function bootPrint(x, y, s)
     return nil
 end
 
+local function snowTrack(x, y, u, s)
+    local au = abs(u)
+    local n = fbm(x, y, s, 6, 24)
+    local fine = vnoise(x, y, 40, 130, s + 60) - 0.5
+    local w = au + (vnoise(x, y, 5, 26, s + 61) - 0.5) * 0.30
+    local bank = sstep(0.60, 0.90, w)
+    local rk, _, du = rutK(u, y, 0.125)
+    local lump = vnoise(x, y, 13, 44, s + 63)
+    local trod = vnoise(x, y, 7, 30, s + 65)
+    local val = 0.47 + (n - 0.5) * 0.26 + fine * 0.10 + bank * 0.30
+    local h = 0.42 + bank * 0.50 + (n - 0.5) * 0.2
+    if bank > 0.1 then
+        val = val + (lump - 0.5) * 0.44 * bank
+        h = h + (lump - 0.5) * 0.7 * bank
+    end
+    if bank < 0.6 then
+        val = val - rk * (0.24 + 0.10 * trod)
+        h = h - rk * 0.55
+        if rk <= 0 and abs(au - 0.40) < 0.20 and lump > 0.62 then val = val + 0.10 end
+        if rk > 0.35 and h2(floor(x / 2), floor(y / 2), s + 49) < 0.10 then val = val + 0.16 end
+        if trod > 0.66 then val = val - 0.09 end
+    end
+    if bank < 0.35 then
+        local bp = bootPrint(x, y, s)
+        if bp then return SNOW, 0.24, val + bp * 1.5 end
+    end
+    if h2(x, y, s + 47) < 0.006 then val = 1.0 end
+    return SNOW, h, val
+end
+
 PAINT.frost = function(x, y, u, s)
+    if V.SNOW2 then return snowTrack(x, y, u, s) end
     local au = abs(u)
     local n = fbm(x, y, s, 6, 24)
     local worn = 1 - sstep(0.15, 0.7, au)
@@ -745,6 +776,8 @@ local function boxBlur(src, dst, W, H, rx, ry, tmp)
     end
 end
 
+V.FAR_DETAIL = {}
+V.FAR_SQUASH = {}
 function V.bake(bid, pal, yieldEvery)
     local paint = PAINT[bid]
     if not paint then return nil end
@@ -834,7 +867,8 @@ function V.bake(bid, pal, yieldEvery)
     local by = 7 * S
     local tmp = F.tmp
     local bR, bG, bB = F.bR, F.bG, F.bB
-    local function blurTo(ox, k)
+    local function blurTo(ox, k, sq)
+        sq = sq or 1
         boxBlur(R, bR, W, H, 3 * S, by, tmp)
         if yieldEvery then coroutine.yield() end
         boxBlur(G, bG, W, H, 3 * S, by, tmp)
@@ -843,14 +877,14 @@ function V.bake(bid, pal, yieldEvery)
         for Y = 0, H - 1 do
             if yieldEvery and Y % (yieldEvery * 4) == 0 then coroutine.yield() end
             for X = 0, W - 1 do
-                local i = Y * W + X
+                local i = ((Y * sq) % H) * W + X
                 local r, g, b = bR[i], bG[i], bB[i]
                 d:setPixel(ox + X, Y, r + (R[i] - r) * k, g + (G[i] - g) * k, b + (B[i] - b) * k, 1)
             end
         end
     end
     pass(0)
-    blurTo(W, 0.22)
+    blurTo(W, V.FAR_DETAIL[bid] or 0.22, V.FAR_SQUASH[bid])
     if blocks > 2 then
         pass(2 * W, true)
         blurTo(3 * W, 0.22)

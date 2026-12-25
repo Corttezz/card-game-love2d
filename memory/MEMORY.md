@@ -101,3 +101,5 @@
 - [enemy_immunities.md](enemy_immunities.md): imunidade/resistência/fraqueza por criatura (24/Out/2026): tipos de dano, tabela por lore (`Enemies.RESIST`), conta única `Resistances`, prévia/piloto/HUD na mesma API, "IMUNE" no tique, trava test_immunities
 - [card_damage_types.md](card_damage_types.md): tipo de dano/elemento POR CARTA (25/Out/2026): campo `damageType` lido primeiro por `Resistances.ofCard`, nada na arte da carta (dono recusou o selo), linha com glifo do elemento no tooltip/inspeção/detalhe, auditoria das 145 cartas, trava test_card_damage_types
 - [Abertura de pacote: Balatro x Runemoire](pack_opening_study.md) — estudo batida a batida (tempos, sons, fundo, escolha, pular), lacunas e a v2 (clima por tipo, carga, rasgo com a própria arte, cartas dadas, carimbo de raridade, adiantar/pular, travas)
+
+- [Cena V2: controle da revisão visual](cena_v2_revisao.md): LER PRIMEIRO ao retomar o acabamento da cena; matriz, fila e diário.

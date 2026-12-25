@@ -103,6 +103,12 @@ function M.run()
         for _, name in ipairs(M.VEGETATION[bid]) do
             if love.filesystem.getInfo(WORLD .. name .. ".png") then
                 total = total + 1
+                if WorldRoad.ART_V2 and love.filesystem.getInfo("assets/sprites/world_v2/" .. name .. ".png")
+                    and not love.filesystem.getInfo("assets/sprites/world_v2/anim/" .. name) then
+                    t:check(name .. ": arte V2 sem quadros precisa de motivo em scene_v2.ANIM_STATIC",
+                        require("src.data.scene_v2").ANIM_STATIC[name] ~= nil)
+                    goto continue
+                end
                 local ok = checkOne(t, WorldRoad, name)
                 if ok then
                     animated = animated + 1
@@ -112,24 +118,25 @@ function M.run()
                         M.STATIC_OK[name] ~= nil)
                 end
             end
+            ::continue::
         end
     end
     t:check(("vegetação animada %d de %d"):format(animated, total), animated > 0)
 
     WorldRoad._time = 3.7
-    local fr = WorldRoad.treeAnim("fields", "tree", 0)
+    local fr = WorldRoad.treeAnim("dusk", "tree", 0)
     local seen = {}
     local n = 0
     for k = 0, 9 do
-        local _, _, f = WorldRoad.treeAnim("fields", "tree", 0, k / 10)
+        local _, _, f = WorldRoad.treeAnim("dusk", "tree", 0, k / 10)
         if not seen[f] then seen[f] = true; n = n + 1 end
     end
     t:check(("vizinhas com fase diferente caem em quadros diferentes (%d quadros distintos em 10 fases)"):format(n),
         n >= math.min(#fr, 4))
 
-    local _, _, f1 = WorldRoad.treeAnim("fields", "tree", 0, 0.25)
+    local _, _, f1 = WorldRoad.treeAnim("dusk", "tree", 0, 0.25)
     WorldRoad._time = 3.7 + 1 / a.fps + 0.001
-    local _, _, f2 = WorldRoad.treeAnim("fields", "tree", 0, 0.25)
+    local _, _, f2 = WorldRoad.treeAnim("dusk", "tree", 0, 0.25)
     t:check("o quadro avança com o relógio", f1 ~= f2)
 
     for _, kind in ipairs({ "deadtree" }) do

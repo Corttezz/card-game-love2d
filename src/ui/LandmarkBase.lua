@@ -20,6 +20,34 @@ local padCol = {}
 local propCol = {}
 LandmarkBase.box = box
 
+local function soften(data)
+    local w, h = data:getDimensions()
+    local out = love.image.newImageData(w, h)
+    for y = 0, h - 1 do
+        for x = 0, w - 1 do
+            local r, g, b, a, n = 0, 0, 0, 0, 0
+            for dy = -1, 1 do
+                for dx = -1, 1 do
+                    local k = (dx == 0 and 2 or 1) * (dy == 0 and 2 or 1)
+                    n = n + k
+                    local qx, qy = x + dx, y + dy
+                    if qx >= 0 and qy >= 0 and qx < w and qy < h then
+                        local r1, g1, b1, a1 = data:getPixel(qx, qy)
+                        r, g, b, a = r + r1 * a1 * k, g + g1 * a1 * k, b + b1 * a1 * k, a + a1 * k
+                    end
+                end
+            end
+            if a > 0 then
+                local r0, g0, b0, a0 = data:getPixel(x, y)
+                if a0 < 0.5 then r0, g0, b0 = r / a, g / a, b / a end
+                local k = a / n
+                out:setPixel(x, y, r0, g0, b0, k * k * (3 - 2 * k))
+            end
+        end
+    end
+    return out
+end
+
 local function load(name)
     local hit = cache[name]
     if hit ~= nil then return hit or nil end
@@ -34,6 +62,11 @@ local function load(name)
         return nil
     end
     local data = love.image.newImageData(path)
+    if LandmarkBase.SOFT and (name:find("pad", 1, true) or name:find("path", 1, true)) then
+        local soft = soften(data)
+        data:release()
+        data = soft
+    end
     local img = love.graphics.newImage(data)
     img:setFilter("nearest", "nearest")
     Contact.scan(img, data)
@@ -200,7 +233,7 @@ local function drawProp(img, x, y, s, t, alpha, col, flip)
     LandmarkBase.stats.parts = LandmarkBase.stats.parts + 1
 end
 
-function LandmarkBase.over(key, px, py, iw, ih, s, t, alpha, col)
+function LandmarkBase.over(key, px, py, iw, ih, s, t, alpha, col, side)
     local fam, code = LandmarkBase.parse(key)
     if not fam or alpha <= 0.01 or box.key ~= key then return false end
     local F = LandmarkBase.DATA.family[fam]
@@ -227,11 +260,16 @@ function LandmarkBase.over(key, px, py, iw, ih, s, t, alpha, col)
         end
         if img then
             local ps = s
-            local vx = px + p[2] * W
-            local dir = p[2] < 0 and -1 or 1
+            local kx, flip = p[2], 1
+            if LandmarkBase.OUTER and fam == "rest" and side and side ~= 0 then
+                kx = math.abs(kx) * side
+                flip = -side
+            end
+            local vx = px + kx * W
+            local dir = kx < 0 and -1 or 1
             local need = img:getWidth() * ps / 2 + W * 0.08
             if math.abs(vx - doorX) < need then vx = doorX + dir * need end
-            drawProp(img, vx, py + p[3] * s * fk, ps, t, alpha, tp and propCol or col, 1)
+            drawProp(img, vx, py + p[3] * s * fk, ps, t, alpha, tp and propCol or col, flip)
         end
     end
     love.graphics.setColor(1, 1, 1, 1)

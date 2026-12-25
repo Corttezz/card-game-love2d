@@ -26,6 +26,17 @@ GrassField.PRESETS = {
 }
 local DEFAULT_PRESET = GrassField.PRESETS.fields
 
+GrassField.ROW_SPREAD = nil
+GrassField.SPLIT = nil
+GrassField.ROW_GAP = 0.22
+function GrassField.rowJitter(ci)
+    local cap = GrassField.ROW_SPREAD
+    if not cap then return 3 end
+    local lvl = 1
+    while lvl < cap and ci % (lvl * 2) == 0 do lvl = lvl * 2 end
+    return math.max(3, lvl * 1.2)
+end
+
 local CELL_W, CELL_H = 8, 16
 local N_THIN, N_BROAD = 6, 2
 local FLOWER_CELL = N_THIN + N_BROAD
@@ -209,6 +220,14 @@ local function cleared(px, rel)
     return false
 end
 GrassField._cleared = cleared
+function GrassField.crossesClear(px, rel, relJ)
+    local lo, hi = math.min(rel, relJ), math.max(rel, relJ)
+    for i = 1, clearN do
+        local c = clears[i]
+        if hi > c.relLo and lo < c.relHi and math.abs(px - c.x) < c.halfW then return true end
+    end
+    return false
+end
 local function tuftSig(relFrom, relTo)
     local sig = 0
     for i = 1, clearN do
@@ -311,10 +330,19 @@ vec4 position(mat4 transform_projection, vec4 vertex_position) {
     return transform_projection * vertex_position;
 }
 ]]
+GrassField.VOL = nil
 GrassField.SHADER_PIXEL = LightSpill.GLSL .. [[
+uniform vec4 uVol;
+uniform float uVolBase;
 vec4 effect(vec4 color, Image tex, vec2 uv, vec2 sc) {
     vec4 c = Texel(tex, uv) * color;
-    if (uSpN > 0.5) c.rgb += lightSpill(sc, uv.y);
+    if (uVol.w > 0.0) {
+        float k = smoothstep(0.10, 0.95, uv.y);
+        vec3 tip = mix(vec3(1.0), uVol.rgb, uVol.w);
+        vec3 base = vec3(1.0 - uVolBase);
+        c.rgb *= mix(tip, base, k);
+    }
+    if (uSpN > 0.5) c.rgb = lightLeaf(c.rgb, sc, uv.y);
     return c;
 }
 ]]
@@ -525,6 +553,10 @@ function GrassField.draw(ctx)
         sliceIdx = 0
         shader:send("uT", ctx.time)
         shader:send("uP", { P.gustSpeed, P.gustAmp, P.windAmp, P.dir })
+        local V = GrassField.VOL
+        if V and V[ctx.biomeId] then V = V[ctx.biomeId] elseif V and not V.tip then V = nil end
+        shader:send("uVol", V and V.tip or { 1, 1, 1, 0 })
+        shader:send("uVolBase", V and V.base or 0)
         local pk = GrassField._poke
         if pk then
             shader:send("uPoke", { pk.nx, pk.wz, pk.t0, pk.amp or 1 })
@@ -589,7 +621,7 @@ function GrassField.draw(ctx)
 
     local lite = GrassField.lite()
     local NK = lite and GrassField.LITE.nk or 96
-    local rowGap = lite and GrassField.LITE.rowGap or 0.22
+    local rowGap = lite and GrassField.LITE.rowGap or GrassField.ROW_GAP
     if NK ~= GrassField.LITE.rowNK then
         GrassField.LITE.rowNK = NK
         for kci in pairs(rowCache) do rowCache[kci] = nil end
@@ -661,6 +693,7 @@ function GrassField.draw(ctx)
                         sortRow = nil
                         rowCache[ci] = rc
                     end
+                    local jitCells = GrassField.rowJitter(ci)
                     local roadC = ctx.roadCenter(z, t)
                     local half = ctx.roadHalf(t)
                     local centers, armK, armW
@@ -695,7 +728,7 @@ function GrassField.draw(ctx)
                         end
                         if dRoad > 0 and onField and clearN > 0 and cleared(pxX, rel) then onField = false end
                         if dRoad > 0 and onField then
-                            local zk = z + e.dz * Z_CELL * 3
+                            local zk = z + e.dz * Z_CELL * jitCells
                             local tk = g.tOf(zk - camZ) or t
                             local perspK = g.persp(tk)
                             local sK = (0.26 + perspK * 1.75) * P.heightK
@@ -711,14 +744,48 @@ function GrassField.draw(ctx)
                             end
                             local edgeK = math.min(1,
                                 dRoad / (6 + 14 * perspK))
-                            emit(math.floor(pxX),
-                                math.floor(base + 1),
-                                sK * sxK * e.flip,
-                                sK * e.hMul
-                                    * (0.55 + 0.45 * edgeK) * gk,
-                                CLUMP_W / 2, CELL_H, CLUMP_W, CELL_H,
-                                e.q, cR, cG, cB,
-                                K_CLUMP, e.hk, e.dz, amp, 0)
+                            local nSplit = GrassField.SPLIT and not lite
+                                and math.min(GrassField.SPLIT, math.floor(sxK / 1.25 + 0.5)) or 1
+                            if nSplit <= 1 then
+                                emit(math.floor(pxX),
+                                    math.floor(base + 1),
+                                    sK * sxK * e.flip,
+                                    sK * e.hMul
+                                        * (0.55 + 0.45 * edgeK) * gk,
+                                    CLUMP_W / 2, CELL_H, CLUMP_W, CELL_H,
+                                    e.q, cR, cG, cB,
+                                    K_CLUMP, e.hk, e.dz, amp, 0)
+                            else
+                                local sxs = sK * math.max(1, sxK / nSplit)
+                                local sub = e.sub
+                                if not sub then
+                                    sub = {}
+                                    for j = 1, GrassField.SPLIT do
+                                        sub[j * 2 - 1] = hash(ci * 37 + j * 11, k * 17 + 9)
+                                        sub[j * 2] = hash(ci * 23 + j * 5, k * 29 + 4)
+                                    end
+                                    e.sub = sub
+                                end
+                                for j = 1, nSplit do
+                                    local h1, h2 = sub[j * 2 - 1], sub[j * 2]
+                                    local jx = pxX + ((j - 0.5) / nSplit - 0.5 + (h1 - 0.5) * 0.35) * spacing
+                                    local relJ = zk + (h2 - 0.5) * Z_CELL * jitCells * math.min(1, dRoad / 40) - camZ
+                                    local free = dRoad > spacing
+                                        or roadDist(jx, centers, armW, clear, offL, offR, roadC) > margin / nSplit
+                                    if free and clearN > 0 and GrassField.crossesClear(jx, rel, relJ) then free = false end
+                                    if free then
+                                        local tj = g.tOf(relJ) or tk
+                                        emit(math.floor(jx),
+                                            math.floor(g.latY(jx - g.cx, tj) + 1),
+                                            sxs * ((h1 < 0.5) and 1 or -1),
+                                            sK * e.hMul * (0.78 + h2 * 0.44)
+                                                * (0.55 + 0.45 * edgeK) * gk,
+                                            CLUMP_W / 2, CELL_H, CLUMP_W, CELL_H,
+                                            clumpQuads[math.floor(h2 * N_CLUMP) % N_CLUMP], cR, cG, cB,
+                                            K_CLUMP, h1, e.dz, amp, 0)
+                                    end
+                                end
+                            end
                         end
                         local nearEdge = dRaw > -fillBand and dRaw < fillBand
                         local narrow = centers and dRaw > -fillBand
@@ -1073,7 +1140,7 @@ function GrassField.draw(ctx)
                         local base = g.latY(bx - g.cx, tq)
                         local probe = GrassField.tuftProbe
                         if probe then
-                            probe[#probe + 1] = { seed = q.seed, bi = bi, x = bx, qx = q.x, w = q.w, s = s }
+                            probe[#probe + 1] = { seed = q.seed, bi = bi, x = bx, qx = q.x, w = q.w, s = s, n = q.n }
                         end
                         local vquad = (hv < P.broad)
                             and (N_THIN + math.floor(hb * N_BROAD)) or math.floor(hv * N_THIN)

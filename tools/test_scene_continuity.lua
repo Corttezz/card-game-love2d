@@ -221,6 +221,7 @@ function M.capture(act, seed, scenario, saveDir, creature)
         if prev and prev.a >= a and (prev.h or not h) then return end
         L.f[frame] = { x = x, y = y, a = a, t = t, src = src, z = p.z, lane = p.lane,
             phase = phase, cam = WorldRoad._camZ, h = h or (prev and prev.h), w = w or (prev and prev.w),
+            want = roadHalf and (WorldRoad.postLateral(roadHalf, p.bid) - roadHalf) / (2 * roadHalf) or nil,
             gap = (roadC and roadHalf) and ((x - roadC) * p.side - roadHalf) / (2 * roadHalf) or nil }
     end
 
@@ -373,7 +374,7 @@ function M.analyze(log)
                 pops[#pops + 1] = { uid = uid, kind = L.kind, frame = k, how = "esmaece",
                     a0 = p and p.a or 0, a1 = c.a, phase = c.phase, at = c }
             end
-            local want = (require("src.ui.WorldRoad").postLateral(1, L.bid) - 1) / 2
+            local want = c and c.want or 0
             if L.road and c and c.gap and math.abs(c.gap - want) > M.ROAD_GAP_TOL and c.a > 0.02 and not L._far then
                 L._far = true
                 pops[#pops + 1] = { uid = uid, kind = L.kind, frame = k, how = "longe",
@@ -428,6 +429,13 @@ function M.analyze(log)
     for _, c in pairs(log.road or {}) do
         pops[#pops + 1] = { uid = c.uid, kind = c.kind, frame = c.frame, how = "na_estrada",
             a0 = c.branch or 0, a1 = c.rel, phase = c.phase, at = { t = c.rel, x = c.x, y = c.y } }
+    end
+    local swept = require("src.ui.WorldRoad").sweptPosts
+    for i = #pops, 1, -1 do
+        local pp = pops[i]
+        if swept[pp.uid] and pp.phase == "converge" and (pp.how == "esmaece" or pp.how == "some") then
+            table.remove(pops, i)
+        end
     end
     if log.cuts then
         local keep = {}

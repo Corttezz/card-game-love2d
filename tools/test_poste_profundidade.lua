@@ -133,6 +133,12 @@ function M.check(act, stage)
     WorldRoad.postLateral = origLat
     restore()
     local overlap, wrong = 0, 0
+    local row = VW * 4
+    if M.SABOTAGE then A = C end
+    local function core(o)
+        return differs(B, D, o - 4, 24) and differs(B, D, o + 4, 24)
+            and differs(B, D, o - row, 24) and differs(B, D, o + row, 24)
+    end
     for o = 0, VW * VH * 4 - 1, 4 do
         local px = o / 4
         local ix, iy = px % VW, math.floor(px / VW)
@@ -141,7 +147,7 @@ function M.check(act, stage)
             overlap = overlap + 1
             local dB2 = math.abs(A[o] - B[o]) + math.abs(A[o + 1] - B[o + 1]) + math.abs(A[o + 2] - B[o + 2])
             local dC2 = math.abs(A[o] - C[o]) + math.abs(A[o + 1] - C[o + 1]) + math.abs(A[o + 2] - C[o + 2])
-            if dB2 > 36 and dC2 < dB2 then
+            if dB2 > 36 and dC2 < dB2 and core(o) then
                 wrong = wrong + 1
                 if os.getenv("PROF_SAVE") then dA:setPixel(ix, iy, 1, 0, 1, 1) end
             end

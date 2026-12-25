@@ -29,6 +29,10 @@ end
 
 function M.run()
     local t = TK.new("Luz das luminárias derrama na grama e no mato (LightSpill)")
+    if require("src.ui.WorldRoad").landmarkGlow then
+        t:truthy("PULADO: a cena V2 troca esta poça pelo SceneLight (test_scene_light)", true)
+        return t:done()
+    end
     local Lum = require("engine.LuminaireEngine")
     local LightEngine = require("engine.LightEngine")
     local Spill = require("engine.LightSpill")

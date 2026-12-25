@@ -70,6 +70,7 @@ local overrideI = nil
 local overrideP = nil
 local progress = 0
 local night = 0
+local duskFF = 0
 local time = 0
 local strike = nil
 local nextStrike = 6
@@ -182,6 +183,7 @@ local function spawn(p, pr, camZ, fresh, kindTag)
         rel = relCrest + rng:random() * 7; t = 0
     else
         t = rng:random()
+        if isFF and WeatherEngine.FF_NEAR then t = WeatherEngine.FF_NEAR + (1 - WeatherEngine.FF_NEAR) * t end
         rel = relCrest * (1 - t ^ (1 / tPow))
     end
     p.z = camZ + rel
@@ -193,7 +195,7 @@ local function spawn(p, pr, camZ, fresh, kindTag)
     end
     if isFF then
         local ff = pr.ff
-        p.hg0 = 0.018 + rng:random() * 0.07
+        p.hg0 = 0.018 + rng:random() * 0.07 + (WeatherEngine.FF_LIFT or 0) * (0.3 + rng:random())
         p.hg = p.hg0
         p.vf = 0
         p.life = 9 + rng:random() * 10
@@ -257,6 +259,8 @@ function WeatherEngine.update(dt, ctx)
     if ctx.progress then progress = min(1, max(0, ctx.progress)) end
     if ctx.luma then
         night = smooth(0.82, 0.55, ctx.luma)
+        local D = WeatherEngine.FF_DUSK
+        duskFF = D and D[3] * smooth(D[1], D[2], ctx.luma) or 0
     end
     local camZ = ctx.camZ or 0
     camZ0 = camZ
@@ -277,7 +281,7 @@ function WeatherEngine.update(dt, ctx)
     local want = cur and floor(cur.count * I * (rm and 0.35 or 1) * lk + 0.5) or 0
     local wantRise = (cur and cur.rise) and floor(cur.rise.count * (0.4 + 0.6 * I)
         * (rm and 0.35 or 1) * lk) or 0
-    local wantFF = (cur and cur.ff) and floor(cur.ff.count * night
+    local wantFF = (cur and cur.ff) and floor(cur.ff.count * max(night, duskFF)
         * (rm and 0.5 or 1) * lk + 0.5) or 0
 
     if geo then
@@ -560,6 +564,7 @@ function WeatherEngine.beginFrame(f)
 
         if kind == "ff" then
             local b = ffGlow(p, pr.ff.style)
+            local u = u * (ps > 0.3 and WeatherEngine.FF_K or 1)
             if b > 0.03 then
                 quad(px, py - u, u, u, min(1, cr * (0.6 + 0.4 * b) + 0.15 * b),
                     min(1, cg * (0.6 + 0.4 * b) + 0.1 * b), cb * (0.6 + 0.4 * b), min(1, 0.35 + b))
@@ -812,12 +817,20 @@ local function drawHaze()
         local off = floor((t * speed * (0.6 + 0.25 * (i % 3)) * dir) % (HAZE_W * s) / s) * s
         local yy = y + i * step - floor(bandH * 0.5)
         local depthK = 0.45 + 0.55 * min(1, (i + 1) / nBands)
+        local HD = WeatherEngine.HAZE_DEPTH
+        if HD then
+            local yc = geo.latY(0, 0)
+            local d = yy + bandH * 0.5 - yc
+            depthK = d < 0 and HD.sky or HD.far + (HD.near - HD.far) * min(1, d / max(1, y + h - yc)) ^ 0.6
+        end
         love.graphics.setColor(col[1], col[2], col[3], a * depthK * (0.75 + 0.25 * ((i * 7) % 3) / 2))
         love.graphics.draw(hazeImg, hazeQuad, x - HAZE_W * s * 2 + off, yy, 0, s, s)
         drawn = drawn + 1
     end
-    love.graphics.setColor(col[1], col[2], col[3], a * 0.35)
-    love.graphics.rectangle("fill", x, y, w, h)
+    if not WeatherEngine.HAZE_DEPTH then
+        love.graphics.setColor(col[1], col[2], col[3], a * 0.35)
+        love.graphics.rectangle("fill", x, y, w, h)
+    end
     love.graphics.pop()
     WeatherEngine.stats.hazeBands = drawn
 end

@@ -864,6 +864,7 @@ function GameplayScene.update(dt)
             if nt == "boss" then
                 bossEntered = false
                 WorldRoad.travel({
+                    gate = true,
                     onComplete = function()
                         WorldRoad.enterCastle({
                             onComplete = GameplayScene._onBossEntered,

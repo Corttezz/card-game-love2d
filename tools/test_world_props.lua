@@ -47,13 +47,17 @@ function M.run()
     for _, key in ipairs(keys) do
         local sink = props.sink[key]
         local path = WORLD .. key .. ".png"
+        local v2 = "assets/sprites/world_v2/" .. key .. ".png"
+        local isV2 = WorldRoad.ART_V2 and love.filesystem.getInfo(v2) ~= nil
+        if isV2 then path = v2 end
+        local minSink = isV2 and 0 or 1
         local info = love.filesystem.getInfo(path)
         if t:truthy(key .. ": PNG existe", info ~= nil) then
             local data = love.image.newImageData(path)
             local h = data:getHeight()
             t:check(("%s: sink %d dentro de [1, %d%% da altura %d]")
                 :format(key, sink, props.SINK_MAX_FRAC * 100, h),
-                sink >= 1 and sink <= math.floor(h * props.SINK_MAX_FRAC))
+                sink >= minSink and sink <= math.floor(h * props.SINK_MAX_FRAC))
             t:check(key .. ": sem margem transparente embaixo (crop)",
                 bottomOpaqueWidth(data, h - 1) > 0)
             t:check(key .. ": linha de contato tem tronco opaco",

@@ -28,7 +28,7 @@ function M.measure(act, dropSeed)
         love.graphics.setCanvas()
         for _, b in ipairs(GrassField.tuftProbe) do
             blades = blades + 1
-            local key = b.seed and (b.seed * 64 + b.bi) or nil
+            local key = b.seed and ("%.4f:%d:%d"):format(b.seed, b.bi, b.n) or nil
             if not key then
                 unseeded = unseeded + 1
                 key = math.floor(b.qx * 4) * 64 + b.bi

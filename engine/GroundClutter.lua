@@ -61,7 +61,7 @@ local function uOf(hs)
 end
 
 local function lateral(hs, z, t, side, env)
-    local half = env.roadHalfK * env.w * (0.30 + 0.70 * (t ^ 1.15))
+    local half = env.roadHalfK * env.w * (env.roadK and env.roadK(t) or (0.30 + 0.70 * (t ^ 1.15)))
     return env.g.cx + env.wobble(z, t, env.w) + side * half * uOf(hs), half
 end
 
@@ -87,6 +87,22 @@ local function biomeList(env)
         L[3], L[4] = env.bidPrev, 1 - env.bidK
     end
     return L
+end
+
+GroundClutter.EASE_RATE = 7
+local easeV, easeT = {}, {}
+local function eased(hs, raw, time)
+    if not time then return raw end
+    local v, t0 = easeV[hs], easeT[hs]
+    local dt = t0 and time - t0 or -1
+    if not v or dt < 0 or dt > 0.12 then
+        v = raw
+    else
+        local step = GroundClutter.EASE_RATE * dt
+        v = v + math.max(-step, math.min(step, raw - v))
+    end
+    easeV[hs], easeT[hs] = v, time
+    return v
 end
 
 function GroundClutter.collect(out, env)
@@ -136,7 +152,7 @@ function GroundClutter.collect(out, env)
                                     hk = env.handK or 1
                                 end
                                 local fz = env.forkK and env.forkK(px, rel, t, hw) or 0
-                                local ck = env.castleK and env.castleK(px, t) or 0
+                                local ck = eased(hs, env.castleK and env.castleK(px, t) or 0, env.time)
                                 p.px, p.py, p.s, p.t, p.rel = px, py, s, t, rel
                                 p.fk = bk * (1 - fz) * (1 - hk) * (1 - ck) * (1 - pk)
                                 out[#out + 1] = p
@@ -186,7 +202,7 @@ function GroundClutter.collectBehind(out, env)
                                 p.s = GroundClutter.scale(e, 0, env) * p.vs
                                 p.em = 1 - (rel - r0) / env.band
                                 local fz = env.forkK and env.forkK(px, rel, 0, img:getWidth() * p.s * 0.5) or 0
-                                local ck = env.castleK and env.castleK(px, 0) or 0
+                                local ck = eased(hs, env.castleK and env.castleK(px, 0) or 0, env.time)
                                 p.fk = bk * (1 - fz) * (1 - ck) * (1 - pk)
                                 out[#out + 1] = p
                             end

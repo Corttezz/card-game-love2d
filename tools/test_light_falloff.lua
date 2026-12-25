@@ -59,7 +59,7 @@ local function emitPool(Lum, cv, x, y)
     return cv:newImageData()
 end
 
-function M.run()
+local function run()
     local t = TK.new("Borda da luz: queda suave, sem degrau em bloco (1080p)")
     local LightEngine = require("engine.LightEngine")
     local Lum = require("engine.LuminaireEngine")
@@ -92,7 +92,9 @@ function M.run()
             local worst, rise, drop = profile(d, 960, 700, ray[1], ray[2], ray[3])
             t:check(string.format("poca emissiva raio %d: degrau %.2f <= %.1f", ri, worst, M.MAX_STEP), worst <= M.MAX_STEP)
             t:check(string.format("poca emissiva raio %d: queda monotona (subida %.2f)", ri, rise), rise <= M.MAX_RISE)
-            t:check(string.format("poca emissiva raio %d: aparece (%.1f > 10)", ri, drop), drop > 10)
+            local v2 = require("src.ui.WorldRoad").landmarkGlow ~= nil
+            t:check(string.format("poca emissiva raio %d: %s (%.1f)", ri, v2 and "apagada, a cena V2 usa o SceneLight" or "aparece > 10", drop),
+                v2 and drop <= 1 or not v2 and drop > 10)
         end
         d:release()
     end)
@@ -101,6 +103,16 @@ function M.run()
     restore()
     t:check("sem erro" .. (ok and "" or (": " .. tostring(err))), ok)
     return t:done()
+end
+
+function M.run()
+    local SL = require("engine.SceneLight")
+    local on = SL.on
+    SL.on = false
+    local ok, res = pcall(run)
+    SL.on = on
+    if not ok then error(res, 0) end
+    return res
 end
 
 return M

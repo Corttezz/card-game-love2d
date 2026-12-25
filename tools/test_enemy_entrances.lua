@@ -348,7 +348,7 @@ local function diffFrac(a, b)
     return n / tot
 end
 
-function M.run()
+local function run()
     local t = TK.new("Entradas dos inimigos (dados, clipes e motor)")
     local Data = require("src.data.enemy_entrances")
     local EE = require("src.ui.EnemyEntrance")
@@ -599,6 +599,16 @@ function M.run()
     WorldRoad._props = {}
     EE.reset()
     return t:done()
+end
+
+function M.run()
+    local SL = require("engine.SceneLight")
+    local on = SL.on
+    SL.on = false
+    local ok, res = pcall(run)
+    SL.on = on
+    if not ok then error(res, 0) end
+    return res
 end
 
 return M
