@@ -3,7 +3,10 @@ local M = {}
 function M.run()
     local Flow = require("tools.estrada_fluxo")
     local w, h = (os.getenv("PORTA_SIZE") or "1280x720"):match("^(%d+)x(%d+)$")
+    local loc = os.getenv("TOOL_LOCALE") or "pt_BR"
+    _G.TOOL_FORCE_LOCALE = loc
     Flow.boot(tonumber(w), tonumber(h))
+    require("src.i18n.I18n").setLocale(loc)
     local WR = require("src.ui.WorldRoad")
     local CM = require("src.systems.CheatMode")
     local Lum = require("engine.LuminaireEngine")
