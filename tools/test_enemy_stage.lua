@@ -154,12 +154,12 @@ function M.run()
     local Button = require("components.Button")
     local db = game.deckManager.cardDatabase
     local hand = {}
+    local pool = {}
     for _, cd in pairs(db:getAllCards()) do
-        if #hand >= 5 then break end
-        if cd.class == "warrior" and cd.type ~= "joker" then
-            hand[#hand + 1] = db:createCardInstance(cd)
-        end
+        if cd.class == "warrior" and cd.type ~= "joker" then pool[#pool + 1] = cd end
     end
+    table.sort(pool, function(a, b) return tostring(a.id) < tostring(b.id) end)
+    for i = 1, math.min(5, #pool) do hand[i] = db:createCardInstance(pool[i]) end
     game.hand = hand
     game.player.mana = 9
     local topBar = TopBar:new()
