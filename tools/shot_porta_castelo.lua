@@ -23,7 +23,11 @@ function M.run()
         if os.getenv("STORE_NOCHEAT") == "1" then CM.active = false end
         local g = _G.__cheatApi.game()
         require("src.ui.NavCursor").deactivate()
+        local Mouse = require("src.ui.CursorManager")
+        local mouseDraw = Mouse.draw
+        if os.getenv("STORE_NOCHEAT") == "1" then Mouse.draw = function() end end
         require("tools.store_deck").during(g, g.runManager.currentRun.actNumber, love.draw)
+        Mouse.draw = mouseDraw
         CM.active = cheatWas
         love.graphics.captureScreenshot(function(d)
             d:encode("png", ("fork_ideias/%s_%s.png"):format(tag, name))
