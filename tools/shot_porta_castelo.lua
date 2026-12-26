@@ -14,13 +14,16 @@ function M.run()
     local a0, a1 = (os.getenv("PORTA_ACTS") or "1-6"):match("(%d)-(%d)")
     local seeds = tonumber(os.getenv("PORTA_SEEDS") or "2")
     CM.rush = false
+    if os.getenv("STORE_NOCHEAT") == "1" and _G.gameSettings then _G.gameSettings.screenshake = 0 end
     local function shot(name)
         love.graphics.setCanvas()
         love.graphics.origin()
         love.graphics.clear(0, 0, 0, 1)
         local cheatWas = CM.active
         if os.getenv("STORE_NOCHEAT") == "1" then CM.active = false end
-        love.draw()
+        local g = _G.__cheatApi.game()
+        require("src.ui.NavCursor").deactivate()
+        require("tools.store_deck").during(g, g.runManager.currentRun.actNumber, love.draw)
         CM.active = cheatWas
         love.graphics.captureScreenshot(function(d)
             d:encode("png", ("fork_ideias/%s_%s.png"):format(tag, name))

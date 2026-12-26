@@ -337,16 +337,19 @@ SHOTS = [
 ]
 
 
-def shots(locales=("en", "pt_BR")):
+def shots(locales=("en", "pt_BR"), only=None):
     for loc in locales:
         dest = os.path.join(OUT, "screenshots", loc)
         os.makedirs(dest, exist_ok=True)
         for name, args, env, produced in SHOTS:
+            if only and name not in only:
+                continue
             env = {k: v.format(loc=loc) for k, v in env.items()}
             env.setdefault("TOOL_WINDOW", "1920x1080")
             if env["TOOL_WINDOW"] == "":
                 env.pop("TOOL_WINDOW")
             env["TOOL_LOCALE"] = loc
+            env["STORE_DECK"] = "1"
             args = [a.format(loc=loc) for a in args]
             print(f"[shot] {loc} {name}", flush=True)
             src = os.path.join(SAVE, produced.format(loc=loc))

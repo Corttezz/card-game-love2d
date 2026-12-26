@@ -137,6 +137,7 @@ function M.run()
     db:loadData()
 
     local function capture(name)
+        require("tools.store_deck").aroundHand(game, tonumber(os.getenv("PREVIEW_ACT") or "") or 1)
         if vcanvas then love.graphics.setCanvas(vcanvas) end
         love.graphics.clear(0, 0, 0, 1)
         GS.draw()

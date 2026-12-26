@@ -356,6 +356,7 @@ function M.run(phase)
         print("[frame 1] repouso (pré-foco): detail=" .. tostring(screen.detailPayload
             and screen.detailPayload.offer and screen.detailPayload.offer.id)
             .. " prefocus=" .. tostring(screen._detailPrefocus))
+        require("tools.store_deck").deal(game, 1)
         snap("shop_1_repouso.png")
 
         hoverSlot(2)
