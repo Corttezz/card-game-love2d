@@ -38,3 +38,11 @@ Origem: `tools/test_nav_flow.lua` em `7dbdb60d` (3 de 27 blocos de comentário t
 > Navega com SETAS até o alvo que satisfaz `match(target)`; devolve true se
 > o foco chegou nele. Escolhe a direção pelo vetor foco→alvo.
 
+
+## 0.9.5 (#2154)
+
+- `local function frames(n)`: n quadros de 60 fps: sem vsync a ferramenta roda a centenas de fps, então espera também o tempo deles
+
+- `local v, h = dy > 0 and "down" or "up", dx > 0 and "right" or "left"`: primeiro a seta que aponta pro alvo; a que já foi usada deste foco dá a vez à outra, como uma pessoa faria (senão o robô vai e volta sem chegar)
+
+- `local idx = 1`: encruzilhada em curso: o jogo pode gerar a mesma mais de uma vez

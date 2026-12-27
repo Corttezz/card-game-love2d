@@ -1,10 +1,3 @@
--- Laços quentes da grama (#2154). Regras para o LuaJIT compilar tudo, sempre:
---  * cada passo é um laço reto (sem laço dentro de laço) sobre números em memória FFI;
---  * nada de função pequena chamada várias vezes por volta: ela esquenta antes do laço, a
---    compilação a partir dela falha e o LuaJIT a bloqueia pelo resto da partida (ver QuadMesh);
---  * poucas locais vivas por volta: os valores vão de um passo ao outro pelas tabelas FFI.
--- Quem é descartado fica na fila com largura 0, e só emit() escreve vértices, na ordem da fila.
--- O desenho tem de sair idêntico ao de antes (tools/perf_visual_diff.lua confere pixel a pixel).
 local ffi = require("ffi")
 local Kernel = {}
 
@@ -50,7 +43,6 @@ local function tOf(rel, relCrest, tPow, fallback)
     return min(1, t) ^ tPow
 end
 
--- fila de folhas: x, y, sx, sy, meia largura (0 = descartada), u0, u1, cor (3), tipo, w1..w4
 local QN = 15
 local Q, QCAP = dbl(4096 * QN), 4096
 local function room(n)
@@ -96,7 +88,6 @@ local function emit(qm, count)
     qm.n = n
 end
 
--- clareiras que tocam a faixa [lo, hi]
 local CLEAR_CAP = 1024
 local cLo, cHi, cX, cHw, cRim = dbl(CLEAR_CAP), dbl(CLEAR_CAP), dbl(CLEAR_CAP), dbl(CLEAR_CAP), dbl(CLEAR_CAP)
 local function gather(clears, clearN, lo, hi)
@@ -112,11 +103,9 @@ local function gather(clears, clearN, lo, hi)
 end
 Kernel.gather = gather
 
--- candidatas de um passo: posição, profundidade e distância à estrada
 local CAND = 2048
 local CX, CR, CD, CON = dbl(CAND), dbl(CAND), dbl(CAND), ffi.new("uint8_t[?]", CAND)
 
--- apaga as candidatas que caem dentro das clareiras (borda irregular)
 local function clearCands(n, clearsN)
     for i = 0, clearsN - 1 do
         local lo, hi, x, hw, rim = cLo[i], cHi[i], cX[i], cHw[i], cRim[i]
@@ -132,7 +121,6 @@ local function clearCands(n, clearsN)
     end
 end
 
--- braços da estrada (bifurcação ou ponta que ainda se revela): centro e largura
 local ARMS = 8
 local aC, aW, aL, aR = dbl(ARMS), dbl(ARMS), dbl(ARMS), dbl(ARMS)
 local function loadArms(G, z, t, rel)
@@ -144,9 +132,8 @@ local function loadArms(G, z, t, rel)
     return n
 end
 
--- fileira de touceiras: estática por célula, na ordem de desenho
 local ST = 32
-local SUB = 4 -- em quantos tufos menores uma touceira larga pode se dividir (GrassField.SPLIT)
+local SUB = 4
 Kernel.MAX_SPLIT = SUB
 Kernel.ROW_STRIDE = ST
 function Kernel.packRow(rc, ci, NK)
@@ -175,8 +162,6 @@ local G = { col = ffi.new("uint8_t[64]"), tone = ffi.new("uint8_t[32]"),
 Kernel.G = G
 local col, tone, raw, fu0, fu1 = G.col, G.tone, G.raw, G.fu0, G.fu1
 local qu0, qu1, ku0, ku1 = G.qu0, G.qu1, G.ku0, G.ku1
--- As constantes do laço ficam nesta estrutura, e não em locais: com muitas locais vivas o
--- LuaJIT desiste de compilar os desvios ("register coalescing too complex").
 local S = ffi.new([[struct { double
     FO, FOP, FOV, R, age, bottomY, broadP, camZ, carpet, cell, crestY, cx, dens,
     density, dir, farK, fillBand, fillEdge, fillK, flowerP, halfW, heightK,
@@ -223,7 +208,6 @@ function Kernel.begin(ctx, P, cDark, quads, clumpQuads, fillQuads, debug)
     return G
 end
 
--- distância até a borda da estrada, por touceira: um laço por braço
 local function rowDist(d, NK, cx, spanW, c, hL, hR)
     for o = 0, NK - 1 do
         local dx = cx + d[o * ST] * spanW - c
@@ -252,7 +236,6 @@ local function rowCut(d, NK, cx, spanW, x, hw, rim, hy)
     end
 end
 
--- distância de cada candidata ao braço de estrada mais próximo
 local function armCands(n, nc)
     for k = 0, n - 1 do CD[k] = 1e9 end
     for a = 0, nc - 1 do
@@ -264,8 +247,6 @@ local function armCands(n, nc)
     end
 end
 
--- por touceira: x, crescimento, distância à estrada, escala, t, vento, escala*altura, z, altura na borda,
--- desenha a touceira?, desenha o miolo?
 local HN = 11
 local H = dbl(ROW_CAP * HN)
 
@@ -368,7 +349,6 @@ local function clumpSplit(d, NK, W)
     end
 end
 
--- tufos que fecham o miolo entre a touceira e a beira da estrada
 local function clumpFill(d, NK, W, at, M)
     local q, nF = Q, S.nF
     for i = 0, NK * nF - 1 do
@@ -409,7 +389,6 @@ local function clumpFill(d, NK, W, at, M)
     end
 end
 
--- r: z, rel, t, M, jit (células), age, roadC, clear, offL, offR, spacing, spanW, sxK, margin, nF, nSplit
 function Kernel.clumps(qm, rc, NK, r, clears, clearN)
     local d = rc.d
     S.cx, S.R, S.crestY, S.bottomY = G.cx, G.R, G.crestY, G.bottomY
@@ -450,7 +429,6 @@ function Kernel.clumps(qm, rc, NK, r, clears, clearN)
     emit(qm, NK * W)
 end
 
--- linha do horizonte
 local CREST_N = 4096
 local crestH
 function Kernel.crest(qm, roadC, halfC, scaleC, stepC, gapX, gapHalf)
@@ -499,7 +477,6 @@ function Kernel.crest(qm, roadC, halfC, scaleC, stepC, gapX, gapHalf)
     emit(qm, kn + 1)
 end
 
--- capim em lâminas ao lado da estrada: sorteios fixos por célula, guardados num anel
 local BRING, BS = 256, 36
 local bTag, bVal = dbl(BRING), dbl(BRING * SLOTS * BS)
 for i = 0, BRING - 1 do bTag[i] = -1e300 end
@@ -526,7 +503,6 @@ local function bladeCell(ci)
     return r * SLOTS * BS
 end
 
--- por candidata: índice em bVal, z, t, meia largura até a grama, lado/célula, e o que a lâmina usa
 local BN = 12
 local B = dbl(CAND * BN)
 local cellLim, cellAt = dbl(CAND), dbl(CAND)
@@ -613,7 +589,6 @@ local function bladeShape(n)
     end
 end
 
--- até 7 lâminas e uma flor por candidata
 local BQ = 8
 local function bladeLeaves(n)
     local q = Q
@@ -676,7 +651,6 @@ function Kernel.blades(qm, first, last, relFrom, relTo, clears, clearN)
     end
 end
 
--- franja na beira da estrada
 local FSL, FS, FRING = 8, 12, 1024
 local fTag, fVal = dbl(FRING), dbl(FRING * FSL * FS)
 for i = 0, FRING - 1 do fTag[i] = -1e300 end
@@ -710,10 +684,8 @@ local function insideOther(na, a, bx, z, t, hA)
     return false
 end
 
--- por candidata: índice em fVal, z, t, lado, meia estrada, recuo da borda, recuo do fio, perspectiva, célula, vaga
 local FN = 10
 local F = dbl(CAND * FN)
--- por fio (uma candidata rende um por braço de estrada): candidata, largura do braço, braço
 local XF, XW, XA = dbl(CAND), dbl(CAND), dbl(CAND)
 
 local function fringeCands(fi0, cells)

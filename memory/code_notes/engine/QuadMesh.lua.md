@@ -80,3 +80,7 @@ Origem: `engine/QuadMesh.lua` em `7dbdb60d` (8 de 12 blocos de comentário tinha
 > Sobe pro Mesh os quads [from, to). Só o trecho — o resto do buffer
 > (trechos já desenhados neste frame) não é tocado.
 
+
+## 0.9.5 (#2154)
+
+- `function QuadMesh:rect(x, y, w, h, u0, v0, u1, v1, r, g, b, a)`: Aqui a conta da cor e a escrita dos vértices ficam por extenso, sem função auxiliar. Uma função pequena chamada várias vezes por retângulo esquenta antes do laço de quem chama; o LuaJIT tenta compilar a partir dela, desiste e a bloqueia para sempre, e todo laço que desenha por aqui passa a rodar interpretado (o quadro inteiro ficava ~1,7x mais lento em umas aberturas do jogo e em outras não).

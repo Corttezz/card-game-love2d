@@ -3849,7 +3849,6 @@ function WorldRoad.stopFarK(rel)
     return 1 - e * e * (3 - 2 * e)
 end
 
--- até este rel a estrada é um caminho só, inteiro: depois dele vale perguntar pelos braços
 function WorldRoad.plainRel()
     if WorldRoad._fork then return FORK_REL end
     local s = WorldRoad._stop
@@ -4216,7 +4215,6 @@ function WorldRoad.roadEdgeOff(z, t, side, half)
     return e
 end
 
--- as partes de roadEdgeOff que só dependem de z e do lado (a grama guarda por célula)
 function WorldRoad.roadEdgeParts(z, side)
     local e
     if side < 0 then

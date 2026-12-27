@@ -1,7 +1,3 @@
--- Chão texturizado da estrada. A forma não muda durante a caminhada, só o desenho rola: a malha
--- fica pronta na placa de vídeo e, a cada quadro, vai só o V de cima e de baixo de cada linha
--- (ROLL: dois V por linha, um vec4 a cada duas linhas). Os números são os mesmos da malha
--- refeita por quadro, então a imagem é a mesma. Sem o shader, a malha é refeita como antes.
 local ffi = require("ffi")
 local QuadMesh = require("engine.QuadMesh")
 local GroundRoll = {}
@@ -45,7 +41,6 @@ function GroundRoll.new()
     return { qm = QuadMesh.new(4096), rel = {}, dv = {} }
 end
 
--- P: relCrest, tPow, density (linhas de textura por unidade), scale, tw, th
 local function build(ds, g, x, w, camZ, P, roll)
     GroundRoll.builds = GroundRoll.builds + 1
     local qm = ds.qm
@@ -81,7 +76,6 @@ local function build(ds, g, x, w, camZ, P, roll)
     qm:upload(0, qm.n)
 end
 
--- Desenha com a cor atual.
 function GroundRoll.draw(ds, g, x, w, camZ, img, P)
     local prev = love.graphics.getShader()
     local roll = nil

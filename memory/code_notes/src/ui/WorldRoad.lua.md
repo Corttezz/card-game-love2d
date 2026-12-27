@@ -2186,3 +2186,9 @@ Origem: `src/ui/WorldRoad.lua` em `7dbdb60d` (320 de 490 blocos de comentário t
 > seleção de classe aquece o bioma 1 antes de a run existir, e o primeiro
 > frame do mundo deixa de pagar ~130 ms de carga.
 
+
+## 0.9.5 (#2154)
+
+- `function WorldRoad.plainRel()`: até este rel a estrada é um caminho só, inteiro: depois dele vale perguntar pelos braços
+
+- `function WorldRoad.roadEdgeParts(z, side)`: as partes de roadEdgeOff que só dependem de z e do lado (a grama guarda por célula)

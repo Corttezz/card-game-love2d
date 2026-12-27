@@ -19,7 +19,7 @@ M.TOOL_RESULT_PRINTERS = {
     "tools/check_music.lua", "tools/check_seal_sfx.lua", "tools/check_sfx.lua", "tools/demo_worldroad.lua",
     "tools/dim.lua", "tools/grade_locais.lua", "tools/instant_engine.lua", "tools/intent_fog_report.lua",
     "tools/measure_lightpool.lua", "tools/orb_anim_compare.lua", "tools/orb_compare.lua", "tools/orb_zoom.lua",
-    "tools/perf_card_anim_units.lua", "tools/perf_collection.lua", "tools/perf_probe.lua", "tools/perf_visual_diff.lua",
+    "tools/perf_card_anim_units.lua", "tools/perf_collection.lua", "tools/perf_probe.lua", "tools/perf_visual_diff.lua", "tools/perf_caminhada.lua",
     "tools/preview_anim.lua", "tools/preview_battle_hud.lua", "tools/preview_button_border.lua",
     "tools/preview_card_anim.lua", "tools/preview_card_art_fix.lua", "tools/preview_card_live.lua",
     "tools/preview_cards.lua", "tools/preview_coinburst.lua", "tools/preview_editions.lua", "tools/preview_fx.lua",

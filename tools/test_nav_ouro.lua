@@ -1,5 +1,3 @@
--- #2154: balão do ouro sem o jogador focar o ouro. Fluxo real (viagem, porta, chefe, luta) com teclado e pad.
--- NAVG_ACTS filtra os atos; NAVG_TRACE=1 imprime cada troca de foco.
 local M = {}
 
 local function api() return _G.__cheatApi end

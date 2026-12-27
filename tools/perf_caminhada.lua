@@ -61,8 +61,6 @@ local function stats(list)
         n, sum / n, 1000 * n / sum, list[math.max(1, math.floor(n * 0.95))], 1000 / (worst / k), list[n])
 end
 
--- Sem isto o Windows pode baixar o relógio do processo (janela escondida = "eficiência") e a
--- mesma medição sai até 1,7x mais lenta de uma rodada para outra.
 local function fullSpeed()
     if love.system.getOS() ~= "Windows" then return end
     local ffi = require("ffi")
@@ -77,7 +75,6 @@ local function fullSpeed()
     end)
     print("[bench] relogio cheio: " .. tostring(ok and r))
 end
--- Conta fixa: diz se a CPU estava na mesma velocidade em cada medição.
 local function cpuMs()
     local best = 1e9
     for _ = 1, 5 do

@@ -96,10 +96,6 @@ local function alloc(self)
 end
 QuadMesh.alloc = alloc
 
--- Aqui a conta da cor e a escrita dos vértices ficam por extenso, sem função auxiliar. Uma função
--- pequena chamada várias vezes por retângulo esquenta antes do laço de quem chama; o LuaJIT tenta
--- compilar a partir dela, desiste e a bloqueia para sempre, e todo laço que desenha por aqui passa a
--- rodar interpretado (o quadro inteiro ficava ~1,7x mais lento em umas aberturas do jogo e em outras não).
 function QuadMesh:rect(x, y, w, h, u0, v0, u1, v1, r, g, b, a)
     local n = self.n
     if n >= self.cap then self:_grow(self.cap * 2) end

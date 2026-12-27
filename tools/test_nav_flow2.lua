@@ -67,7 +67,10 @@ function M.script()
     check("classe: RB/RB/LB pelo pad deixou o Selo 1 (" .. tostring(run.seal) .. ")", run.seal == 1)
     sleep(4)
     waitFor(function() return game.turn == "player" and #game.hand > 0
-        and not game.combatAnimationSystem:isBlocking() end, 900, "turno do jogador")
+        and not game.combatAnimationSystem:isBlocking()
+        and not require("src.ui.HandDeal").hidesHand() and not require("src.ui.HandDeal").hidesUI()
+        and require("src.scenes.GameplayScene").isQuiet() end,
+        1800, "turno do jogador")
 
     local jokerId
     for id, cd in pairs(require("src.systems.CardDatabase"):new():getAllCards()) do
@@ -107,10 +110,10 @@ function M.script()
     check("B fecha o Roteiro", IF.activeName() ~= "runJournal")
 
     local MapManager = require("src.systems.MapManager")
-    local realGen = MapManager.generate
+    local realGen = MapManager.choicesFrom
     local forced = { "shop", "battle" }
     local idx = 0
-    MapManager.generate = function(...)
+    MapManager.choicesFrom = function(...)
         local nodes = realGen(...)
         idx = idx + 1
         if forced[idx] and nodes then for _, n in ipairs(nodes) do n.type = forced[idx] end end
@@ -140,7 +143,7 @@ function M.script()
     end, "seguir sem carta", false) then pad("a") end
     waitFor(function() return state() == "mapSelection" end, 600, "encruzilhada")
     sleep(2)
-    navigateTo(isKey("fork:"), "marco", false)
+    navigateTo(function(t) return type(t.key) == "string" and t.key:find("^fork:%d") ~= nil end, "marco", false)
     pad("a")
     waitFor(function() return state() == "cardReward" end, 900, "loja")
     check("loja aberta", state() == "cardReward")
@@ -163,7 +166,8 @@ function M.script()
     waitFor(function() return IF.activeName() == "packOpen" end, 600, "pacote aberto")
     check("pacote aberto pelo pad", IF.activeName() == "packOpen")
     sleep(3)
-    local deckBefore = #run.currentDeck
+    local function owned() return #run.currentDeck + #(run.jokers or {}) end
+    local deckBefore = owned()
     snap("pack_open")
     for _ = 1, 4 do
         if IF.activeName() ~= "packOpen" then break end
@@ -176,8 +180,8 @@ function M.script()
         end
     end
     waitFor(function() return IF.activeName() ~= "packOpen" end, 900, "pacote fechado")
-    check("pacote: escolha pelo pad fecha e a carta entra (" .. deckBefore .. " → " .. #run.currentDeck .. ")",
-        IF.activeName() ~= "packOpen" and #run.currentDeck > deckBefore)
+    check("pacote: escolha pelo pad fecha e a carta entra (" .. deckBefore .. " → " .. owned() .. ")",
+        IF.activeName() ~= "packOpen" and owned() > deckBefore)
 
     sleep(2.5)
     local contLabel = I18n.t("reward.continue")
@@ -194,14 +198,17 @@ function M.script()
     if okCont then pad("a") end
     waitFor(function() return state() == "mapSelection" end, 600, "encruzilhada 2")
     sleep(2)
-    navigateTo(isKey("fork:"), "marco 2", false)
+    navigateTo(function(t) return type(t.key) == "string" and t.key:find("^fork:%d") ~= nil end, "marco 2", false)
     pad("a")
     waitFor(function() return state() == "playing" end, 900, "batalha final")
     sleep(4)
     waitFor(function() return game.turn == "player" and #game.hand > 0
-        and not game.combatAnimationSystem:isBlocking() end, 900, "turno")
+        and not game.combatAnimationSystem:isBlocking()
+        and not require("src.ui.HandDeal").hidesHand() and not require("src.ui.HandDeal").hidesUI()
+        and require("src.scenes.GameplayScene").isQuiet() end,
+        1800, "turno")
     run.actNumber = require("src.core.Config").TotalActs
-    run.floorInAct = 8
+    run.floorInAct = MapManager.FLOORS_PER_ACT
     run.currentNode = run.currentNode or {}
     run.currentNode.type = "boss"
     winTurn()
@@ -240,7 +247,7 @@ function M.script()
     check("maldição: A escolhe pelo pad (" .. tostring(want) .. ")",
         RunModifiers.pending(run) == nil and RunModifiers.curseStacks(run, want) == 1
         and IF.activeName() ~= "endlessCurse")
-    MapManager.generate = realGen
+    MapManager.choicesFrom = realGen
     H.finish()
 end
 

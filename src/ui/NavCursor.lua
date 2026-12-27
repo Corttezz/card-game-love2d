@@ -125,7 +125,6 @@ local function current()
 end
 NavCursor.focused = function() return (current()) end
 
--- foco que caiu sozinho na barra do topo (só ela tem alvo): não vale como hover nem mostra o anel
 local function idleChrome(t)
     return not focusExplicit and t.layer == require("src.ui.InputFocus").CHROME
 end
