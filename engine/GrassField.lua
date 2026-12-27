@@ -3,6 +3,7 @@ local Debug = require("src.core.Debug")
 local GrassField = {}
 local QuadMesh = require("engine.QuadMesh")
 local LightSpill = require("engine.LightSpill")
+local Kernel = require("engine.GrassKernel")
 
 GrassField.PRESETS = {
     fields    = { density = 1.00, heightK = 1.00, windAmp = 0.72,
@@ -401,15 +402,6 @@ local function hash(a, b)
     return v - math.floor(v)
 end
 
-local function edgeNoise(z, side)
-    local u = z * 1.9 + side * 17.3
-    local i = math.floor(u)
-    local f = u - i
-    f = f * f * (3 - 2 * f)
-    local a, b = hash(i, 61), hash(i + 1, 61)
-    return a + (b - a) * f
-end
-
 local function roadDist(px, centers, armW, clear, offL, offR, roadC)
     if centers then
         local d = 1e9
@@ -422,31 +414,6 @@ local function roadDist(px, centers, armW, clear, offL, offR, roadC)
     end
     local dx = px - roadC
     return math.abs(dx) - clear - (dx < 0 and offL or offR)
-end
-
-local function gapWidth(px, centers, armW, clear, offL, offR)
-    if not centers then return 1e9 end
-    local dl, dr = 1e9, 1e9
-    for a = 1, #centers do
-        local wa = armW and armW[a] or 1
-        local dx = px - centers[a]
-        if dx > 0 then
-            local d = dx - (clear + offR) * wa
-            if d < dl then dl = d end
-        else
-            local d = -dx - (clear + offL) * wa
-            if d < dr then dr = d end
-        end
-    end
-    return dl + dr
-end
-
-local function clumpColor(e, P, cDark, cMid, cLight)
-    local c = (e.tone == 3) and cDark or ((e.tone == 2) and cMid or cLight)
-    local dk = e.dk * (P.dry or 1)
-    return QuadMesh.c8(math.min(1, c[1] * (1 + dk * 0.30))),
-        QuadMesh.c8(c[2] * (1 - dk * 0.06)),
-        QuadMesh.c8(c[3] * (1 - dk * 0.35))
 end
 
 local function emit(x, y, sx, sy, ox, oy, qw, qh, q, R, G, B,
@@ -511,14 +478,12 @@ function GrassField.lite()
     return (_G.gameSettings and _G.gameSettings.lightMode) and true or false
 end
 
-local Z_CELL = 0.26
-local SLOTS = 12
+local Z_CELL = Kernel.Z_CELL
 local EDGE_MARGIN = 0.85
 local ISLAND = { cell = 0.9, chance = 0.20, tMin = 0.06, inMin = 0.04, inMax = 0.16,
     nMin = 3, nMax = 7, spread = 14, zJit = 0.12, k = 0.50 }
-local FILL = { n = 4, k = 0.66, band = 2.2, edge = 0.85, narrowW = 0.22 }
-local FRINGE = { cell = 0.065, slots = 8, perPx = 1.5, out = 4, outP = 14, over = 3.4,
-    tuft = 0.76, tuftMin = 0.36, tuftK = 0.8 }
+local FILL, FRINGE = Kernel.FILL, Kernel.FRINGE
+local rowArg = {}
 
 function GrassField.draw(ctx)
     if GrassField.disabled then return end
@@ -590,7 +555,6 @@ function GrassField.draw(ctx)
         qm:reset()
     end
     local sliceStart = qm.n
-    local cR, cG, cB = 255, 255, 255
     local c8 = QuadMesh.c8
 
     local g = ctx.geom
@@ -626,6 +590,7 @@ function GrassField.draw(ctx)
         GrassField.LITE.rowNK = NK
         for kci in pairs(rowCache) do rowCache[kci] = nil end
     end
+    Kernel.begin(ctx, P, cDark, quads, clumpQuads, fillQuads, GF_DEBUG)
     for ci = last, first, -1 do
         local z = ci * Z_CELL
         local rel = z - camZ
@@ -691,131 +656,22 @@ function GrassField.draw(ctx)
                         sortRow = rc
                         table.sort(rc.order, byRowKey)
                         sortRow = nil
+                        rc = Kernel.packRow(rc, ci, NK)
                         rowCache[ci] = rc
                     end
-                    local jitCells = GrassField.rowJitter(ci)
-                    local roadC = ctx.roadCenter(z, t)
-                    local half = ctx.roadHalf(t)
-                    local centers, armK, armW
-                    if ctx.roadCenters then
-                        centers, armK, armW = ctx.roadCenters(z, t)
-                    end
-                    local clear = half * (centers and (armK or 1) or 1)
-                    local offL = ctx.roadEdgeOff and ctx.roadEdgeOff(z, t, -1, clear) or 0
-                    local offR = ctx.roadEdgeOff and ctx.roadEdgeOff(z, t, 1, clear) or 0
-                    local spread = 0.92 + 0.14 * t
-                    local spanW = w * 1.06 * spread
-                    local spacing = spanW / NK
-                    local baseW = 12 * scale
-                    local sxK = math.max(1, spacing / math.max(1, baseW)
-                        * 1.25)
-                    local margin = CLUMP_W * 0.5 * scale * sxK * EDGE_MARGIN
-                    local lastKey = -1
-                    local fillBand = margin + spacing * FILL.band
-                    local age = t0 - rc.born
-                    for oi = 1, NK do
-                        local k = rc.order[oi]
-                        local e = rc[k]
-                        local pxX = g.cx + e.lf * spanW
-                        local dRaw = roadDist(pxX, centers, armW, clear, offL, offR, roadC)
-                        local dRoad = dRaw - margin
-                        local onField = math.abs(pxX - g.cx) < w * 0.53 and e.cv < (P.carpet or 1)
-                        local gk = 1
-                        if age < 1.4 then
-                            gk = math.min(1, age / (0.6 + e.hk * 0.7))
-                            gk = gk * gk * (3 - 2 * gk)
-                            cacheable = false
-                        end
-                        if dRoad > 0 and onField and clearN > 0 and cleared(pxX, rel) then onField = false end
-                        if dRoad > 0 and onField then
-                            local zk = z + e.dz * Z_CELL * jitCells
-                            local tk = g.tOf(zk - camZ) or t
-                            local perspK = g.persp(tk)
-                            local sK = (0.26 + perspK * 1.75) * P.heightK
-                            local base = g.latY(pxX - g.cx, tk)
-                            local amp = (0.14 + math.abs(e.dz) * 0.26)
-                                * P.windAmp * P.dir * 0.5 * e.flip
-                            if GF_DEBUG then
-                                cR, cG, cB = 255, 0, 255
-                                lastKey = -1
-                            elseif e.key ~= lastKey then
-                                lastKey = e.key
-                                cR, cG, cB = clumpColor(e, P, cDark, cMid, cLight)
-                            end
-                            local edgeK = math.min(1,
-                                dRoad / (6 + 14 * perspK))
-                            local nSplit = GrassField.SPLIT and not lite
-                                and math.min(GrassField.SPLIT, math.floor(sxK / 1.25 + 0.5)) or 1
-                            if nSplit <= 1 then
-                                emit(math.floor(pxX),
-                                    math.floor(base + 1),
-                                    sK * sxK * e.flip,
-                                    sK * e.hMul
-                                        * (0.55 + 0.45 * edgeK) * gk,
-                                    CLUMP_W / 2, CELL_H, CLUMP_W, CELL_H,
-                                    e.q, cR, cG, cB,
-                                    K_CLUMP, e.hk, e.dz, amp, 0)
-                            else
-                                local sxs = sK * math.max(1, sxK / nSplit)
-                                local sub = e.sub
-                                if not sub then
-                                    sub = {}
-                                    for j = 1, GrassField.SPLIT do
-                                        sub[j * 2 - 1] = hash(ci * 37 + j * 11, k * 17 + 9)
-                                        sub[j * 2] = hash(ci * 23 + j * 5, k * 29 + 4)
-                                    end
-                                    e.sub = sub
-                                end
-                                for j = 1, nSplit do
-                                    local h1, h2 = sub[j * 2 - 1], sub[j * 2]
-                                    local jx = pxX + ((j - 0.5) / nSplit - 0.5 + (h1 - 0.5) * 0.35) * spacing
-                                    local relJ = zk + (h2 - 0.5) * Z_CELL * jitCells * math.min(1, dRoad / 40) - camZ
-                                    local free = dRoad > spacing
-                                        or roadDist(jx, centers, armW, clear, offL, offR, roadC) > margin / nSplit
-                                    if free and clearN > 0 and GrassField.crossesClear(jx, rel, relJ) then free = false end
-                                    if free then
-                                        local tj = g.tOf(relJ) or tk
-                                        emit(math.floor(jx),
-                                            math.floor(g.latY(jx - g.cx, tj) + 1),
-                                            sxs * ((h1 < 0.5) and 1 or -1),
-                                            sK * e.hMul * (0.78 + h2 * 0.44)
-                                                * (0.55 + 0.45 * edgeK) * gk,
-                                            CLUMP_W / 2, CELL_H, CLUMP_W, CELL_H,
-                                            clumpQuads[math.floor(h2 * N_CLUMP) % N_CLUMP], cR, cG, cB,
-                                            K_CLUMP, h1, e.dz, amp, 0)
-                                    end
-                                end
-                            end
-                        end
-                        local nearEdge = dRaw > -fillBand and dRaw < fillBand
-                        local narrow = centers and dRaw > -fillBand
-                            and gapWidth(pxX, centers, armW, clear, offL, offR) < w * FILL.narrowW
-                        if onField and (nearEdge or narrow) then
-                            local fr, fg, fb = clumpColor(e, P, cDark, cMid, cLight)
-                            lastKey = -1
-                            local nF = lite and GrassField.LITE.fill or FILL.n
-                            for j = 0, nF - 1 do
-                                local hj = hash(ci * 29 + j * 7, k * 13 + 3)
-                                local hz = hash(ci * 31 + j * 5, k * 19 + 7)
-                                local fx = pxX + (j + hj - nF * 0.5) * spacing / nF * 1.2
-                                local zf = z + (hz - 0.5) * Z_CELL * M
-                                local tf = g.tOf(zf - camZ) or t
-                                local sF = (0.26 + g.persp(tf) * 1.75) * P.heightK
-                                    * FILL.k * (0.75 + hj * 0.5)
-                                local fh = CLUMP_W * 0.5 * sF
-                                local dF = roadDist(fx, centers, armW, clear, offL, offR, roadC)
-                                if dF > fh * FILL.edge and sF * CELL_H >= 1.5
-                                   and not (clearN > 0 and cleared(fx, zf - camZ)) then
-                                    emit(math.floor(fx), math.floor(g.latY(fx - g.cx, tf) + 1),
-                                        sF * ((hz < 0.5) and 1 or -1),
-                                        sF * (0.85 + hz * 0.4) * gk,
-                                        CLUMP_W / 2, CELL_H, CLUMP_W, CELL_H,
-                                        fillQuads[(math.floor(hj * N_FILLQ) + j) % N_FILLQ],
-                                        fr, fg, fb, K_CLUMP, hj, e.dz, 0.10 * P.windAmp * P.dir, 0)
-                                end
-                            end
-                        end
-                    end
+                    local r = rowArg
+                    r.z, r.rel, r.t, r.M, r.jit, r.age = z, rel, t, M, GrassField.rowJitter(ci), t0 - rc.born
+                    if r.age < 1.4 then cacheable = false end
+                    r.roadC, r.clear = ctx.roadCenter(z, t), ctx.roadHalf(t)
+                    r.offL, r.offR = ctx.roadEdgeOff(z, t, -1, r.clear), ctx.roadEdgeOff(z, t, 1, r.clear)
+                    r.spanW = w * 1.06 * (0.92 + 0.14 * t)
+                    r.spacing = r.spanW / NK
+                    r.sxK = math.max(1, r.spacing / math.max(1, 12 * scale) * 1.25)
+                    r.margin = CLUMP_W * 0.5 * scale * r.sxK * EDGE_MARGIN
+                    r.nSplit = GrassField.SPLIT and not lite
+                        and math.min(GrassField.SPLIT, Kernel.MAX_SPLIT, math.floor(r.sxK / 1.25 + 0.5)) or 1
+                    r.nF = lite and GrassField.LITE.fill or FILL.n
+                    Kernel.clumps(qm, rc, NK, r, clears, clearN)
                 end
             end
         end
@@ -824,239 +680,15 @@ function GrassField.draw(ctx)
     if relTo > ctx.relCrest then
         local scaleC = (0.26 + g.persp(0.01) * 1.75) * P.heightK
         local stepC = math.max(6, 12 * scaleC * 0.7)
-        local roadC = ctx.roadCenter(camZ + ctx.relCrest - 0.2, 0.01)
-        local halfC = ctx.roadHalf(0.01)
-        local cgap = ctx.castleGapHalf or 0
-        local padC = 4 + CLUMP_W * 0.5 * scaleC * 1.25
-        local csC, aKC, wsC
-        if ctx.roadCenters then csC, aKC, wsC = ctx.roadCenters(camZ + ctx.relCrest - 0.2, 0.01) end
-        for k = 0, math.floor(w / stepC) do
-            local hk = hash(k * 13 + 7, 91)
-            local px = ctx.x + k * stepC + (hk - 0.5) * stepC
-            local onRoad = math.abs(px - roadC) <= halfC + padC
-            if csC and not onRoad then
-                for a = 1, #csC do
-                    if (not wsC or (wsC[a] or 1) > 0.05)
-                       and math.abs(px - csC[a]) <= halfC * (aKC or 1) + padC then
-                        onRoad = true
-                        break
-                    end
-                end
-            end
-            if not onRoad
-               and math.abs(px - (ctx.castleGapX or g.cx)) > cgap then
-                local cy = g.crestYAt(px)
-                if cy < g.bottomY - 6 then
-                    local ht = hash(k * 29 + 3, 57)
-                    local c = (ht < 0.45) and cDark or cMid
-                    local sC = scaleC * (0.75 + hk * 0.5)
-                    local flipC = (ht < 0.5) and 1 or -1
-                    local q = clumpQuads[math.floor(hk * N_CLUMP) % N_CLUMP]
-                    local ampC = (0.15 + hk * 0.2) * P.windAmp * P.dir
-                        * 0.5 * flipC
-                    emit(math.floor(px), math.floor(cy + 3),
-                        sC * flipC, sC, CLUMP_W / 2, CELL_H, CLUMP_W, CELL_H,
-                        q, c8(c[1]), c8(c[2]), c8(c[3]),
-                        K_CREST, hk, 0, ampC, 0)
-                end
-            end
-        end
+        Kernel.crest(qm, ctx.roadCenter(camZ + ctx.relCrest - 0.2, 0.01), ctx.roadHalf(0.01),
+            scaleC, stepC, ctx.castleGapX or g.cx, ctx.castleGapHalf or 0)
     end
 
-    for ci = first, last do
-        local patch = 0.5 + 0.5 * math.sin(ci * 0.31)
-        for slot = 0, SLOTS - 1 do
-            local h1 = hash(ci, slot * 7 + 1)
-            if h1 < (0.34 + 0.24 * patch) * P.density then
-                local z = ci * Z_CELL + h1 * Z_CELL
-                local rel = z - camZ
-                local t = g.tOf(rel)
-                if t and t > 0.18 and rel > relFrom and rel <= relTo then
-                    local h2 = hash(ci, slot * 13 + 5)
-                    local h3 = hash(ci, slot * 29 + 11)
-                    local side = (slot % 2 == 0) and -1 or 1
-                    local roadC = ctx.roadCenter(z, t)
-                    local half = ctx.roadHalf(t)
-                    local offS = ctx.roadEdgeOff and ctx.roadEdgeOff(z, t, side, half) or 0
-                    local pxX = roadC + side * (half + offS + 2
-                        + w * (0.004 + h2 * 0.52) * (0.45 + 0.55 * t))
-                    local armBlock = false
-                    if ctx.roadCenters then
-                        local cs, aK, aW = ctx.roadCenters(z, t)
-                        if cs then
-                            local ha = half * (aK or 1) + offS + 2
-                            for a = 1, #cs do
-                                if math.abs(pxX - cs[a])
-                                   < ha * (aW and aW[a] or 1) then
-                                    armBlock = true
-                                    break
-                                end
-                            end
-                        end
-                    end
-                    if not armBlock
-                       and math.abs(pxX - g.cx) < w * 0.52
-                       and not (clearN > 0 and cleared(pxX, rel)) then
-                        local base = g.latY(pxX - g.cx, t)
-                        local persp = g.persp(t)
-                        local nx = (pxX - ctx.x) / w
-                        local nb = (t < 0.22) and (2 + math.floor(h3 * 2))
-                            or (4 + math.floor(h3 * 4))
-                        local ramp = math.min(1, (t - 0.18) / 0.10)
-                        ramp = ramp * ramp * (3 - 2 * ramp)
-                        local dfA = math.min(1, h2 * 1.8)
-                        local pSmallA = 0.62 - 0.47 * dfA
-                        local pTallA = 0.08 + 0.57 * dfA
-                        local hrA = hash(ci * 47 + 6, slot * 37 + 13)
-                        local hMulA
-                        if hrA < pSmallA then
-                            hMulA = 0.45 + h3 * 0.2
-                        elseif hrA > 1 - pTallA then
-                            hMulA = 1.30 + h3 * 0.5
-                        else
-                            hMulA = 0.82 + h3 * 0.34
-                        end
-                        local scale = (0.22 + persp * 1.85) * P.heightK
-                            * ramp * hMulA
-                        if scale * CELL_H >= 1.6 then
-                            local dryK = hash(ci * 7, slot * 3 + 9) * 0.30
-                            for bi = 0, nb - 1 do
-                                local hb = hash(ci * 31 + slot, bi * 17 + 3)
-                                local hv = hash(ci * 53 + bi, slot * 19 + 7)
-                                local broad = hv < P.broad
-                                local vquad = broad
-                                    and (N_THIN + math.floor(hb * N_BROAD))
-                                    or math.floor(hv * N_THIN)
-                                local s = scale * (0.72 + hb * 0.55)
-                                local bx = pxX + (bi - nb / 2)
-                                    * (1.6 + persp * 2.2) + hb * 3
-                                local ht = hash(ci * 17 + bi, slot * 23 + 2)
-                                local c = (ht < 0.25) and cDark
-                                    or ((ht < 0.55) and cMid or cLight)
-                                emit(math.floor(bx), math.floor(base + 1),
-                                    s, s, CELL_W / 2, CELL_H, CELL_W, CELL_H,
-                                    quads[vquad],
-                                    c8(math.min(1, c[1] * (1 + dryK * 0.30))),
-                                    c8(c[2] * (1 - dryK * 0.06)),
-                                    c8(c[3] * (1 - dryK * 0.35)),
-                                    broad and K_BROAD or K_BLADE,
-                                    nx, z, hb, h3)
-                            end
-                            if h3 > 1 - P.flower and t > 0.25 then
-                                emit(math.floor(pxX + h2 * 4 - 2),
-                                    math.floor(base + 1),
-                                    scale * 0.9, scale * 0.9,
-                                    CELL_W / 2, CELL_H, CELL_W, CELL_H,
-                                    quads[FLOWER_CELL],
-                                    c8(cAcc[1]), c8(cAcc[2]), c8(cAcc[3]),
-                                    K_FLOWER, nx, z, 0, h3)
-                            end
-                        end
-                    end
-                end
-            end
-        end
-    end
+    Kernel.blades(qm, first, last, relFrom, relTo, clears, clearN)
 
     if P.fringe ~= false then
-        local FR = FRINGE
-        local dirt = ctx.colors.dirt
-        local fz0 = math.floor((camZ + math.max(0.05, relFrom)) / FR.cell)
-        local fz1 = math.floor((camZ + math.min(ctx.relCrest - 0.05, relTo)) / FR.cell)
-        local dens = FR.perPx * math.min(1, 0.45 + (P.density or 1) * 0.6)
-            * (0.5 + 0.5 * (P.carpet or 1)) * (lite and GrassField.LITE.fringe or 1)
-        for fi = fz0, fz1 do
-            local ta = g.tOf(fi * FR.cell - camZ)
-            local tb = g.tOf((fi + 1) * FR.cell - camZ)
-            if ta and tb and tb > 0.004 then
-                local dyc = math.abs(g.latY(0, ta) - g.latY(0, tb))
-                local keep = dyc * dens * 2 / FR.slots
-                for slot = 0, FR.slots - 1 do
-                    local h1 = hash(fi * 7 + 3, slot * 13 + 1)
-                    local hk = hash(fi * 11 + 5, slot * 17 + 2)
-                    if hk < keep then
-                        local z = (fi + h1) * FR.cell
-                        local rel = z - camZ
-                        local t = g.tOf(rel)
-                        if t and t > 0.004 and rel > relFrom and rel <= relTo then
-                            local side = (slot % 2 == 0) and -1 or 1
-                            local half = ctx.roadHalf(t)
-                            local persp = g.persp(t)
-                            local h2 = hash(fi * 13 + 1, slot * 29 + 7)
-                            local h3 = hash(fi * 19 + 9, slot * 5 + 3)
-                            local nz = edgeNoise(z, side)
-                            local u = h2 * h2 * (FR.out + FR.outP * persp)
-                                - FR.over * (0.6 + persp) * h3 * (0.2 + 1.8 * nz * nz)
-                            local centers, armK, armW
-                            if ctx.roadCenters then centers, armK, armW = ctx.roadCenters(z, t) end
-                            local na = centers and #centers or 1
-                            local hA = half * (centers and (armK or 1) or 1)
-                            local off = ctx.roadEdgeOff and ctx.roadEdgeOff(z, t, side, hA) or 0
-                            for a = 1, na do
-                                local wa = centers and (armW and armW[a] or 1) or 1
-                                if wa > 0.04 then
-                                    local ca = centers and centers[a] or ctx.roadCenter(z, t)
-                                    local ra = (half * (centers and (armK or 1) or 1) + off) * wa
-                                    local bx = ca + side * (ra + u * wa)
-                                    local inside = false
-                                    if centers then
-                                        for b = 1, na do
-                                            if b ~= a then
-                                                local wb = armW and armW[b] or 1
-                                                local db = bx - centers[b]
-                                                local rb = (half * (armK or 1)
-                                                    + (ctx.roadEdgeOff and ctx.roadEdgeOff(z, t,
-                                                        db < 0 and -1 or 1, hA) or 0)) * wb
-                                                if math.abs(db) < rb - 1 then inside = true break end
-                                            end
-                                        end
-                                    end
-                                    if not inside and math.abs(bx - g.cx) < w * 0.53
-                                       and not (clearN > 0 and cleared(bx, rel)) then
-                                        local base = g.latY(bx - g.cx, t)
-                                        local hv = hash(fi * 23 + a, slot * 37 + 11)
-                                        local reach = math.max(0, u) / (FR.out + FR.outP * persp)
-                                        local s = (0.22 + persp * 1.30) * P.heightK
-                                            * (0.40 + h3 * 0.45 + reach * 0.55) * math.min(1, wa * 1.5)
-                                        if s * CELL_H >= 1.5 then
-                                            local vquad = math.floor(hv * N_THIN)
-                                            local ht = hash(fi * 31 + a, slot * 41 + 5)
-                                            local c = (ht < 0.22) and cDark
-                                                or ((ht < 0.70) and cMid or cLight)
-                                            local r, gg, bb = c[1], c[2], c[3]
-                                            if dirt and u < 1 and ht > 0.45 and ht < 0.70 then
-                                                r = (r + dirt[1]) * 0.5
-                                                gg = (gg + dirt[2]) * 0.5
-                                                bb = (bb + dirt[3]) * 0.5
-                                            end
-                                            local nx = (bx - ctx.x) / w
-                                            if hv > FR.tuft and u < FR.out then
-                                                local sc = math.max(s, FR.tuftMin) * FR.tuftK
-                                                local tc = (ht < 0.5) and cMid or cLight
-                                                emit(math.floor(bx), math.floor(base + 1),
-                                                    sc * 0.45 * ((hv < 0.93) and 1 or -1), sc,
-                                                    CLUMP_W / 2, CELL_H, CLUMP_W, CELL_H,
-                                                    clumpQuads[math.floor(h2 * N_CLUMP) % N_CLUMP],
-                                                    c8(tc[1]), c8(tc[2]), c8(tc[3]), K_CLUMP, h3, 0,
-                                                    0.12 * P.windAmp * P.dir, 0)
-                                            else
-                                                emit(math.floor(bx), math.floor(base + 1),
-                                                    s * ((hv < 0.62) and -side or side), s,
-                                                    CELL_W / 2, CELL_H, CELL_W, CELL_H, quads[vquad],
-                                                    c8(r), c8(gg), c8(bb), K_BLADE, nx, z, h3, hv)
-                                            end
-                                        end
-                                    end
-                                end
-                            end
-                        end
-                    end
-                end
-            end
-        end
-    end
-
-    if P.fringe ~= false then
+        Kernel.fringe(qm, relFrom, relTo, FRINGE.perPx * math.min(1, 0.45 + (P.density or 1) * 0.6)
+            * (0.5 + 0.5 * (P.carpet or 1)) * (lite and GrassField.LITE.fringe or 1), clears, clearN)
         local IS = ISLAND
         local c0 = math.floor((camZ + math.max(0.05, relFrom)) / IS.cell)
         local c1 = math.floor((camZ + math.min(ctx.relCrest - 0.05, relTo)) / IS.cell)

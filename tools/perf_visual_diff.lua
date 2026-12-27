@@ -10,6 +10,13 @@ local CASES = {
     { "b3_blend",  3, 50 },
     { "b1_travel", 1, 200, "travel" },
     { "b2_fork",   2, 200, "fork" },
+    { "b2_travel", 2, 120, "travel" },
+    { "b3_travel", 3, 160, "travel" },
+    { "b4_travel", 4, 240, "travel" },
+    { "b5_travel", 5, 90, "travel" },
+    { "b6_travel", 6, 280, "travel" },
+    { "b5_fork",   5, 120, "fork" },
+    { "b4_converge", 4, 260, "converge" },
 }
 
 local function setupCase(WorldRoad, c)
@@ -61,9 +68,13 @@ function M.run(arg)
         elseif extra == "fork" then
             WorldRoad.showFork({ { type = "battle" }, { type = "rest" },
                 { type = "shop" } }, function() end)
+        elseif extra == "converge" then
+            WorldRoad.showFork({ { type = "battle" }, { type = "rest" },
+                { type = "shop" } }, function() end)
         end
         for i = 1, n do
             WorldRoad.update(1 / 60)
+            if extra == "converge" and i == 200 then WorldRoad.forkChoose(1) end
             if i % 10 == 0 or i > n - 3 then
                 love.graphics.setCanvas(canvas)
                 love.graphics.clear(0, 0, 0, 1)

@@ -1361,6 +1361,11 @@ function WorldRoad.isTraveling()
     return WorldRoad._travel ~= nil
 end
 
+function WorldRoad.wobbleS(worldZ)
+    return math.sin(worldZ * 0.11) * 0.5
+        + math.sin(worldZ * 0.30 + 2.1) * 0.32
+        + math.sin(worldZ * 0.71 + 0.7) * 0.18
+end
 local function roadWobble(worldZ, t, w)
     return (math.sin(worldZ * 0.11) * 0.5
         + math.sin(worldZ * 0.30 + 2.1) * 0.32
@@ -3004,58 +3009,16 @@ local function getGroundTexture(bid)
     return groundTexCache[bid]
 end
 
-local GROUND_V_DENSITY = 4.8
-local domeSlots = {}
+local domeSlots, domeParams = {}, nil
 local function drawDomeTexOf(g, x, w, bid, alpha, slot)
+    local GroundRoll = require("engine.GroundRoll")
     local tex = getGroundTexture(bid)
-    local ds = domeSlots[slot]
-    if not ds then
-        ds = { qm = QuadMesh.new(4096) }
-        domeSlots[slot] = ds
-    end
-    local camZ = WorldRoad._camZ
-    if ds.camZ ~= camZ or ds.x ~= x or ds.w ~= w or ds.cx ~= g.cx
-       or ds.top ~= g.crestApexY or ds.bottom ~= g.bottomY or ds.R ~= g.R
-       or ds.tex ~= tex then
-        ds.camZ, ds.x, ds.w, ds.cx = camZ, x, w, g.cx
-        ds.top, ds.bottom, ds.R = g.crestApexY, g.bottomY, g.R
-        ds.tex = tex
-        WorldRoad._domeBuilds = (WorldRoad._domeBuilds or 0) + 1
-        local qm = ds.qm
-        qm:reset()
-        local domeTop = g.crestApexY
-        local H = g.bottomY - domeTop
-        local step = 3
-        local TW, TH = GROUND_TEX_W, GROUND_TEX_H
-        for sy = 0, H - 1, step do
-            local t = sy / H
-            local tn = math.min(1, (sy + step) / H)
-            local rel = REL_CREST * (1 - t ^ (1 / T_POW))
-            local relNext = REL_CREST * (1 - tn ^ (1 / T_POW))
-            local worldZ = camZ + rel
-            local dv = math.min(20, math.max(0.05, (rel - relNext) * GROUND_V_DENSITY))
-            local v = (worldZ * GROUND_V_DENSITY) % GROUND_TEX_H
-            local hs = GROUND_TEX_SCALE * (0.44 + 1.06 * t)
-            local syK = (step + 1) / dv
-            local v0, v1 = v / TH, (v + dv) / TH
-            local SEG = (t < 0.3) and 8 or 32
-            for segX = x, x + w - 1, SEG do
-                local segW = math.min(SEG, x + w - segX)
-                local dxMid = (segX + segW / 2) - g.cx
-                local segY = g.latY(dxMid, t)
-                if segY < g.bottomY + 30 then
-                    local vx, vw = (segX - g.cx) / hs, segW / hs
-                    qm:rect(segX, math.floor(segY), hs * vw, syK * dv,
-                        vx / TW, v0, (vx + vw) / TW, v1, 1, 1, 1, 1)
-                end
-            end
-        end
-        ds.count = qm.n
-        qm:upload(0, qm.n)
-    end
+    domeSlots[slot] = domeSlots[slot] or GroundRoll.new()
+    domeParams = domeParams or { relCrest = REL_CREST, tPow = T_POW, density = 4.8,
+        scale = GROUND_TEX_SCALE, tw = GROUND_TEX_W, th = GROUND_TEX_H }
     local c = Scene.Grade.color("ground", 1, LMG.c)
     love.graphics.setColor(c[1], c[2], c[3], alpha)
-    ds.qm:draw(0, ds.count, tex.img)
+    GroundRoll.draw(domeSlots[slot], g, x, w, WorldRoad._camZ, tex.img, domeParams)
     love.graphics.setColor(1, 1, 1, 1)
 end
 
@@ -3886,6 +3849,16 @@ function WorldRoad.stopFarK(rel)
     return 1 - e * e * (3 - 2 * e)
 end
 
+-- até este rel a estrada é um caminho só, inteiro: depois dele vale perguntar pelos braços
+function WorldRoad.plainRel()
+    if WorldRoad._fork then return FORK_REL end
+    local s = WorldRoad._stop
+    if not s or s.reveal >= 1 then return math.huge end
+    local r = s.reveal
+    r = r * r * (3 - 2 * r)
+    return (s.z - WorldRoad._camZ) + WorldRoad.FORK_END.from + (REL_CREST + EMERGE_BAND) * r
+end
+
 function WorldRoad.landmarkSlide(lm, t, w)
     local d = lm and lm.depart
     if not d then return 0 end
@@ -4095,6 +4068,10 @@ local function drawGrass(g, x, w, camZ, relFrom, relTo)
                 return cs, 1, ws
             end,
             roadEdgeOff = WorldRoad.roadEdgeOff,
+            roadEdgeParts = WorldRoad.roadEdgeParts,
+            wobbleS = WorldRoad.wobbleS,
+            tPow = T_POW, arrive = WorldRoad.arriveK(), farK = WorldRoad.roadFar(),
+            halfW = ROAD_HALF * w, vis = vis, plainRel = WorldRoad.plainRel(),
             colors = {
                 mid   = { gA[1] * 0.98 * gc[1], gA[2] * 0.98 * gc[2], gA[3] * 0.98 * gc[3] },
                 light = { math.min(1, gA[1] * lk) * gc[1],
@@ -4239,6 +4216,25 @@ function WorldRoad.roadEdgeOff(z, t, side, half)
     return e
 end
 
+-- as partes de roadEdgeOff que só dependem de z e do lado (a grama guarda por célula)
+function WorldRoad.roadEdgeParts(z, side)
+    local e
+    if side < 0 then
+        e = -(math.sin(z * 0.55) * 0.6 + math.sin(z * 0.21 + 1.4) * 0.4)
+    else
+        e = (math.sin(z * 0.47 + 3.1) * 0.6 + math.sin(z * 0.17 + 4.2) * 0.4)
+    end
+    local u = z * 2.3
+    local i = math.floor(u)
+    local f = u - i
+    f = f * f * (3 - 2 * f)
+    local k = side < 0 and 13 or 19
+    local h0 = math.sin((i * k + 7) * 12.9898) * 43758.5453
+    local h1 = math.sin(((i + 1) * k + 7) * 12.9898) * 43758.5453
+    h0, h1 = h0 - math.floor(h0), h1 - math.floor(h1)
+    return e, (h0 + (h1 - h0) * f - 0.5) * 9, WorldRoad.roadWidthK(z, side)
+end
+
 WorldRoad.BITE = { cell = 44, amp = 2.4, ampT = 1.2, notchCell = 10, notch = 0.32, notchPx = 5 }
 function WorldRoad.edgeBite(z, t, side)
     local B = WorldRoad.BITE
@@ -4263,10 +4259,14 @@ end
 WorldRoad.FORK_MARK_REL = MARK_REL
 WorldRoad.FORK_REL_MIN = FORK_REL
 WorldRoad.ROAD_FAR = 0.30
-function WorldRoad.roadK(t)
+function WorldRoad.roadFar()
     local F = WorldRoad.ROAD_FAR
     local a = WorldRoad.arriveK()
     if a > 0 then F = F + (WorldRoad.arriveFar() - F) * a end
+    return F
+end
+function WorldRoad.roadK(t)
+    local F = WorldRoad.roadFar()
     return F + (1 - F) * (t ^ 1.15)
 end
 function WorldRoad.forkClearK(a)
