@@ -49,7 +49,15 @@ conferindo que o foco nunca sai da tela. `NAV_W/NAV_H` (um setMode no
 início) e `NAV_SHOTS=1` geram `nav_<cena>_<W>x<H>.png`. O fluxo espera
 TEMPO (`sleep`), não quadros: sem vsync o tool roda a centenas de fps.
 
+`love . test_one test_nav_ouro` (fora do test_all, joga de verdade): nos 6
+atos, teclado e pad, o balão do ouro não abre na viagem, na porta nem na luta,
+e abre quando o jogador anda até ele. `NAVG_ACTS=1` filtra, `NAVG_TRACE=1`
+imprime cada troca de foco. O caso isolado está no `test_navcursor` (test_all).
+
 ## Armadilhas achadas
+- Foco que CAI sozinho na barra do topo (só ela tem alvo: viagem, porta) não é
+  hover: `position()` devolve fora da tela e o anel não aparece (`idleChrome`,
+  #2154). Antes o balão "Gold" ficava preso sobre a luta.
 - Função ADOTADA pelo UiScale chamada dentro de `UiScale.outside` reabria o
   contexto (o mundo da encruzilhada desenhava ×k em 1080p+ e o clique não
   acertava os marcos — nem com mouse). `outside` agora suspende a adoção.
