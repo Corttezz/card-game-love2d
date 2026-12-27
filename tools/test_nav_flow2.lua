@@ -211,6 +211,12 @@ function M.script()
     run.floorInAct = MapManager.FLOORS_PER_ACT
     run.currentNode = run.currentNode or {}
     run.currentNode.type = "boss"
+    sleep(1)
+    waitFor(function() return state() == "playing" and game.turn == "player" and #game.hand > 0
+        and not game.combatAnimationSystem:isBlocking()
+        and not require("src.ui.HandDeal").hidesHand() and not require("src.ui.HandDeal").hidesUI()
+        and NavCursor.focused() and require("src.scenes.GameplayScene").isQuiet() end, 3600, "luta do chefe")
+    sleep(4)
     winTurn()
     waitFor(function() return state() == "victory" end, 4000, "vitória")
     check("vitória alcançada", state() == "victory")
