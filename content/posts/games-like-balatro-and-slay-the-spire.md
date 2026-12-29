@@ -70,7 +70,7 @@ Dungeon crawling with card combat, where the class you pick decides your deck. S
 
 Yes, in Early Access. Slay the Spire 2 launched in Early Access on Steam on 5 March 2026, so it is playable but still getting updates, characters and balance changes before a full release. The original Slay the Spire, released on 23 January 2019, remains complete and is still a good place to start.
 
-Both dates come from the [Slay the Spire 2 Steam page](https://store.steampowered.com/app/2868840/) and the [Slay the Spire Steam page](https://store.steampowered.com/app/646570/). If you already play the sequel, the list above is for the days between patches.
+Both dates come from the [Slay the Spire 2 Steam page](https://store.steampowered.com/app/2868840/) and the [Slay the Spire Steam page](https://store.steampowered.com/app/646570/). If you already play the sequel, the list above is for the days between patches, and our guide to [games like Slay the Spire 2](/blog/games-like-slay-the-spire-2/) sorts picks by the part you enjoy most.
 
 ## Which game like Balatro or Slay the Spire should you play first?
 
