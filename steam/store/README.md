@@ -36,9 +36,8 @@ Each file is well under Steam's size limits. The largest is the hero at about 65
 6. Road fork (battle / rest / shop)
 7. Act map (act 1, floor 1 of 12)
 8. Card collection
-9. Victory screen
 
-These are clean frames: no start-of-run toasts (`ENEMY_SCENE_CLEAN=1`), no empty top-bar strip (`STORE_NOTOPBAR=1`) and a fully revealed catalogue (`STORE_REVEAL=1`). `TOOL_WINDOW=1920x1080` opens the capture window at that size before the tool builds its layout, and `TOOL_LOCALE` picks the language. The act map is captured with `STORE_NOCHEAT=1`, which hides the cheat tab the tool needs to jump to the act.
+All eight come from `tools/shot_store.lua`, which plays the game to each scene and shoots it through the real `love.draw`: CRT on ("normal" level, default tube), with its border and curvature, and shadows on the ground. It runs headless with its own save, in the language set by `TOOL_LOCALE`. Clean frames: no cursor, toasts, tutorial tips or cheat tab, and no drifting mist or smoke patches in the boss room.
 
 ## Regenerating
 
