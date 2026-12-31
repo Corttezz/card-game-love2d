@@ -236,10 +236,11 @@ function M.run()
     do
         local DrawFrame = require("engine.DrawFrame")
         local SG = require("engine.SceneGrade")
+        love.timer.getTime = function() return clock end
         DrawFrame.begin()
         ShadowEngine.setFrame(0, W, 0.85, 0.8)
         SG.begin("abyss", 0.85, nil, 1, { 1, 1, 1 })
-        love.timer.getTime = function() return realTime() + 5 end
+        love.timer.getTime = function() return clock + 5 end
         t:truthy("quadro lento: a sombra e a luz da cena valem ate o fim do proprio quadro",
             ShadowEngine.isActive() and SG.isActive())
         DrawFrame.begin()
