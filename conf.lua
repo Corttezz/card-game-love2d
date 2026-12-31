@@ -10,7 +10,7 @@ local function autoHeadless()
     for _, a in ipairs(arg or {}) do
         if type(a) == "string" and (a:match("^test_") or a:match("^smoke_") or a:match("^screenshot")
             or a:match("^shot_") or a:match("^perf_") or a:match("^probe_") or a:match("^preview_")
-            or a:match("^balance") or a:match("^validate") or a:match("^estrada_")) then
+            or a:match("^balance") or a:match("^validate") or a:match("^sim_") or a:match("^estrada_")) then
             return true
         end
     end
