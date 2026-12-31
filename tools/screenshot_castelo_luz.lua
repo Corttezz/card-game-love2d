@@ -33,6 +33,7 @@ function M.prepare(WorldRoad, act, p, tod)
     WorldRoad._blend = nil
     WorldRoad._prevBiomeIndex = nil
     WorldRoad._birdTimer = 1e9
+    WorldRoad._time = 2.8
     WorldRoad._segBase = 0
     WorldRoad._camZ = p * WorldRoad.TRAVEL_DISTANCE * 8
     WorldRoad._entry = nil

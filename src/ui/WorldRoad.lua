@@ -3816,6 +3816,17 @@ function LMG.layoutMarks(f)
                 end
             end
             if not bestBox then strained = true end
+            if WorldRoad.avoidUI and not bestBox and LMG.uiBlocked(boxAt(i, best, 0)) then
+                for j = 1, math.floor(0.84 / F.step) do
+                    local k = k0 + (j % 2 == 0 and 1 or -1) * math.floor((j + 1) / 2) * F.step
+                    local b = math.abs(k) <= 0.42 and (d == 0 or k * d >= F.sideMin * 0.5) and boxAt(i, k, 0)
+                    local free = b and not LMG.uiBlocked(b)
+                    for _, q in ipairs(free and placed or {}) do
+                        if q.x1 < b.x2 and q.x2 > b.x1 then free = false break end
+                    end
+                    if free then best = k break end
+                end
+            end
             if tr == 3 and not bestBox then require("src.core.Debug").warn("WorldRoad: marco sem lugar livre de poste") end
             offK[i] = best
             placed[#placed + 1] = bestBox or boxAt(i, best, 0)

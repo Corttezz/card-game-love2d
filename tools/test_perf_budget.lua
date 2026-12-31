@@ -44,9 +44,13 @@ function M.run()
 
         GrassField.resetStats()
         local domeBefore = GroundRoll.builds
+        local guard = require("tools.mem_guard")
+        local presentEvery = guard.PRESENT_EVERY
+        guard.PRESENT_EVERY = 0
         local s0 = love.graphics.getStats().drawcalls
         frame(1)
         local dc = love.graphics.getStats().drawcalls - s0
+        guard.PRESENT_EVERY = presentEvery
         t:check(("draw calls por frame ≤ %d (obtido %d)"):format(DRAWCALL_BUDGET, dc),
             dc > 0 and dc <= DRAWCALL_BUDGET)
         for _ = 1, 29 do frame(1) end
