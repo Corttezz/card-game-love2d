@@ -1685,6 +1685,7 @@ function love.update(dt)
 end
 
 function love.draw()
+    require("engine.DrawFrame").begin()
     require("src.ui.NavCursor").beginFrame()
     require("src.ui.UiScale").reset()
     require("src.ui.UiScale").setChromeScaled(true)

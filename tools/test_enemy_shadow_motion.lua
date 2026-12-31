@@ -234,6 +234,21 @@ function M.run()
         t:truthy("golpe forte volta ao normal no fim", sq2 == 0 and dk2 == 0)
     end
     do
+        local DrawFrame = require("engine.DrawFrame")
+        local SG = require("engine.SceneGrade")
+        DrawFrame.begin()
+        ShadowEngine.setFrame(0, W, 0.85, 0.8)
+        SG.begin("abyss", 0.85, nil, 1, { 1, 1, 1 })
+        love.timer.getTime = function() return realTime() + 5 end
+        t:truthy("quadro lento: a sombra e a luz da cena valem ate o fim do proprio quadro",
+            ShadowEngine.isActive() and SG.isActive())
+        DrawFrame.begin()
+        t:truthy("quadro seguinte sem cena: sombra e luz antigas nao valem mais",
+            not ShadowEngine.isActive() and not SG.isActive())
+        DrawFrame.finish()
+        love.timer.getTime = realTime
+    end
+    do
         local GS = require("src.scenes.GameplayScene")
         love.timer.getTime = function() return clock + 50 end
         t:falsy("salao sem frame de sombra fica sem sombra", ShadowEngine.isActive())

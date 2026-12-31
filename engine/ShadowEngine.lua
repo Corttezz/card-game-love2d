@@ -1,5 +1,6 @@
 local Debug = require("src.core.Debug")
 local Contact = require("engine.ContactShadow")
+local DrawFrame = require("engine.DrawFrame")
 
 local ShadowEngine = {}
 
@@ -27,13 +28,13 @@ function ShadowEngine.setFrame(sunX, w, tod, luma)
     frame.len = 0.55 + 0.45 * math.max(0, math.min(1, tod or 1))
     local l = math.max(0, math.min(1, luma or 1))
     frame.alpha = 0.15 + 0.15 * l
-    frame.stamp = love.timer.getTime()
+    frame.stamp, frame.id = love.timer.getTime(), DrawFrame.id
         ShadowEngine.stats.queued = 0
     ShadowEngine.stats.bands = 0
 end
 
 function ShadowEngine.isActive()
-    return (love.timer.getTime() - frame.stamp) < 0.1
+    return DrawFrame.fresh(frame.id, frame.stamp)
 end
 
 local function tipShift(px)

@@ -118,6 +118,22 @@ function M.roadProfile(WorldRoad, W, H, d)
     return bins
 end
 
+M.PHASES = { 0.7, 2.8, 4.9, 7.0, 9.1, 11.2 }
+function M.meanProfile(WorldRoad, cv, W, H, act)
+    local keep, mean = WorldRoad._time, nil
+    for _, time in ipairs(M.PHASES) do
+        WorldRoad._time = time
+        M.draw(WorldRoad, cv, W, H, act, nil, true)
+        local d = cv:newImageData()
+        local bins = M.roadProfile(WorldRoad, W, H, d)
+        d:release()
+        mean = mean or {}
+        for i, v in ipairs(bins) do mean[i] = (mean[i] or 0) + v / #M.PHASES end
+    end
+    WorldRoad._time = keep
+    return mean
+end
+
 function M.bandStep(bins)
     local worst = 0
     for i = 2, #bins do

@@ -41,7 +41,7 @@ function M.run()
                     local dOn = cv:newImageData()
                     local mx = S.diff(WorldRoad, W, H, ct, dOn, dOff, 4)
                     t:truthy(string.format("ato %d tod %.2f p %.2f: castelo longe nao acende o chao (%.1f/255)", act, tod, p, mx), mx <= 1.0)
-                    local step, dip, far, rise = S.bandStep(S.roadProfile(WorldRoad, W, H, dOn))
+                    local step, dip, far, rise = S.bandStep(S.meanProfile(WorldRoad, cv, W, H, act))
                     t:truthy(string.format("ato %d tod %.2f p %.2f: fim da estrada sem faixa escura (degrau %.1f, subida %.1f, queda %.1f de %.1f)", act, tod, p, step, rise, dip, far),
                         step <= M.MAX_STEP and rise <= M.MAX_RISE_K * far + 1 and dip <= M.MAX_DIP_K * far + 1)
                     dOn:release()
