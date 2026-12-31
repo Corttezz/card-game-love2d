@@ -163,6 +163,7 @@ function PropCut.occlude(img, kind, x, y, sx, sy, t, occ)
     ShadowEngine.occlude(img, q, x, y, sx, sy, img:getWidth() / 2, ihv, t,
         occ.k, occ.down, occ.side)
 end
+function PropCut.light() return package.loaded["engine.BodyLight"] or require("engine.BodyLight") end
 function PropCut.draw(img, kind, x, y, rot, sx, sy, kx, fimg)
     PropCut.shownOf, PropCut.shown = img, fimg
     local q, ihv = PropCut.get(img, kind)
@@ -177,7 +178,7 @@ function PropCut.draw(img, kind, x, y, rot, sx, sy, kx, fimg)
         love.graphics.draw(fimg or img, x, y, rot, sx, sy, iw / 2, ihv, kx or 0, 0)
     end
     if spSh then love.graphics.setShader(prevSh) end
-    require("engine.BodyLight").prop(LuminaireEngine.isLuminaire(kind) and "post" or kind, img, q, x, y, rot, sx, sy, iw / 2, ihv, kx, fimg)
+    PropCut.light().prop(LuminaireEngine.isLuminaire(kind) and "post" or kind, img, q, x, y, rot, sx, sy, iw / 2, ihv, kx, fimg)
 end
 
 local WorldRoad = {}
@@ -5991,20 +5992,20 @@ local function prewarmJobs(idx)
     kinds[#kinds + 1] = "tuft"
     for _, kind in ipairs(kinds) do
         for v = 0, PropCut.nvar(bid, kind) - 1 do
-            getSprite(kind, v, bid)
+            PropCut.light().warm(kind, (getSprite(kind, v, bid)))
             PropCut.treeFrames(bid, kind, v)
             y()
         end
     end
     for _, e in ipairs(Scene.Clutter.entries(bid) or PropCut.EMPTY) do
-        for v = 0, (e.n or 1) - 1 do getSprite(e.kind, v, bid); PropCut.treeFrames(bid, e.kind, v) end
+        for v = 0, (e.n or 1) - 1 do PropCut.light().warm(e.kind, (getSprite(e.kind, v, bid))); PropCut.treeFrames(bid, e.kind, v) end
         y()
     end
     PropCut.depthShader(); y()
     local lumCat = LuminaireEngine.catalog(bid)
     for _, kind in ipairs(kindOrder(lumCat)) do
         for v = 0, 2 do
-            getSprite(kind, v, bid)
+            PropCut.light().warm("post", (getSprite(kind, v, bid)))
             luminaireFrames(bid, kind, v)
             LuminaireEngine.anchor(bid, kind, v, luminairePath(bid, kind, v))
             y()
@@ -6013,7 +6014,7 @@ local function prewarmJobs(idx)
     for _, nt in ipairs(PREWARM_NODE_TYPES) do
         local key = landmarkKeyFor(nt, bid)
         if key then
-            getLandmark(key)
+            PropCut.light().warm("landmark", (getLandmark(key)))
             landmarkFrames(key)
             local hk = landmarkHoverAnimKey(key)
             if hk then landmarkFrames(hk) end

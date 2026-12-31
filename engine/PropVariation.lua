@@ -1,17 +1,16 @@
 local PropVariation = {}
 PropVariation.EMPTY = {}
 
-local out = { tintR = 1, tintG = 1, tintB = 1, scale = 1, flip = 1,
-              windPhase = 0, canopy = 0, trunk = 0 }
+local MEMO_MAX = 4096
+local memo, memoN = {}, 0
 
 local function hash01(n)
     local v = math.sin(n * 127.1 + 311.7) * 43758.5453
     return v - math.floor(v)
 end
 
-function PropVariation.of(seed, kind, tbl)
-    seed = seed or 0
-    tbl = tbl or PropVariation.EMPTY
+local function make(seed, kind, tbl)
+    local out = {}
     local h1 = hash01(seed * 1.37 + 0.11)
     local h2 = hash01(seed * 2.19 + 7.3)
     local h3 = hash01(seed * 0.73 + 19.1)
@@ -35,6 +34,24 @@ function PropVariation.of(seed, kind, tbl)
         out.trunk = tbl.trunkSway or 0
     end
     return out
+end
+
+function PropVariation.of(seed, kind, tbl)
+    seed = seed or 0
+    tbl = tbl or PropVariation.EMPTY
+    local byTbl = memo[tbl]
+    if not byTbl then byTbl = { {}, {} }; memo[tbl] = byTbl end
+    local bySeed = byTbl[kind == "bush" and 1 or 2]
+    local v = bySeed[seed]
+    if v then return v end
+    if memoN >= MEMO_MAX then
+        memo, memoN = {}, 0
+        return make(seed, kind, tbl)
+    end
+    v = make(seed, kind, tbl)
+    bySeed[seed] = v
+    memoN = memoN + 1
+    return v
 end
 
 function PropVariation.sway(v, time, gust, stiff, reduced)
