@@ -257,7 +257,6 @@ function CardInspectModal:draw()
     love.graphics.setColor(Palette.PARCHMENT_LIGHT[1], Palette.PARCHMENT_LIGHT[2], Palette.PARCHMENT_LIGHT[3], anim)
     local fullDesc = I18n.cardDesc(inst)
     if not fullDesc or fullDesc == "" then fullDesc = I18n.t("card_info.no_desc") end
-    -- linha a linha com folga: a fonte pixelada encosta uma linha na outra no printf
     local function para(font, str, x, y, w, draw)
         local _, wrapped = font:getWrap(str, w)
         local step = math.floor(font:getHeight() * 1.4 + 0.5)

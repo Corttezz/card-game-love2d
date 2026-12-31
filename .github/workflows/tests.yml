@@ -38,4 +38,5 @@ jobs:
       - name: Suite, parte ${{ matrix.parte }} de 4 (test_all)
         env:
           TEST_SHARD: ${{ matrix.parte }}/4
+          ALSOFT_DRIVERS: "null"
         run: xvfb-run -a love . test_all

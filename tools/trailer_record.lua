@@ -2184,7 +2184,6 @@ function SHOTS.gp_fork()
     closeBattle()
 end
 
--- Mesmas cartas do trailer publicado: ordena o monte na primeira compra do turno (reshuffle = compra com monte vazio).
 local function c14Deal(ids, drop, reshuffle)
     local g = game()
     local cls = getmetatable(g).__index
@@ -2221,15 +2220,12 @@ local function c14Deal(ids, drop, reshuffle)
     end
 end
 
--- O trailer publicado foi gravado com 5 de mana e o jogador sem perder vida nas lutas de chefe.
 local function c14BossSetup()
     local CheatMode = require("src.systems.CheatMode")
     require("src.core.Config").Game.PLAYER_MAX_MANA = 5
     if not CheatMode.god then CheatMode.toggleGod() end
 end
 
--- Mao inicial fixa: a luta refaz a mao mais de uma vez antes de comecar, entao ordena sempre que ela esta vazia.
--- Desfeito por S.undoDeal() quando a luta abre.
 local function c14FirstHand(want)
     local Game = require("src.core.Game")
     local draw, n = Game.drawCard, 0
@@ -2282,7 +2278,6 @@ function SHOTS.gp_mid()
     shotEnd()
     forceEnemy(nil)
     closeBattle()
-    -- c14 v5: a named take (TRAILER_GP_SHOT) records only the fight, no spoils
     if shotName ~= "gp_mid" then return end
     wait(30, function() return state() == "roundEval" or state() == "cardReward" or state() == "mapSelection" end)
     if state() == "roundEval" then
@@ -2354,17 +2349,14 @@ function SHOTS.gp_mage()
     gpWithEnv({ TRAILER_GP_CLASS = "mage", TRAILER_GP_ENEMY = "hellhound" }, SHOTS.gp_class_fight)
 end
 
--- c14 v5: the ~0:15 loop fight on the Rune Golem (act 2 elite) instead of the Spectral Knight
 function SHOTS.gp_golem()
     gpWithEnv({ TRAILER_GP_ENEMY = "rune_golem", TRAILER_GP_SHOT = "gp_golem" }, SHOTS.gp_mid)
 end
 
--- c14 v6: the ~0:15 loop fight on the Dullahan (act 6 elite: walks in on ghostfire, laughs) instead of the Rune Golem
 function SHOTS.gp_dullahan()
     gpWithEnv({ TRAILER_GP_ENEMY = "dullahan", TRAILER_GP_ACT = "6", TRAILER_GP_SHOT = "gp_dullahan" }, SHOTS.gp_mid)
 end
 
--- c14 v7: the ~0:15 loop fight on the Ram Cultist (act 2 battle: walks onto his ritual circle) instead of the Dullahan
 function SHOTS.gp_ram_cultist()
     gpWithEnv({ TRAILER_GP_ENEMY = "ram_cultist", TRAILER_GP_SHOT = "gp_ram_cultist" }, SHOTS.gp_mid)
 end
@@ -2696,8 +2688,6 @@ function SHOTS.c14_intro_a1()
     moodOff()
 end
 
--- c14 v4: boss entrance takes with the cinematic intro from the road. TRAILER_PON_AT (s) turns the
--- CRT on mid-travel (game power-on, the same one as boot) so the trailer opens on a TV switching on.
 local function c14BossEntrance(act, name, opts)
     opts = opts or {}
     local CheatMode = require("src.systems.CheatMode")

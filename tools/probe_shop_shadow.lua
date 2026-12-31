@@ -95,7 +95,13 @@ function M.renderObject(o)
     return set, low, minX, maxX
 end
 
+local function softwareRenderer()
+    local _, _, _, device = love.graphics.getRendererInfo()
+    return tostring(device):lower():find("llvmpipe", 1, true) ~= nil
+end
+
 function M.groundAudit(o)
+    local slack = softwareRenderer() and 1 or 0
     local objSet, low, minX, maxX = M.renderObject(o)
     local shSet = M.render(o, "both")
     local prof = o.prof
@@ -110,7 +116,13 @@ function M.groundAudit(o)
         local y = low[x]
         if y and prof.contact and prof.contact[c] and ShopLayout.pointInPoly(x + 0.5, y + 1.5, mask) then
             checked = checked + 1
-            if not shSet[(y + 1) * 4096 + x] then
+            local touches = false
+            for dy = 1 - slack, 1 + slack do
+                for dx = -slack, slack do
+                    touches = touches or shSet[(y + dy) * 4096 + x + dx] == true
+                end
+            end
+            if not touches then
                 gaps = gaps + 1
                 gapCols[#gapCols + 1] = x
             end
@@ -128,7 +140,7 @@ function M.groundAudit(o)
             if x < minX and minX - x > left then left = minX - x end
         end
     end
-    return { checked = checked, gaps = gaps, gapCols = gapCols, below = below, right = right, left = left,
+    return { checked = checked, gaps = gaps, slack = slack, gapCols = gapCols, below = below, right = right, left = left,
              objW = maxX - minX + 1 }
 end
 

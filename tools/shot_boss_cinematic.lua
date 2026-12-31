@@ -38,8 +38,6 @@ function M.run(mode)
     love.timer.getTime = function() return simT + (realTime() - realBase) end
     love.timer.getDelta = function() return DT end
 
-    -- BOSS_CINE_SNDLOG=1: anota cada som (tempo do vídeo, nome, ganho, tom) em boss_cine_sounds.txt,
-    -- pra montar o áudio do vídeo depois. Sem áudio de verdade no modo headless.
     local sndT0 = nil
     if os.getenv("BOSS_CINE_SNDLOG") == "1" then
         local sndLines = {}

@@ -1,7 +1,5 @@
 local M = {}
 
--- Varredura de realismo em 1920x1080: cada ato em viagem (andar 1 e 6), descanso,
--- encruzilhada e inimigo, com e sem sombra (_ns), para medir profundidade, escala e luz.
 local W, H, TOP = 1920, 1080, 80
 local ENEMY = { "plague_rats", "blight_bull", "hollow_farmer", "plague_rats", "blight_bull", "dusk_shade" }
 
@@ -28,7 +26,6 @@ function M.run(arg)
     local EnemyRenderer = require("src.ui.EnemyRenderer")
     local ShadowEngine = require("engine.ShadowEngine")
     local biomes = require("src.data.biomes")
-    -- variantes A/B do véu de profundidade (REAL_VEIL = força, REAL_GFAR = escurecimento do chão longe)
     local WeatherEngine = require("engine.WeatherEngine")
     local SceneGrade = require("engine.SceneGrade")
     local veilWas, groundWas = WeatherEngine.VEIL_K, SceneGrade.ground
@@ -37,7 +34,6 @@ function M.run(arg)
         local gf = tonumber(os.getenv("REAL_GFAR"))
         SceneGrade.ground = function() local _, gr = groundWas(); return gf, gr end
     end
-    -- REAL_LITE=1: modo leve (PC fraco) ligado, para comparar com o normal
     local gsWas = _G.gameSettings
     if os.getenv("REAL_LITE") == "1" then
         _G.gameSettings = setmetatable({ lightMode = true }, { __index = gsWas })

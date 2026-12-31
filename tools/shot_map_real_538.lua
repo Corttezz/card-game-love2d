@@ -1,7 +1,5 @@
 local M = {}
 
--- Mapa com a escala de interface do jogo de verdade (SHOT_K). O testkit fixa a escala em 1,
--- então aqui a escala pedida vence esse force(1).
 function M.run(tag)
     local UiScale = require("src.ui.UiScale")
     local k = tonumber(os.getenv("SHOT_K") or "") or 1.25

@@ -1742,7 +1742,6 @@ local function submitLandmarkLight(key, px, py, iw, ih, s, rel, seed, alphaK, lm
         L.color, L.intensity * fi * alphaK, rel)
     local G = L.ground
     if G then
-        -- poça de luz no chão em volta da fogueira (tronco, pedras e grama recebem o calor)
         local gxT, gyT = love.graphics.transformPoint(fx, py - ih * s * 0.06)
         LightEngine.submit({
             x = gxT, y = gyT, radius = iw * s * G.radiusK * fr, sy = G.sy,
@@ -2520,7 +2519,6 @@ WorldRoad.CASTLE_LIGHT_Z = 999
 WorldRoad.GATE_SPILL = { minY = 0.75, radiusK = 0.16, sy = 0.30, intensity = 0.30, doorK = 0.6 }
 WorldRoad.HORIZON_Z = 998
 WorldRoad.HORIZON = { rimK = 0.95, steps = { 0.935, 0.955, 0.972, 0.988 }, rimH = 0.003, stepH = 0.012 }
--- perspectiva aérea: castelo longe desbota para a cor da névoa e volta a ter contraste ao chegar
 WorldRoad.CASTLE_HAZE = { k = 0.40, pow = 1.4 }
 function WorldRoad.castleHazeK(progress)
     local H = WorldRoad.CASTLE_HAZE
@@ -4192,7 +4190,6 @@ function WorldRoad.roadWidthK(z, side)
     local sd = side < 0 and 11.3 or 29.7
     local VN = WorldRoad.valueNoise
     local k = (VN(z * S.wanderF, sd) * 0.65 + VN(z * S.wanderF * 2.3, sd + 5.1) * 0.35 - 0.5) * 2 * S.wander
-    -- sem if: math.max vira instrução sem desvio e o JIT consegue compilar o laço da franja
     local nb = VN(z * S.bayF, sd + 17.9)
     k = k + math.max(0, nb - S.bayT) / (1 - S.bayT) * S.bay
     local nn = VN(z * S.bayF * 1.3, sd + 41.3)
@@ -4278,7 +4275,6 @@ function WorldRoad.forkClearK(a)
 end
 WorldRoad.FORK_END = { from = 0.4, len = 2.4 }
 WorldRoad.ROAD_TIP = { t = 0.085, dark = 0.62, pow = 1.4 }
--- degradê contínuo (#1093): arredondar em degraus deixava faixas visíveis na ponta
 function WorldRoad.roadTipK(t)
     local T = WorldRoad.ROAD_TIP
     local span = require("engine.Curvature").active and T.t * 2 or T.t
@@ -4690,9 +4686,6 @@ function LMG.clutterCastleK(px, t)
     local kx = math.min(1, math.max(0, (math.abs(px - ct.cx) - ct.w * 0.5) / (ct.w * 0.24)))
     return (1 - math.min(1, math.max(0, (t - 0.24) / 0.12))) * (1 - kx)
 end
--- #1093: pedra, toco ou tufo solto não nasce no pé do poste da beira da estrada
--- (front/back em unidades de z do clutter em relação ao poste, u = afastamento em meias-estradas).
--- Devolve 0..1: o poste recém-sorteado na borda da crista apaga o clutter em fade, sem estalo.
 WorldRoad.POST_CLEAR = { front = 4.5, back = 3.6, u = 2.7 }
 function LMG.clutterPostNear(z, side, u)
     local e, C = LMG.cEnv, WorldRoad.POST_CLEAR
@@ -4727,8 +4720,6 @@ function LMG.clutterEnv(g, x, w, camZ)
     e.forkK = WorldRoad._fork and LMG.clutterForkK or nil
     e.castleK = WorldRoad._castleTop and LMG.clutterCastleK or nil
     local pz, ps, pk, pn = e.postZ or {}, e.postS or {}, e.postK or {}, 0
-    -- o pé limpa enquanto o poste sobe pela faixa da crista: por distância, não por tempo,
-    -- para valer igual em qualquer velocidade de viagem
     local cz, far = WorldRoad._camZ or 0, REL_CREST + EMERGE_BAND
     local GH = LMG.postGhost or { z = {}, s = {}, n = 0, pz = {}, ps = {}, pn = 0 }
     LMG.postGhost = GH

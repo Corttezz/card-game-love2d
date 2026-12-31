@@ -1034,7 +1034,6 @@ local function drawSilhouette(w, h)
         anim:draw(x, y, sk, { 0.90, 0.97, 1.00, 0.9 * (1 - si.revealT / 0.35) })
         love.graphics.setBlendMode("alpha")
     end
-    -- olhos acesos dentro da nevasca (offset por quadro da animação)
     if si.eyes and si.eyesLit then
         local ea = smooth(clamp01((si.t - si.eyesLit) / 0.25)) * (1 - 0.7 * rv)
         local f = anim.currentFrame or 1
@@ -1324,7 +1323,6 @@ local function drawAssemble()
     love.graphics.setColor(1, 1, 1, 1)
 end
 
--- floor: rachaduras deitadas no chão, desenhadas atrás do chefe (ele as cobre).
 local function startCracks(gx, gy, wdt, floor)
     local list = {}
     local n = 7
@@ -1602,7 +1600,6 @@ local function drawWhiteout()
     love.graphics.setColor(1, 1, 1, 1)
 end
 
--- Flocos à parte: continuam caindo depois que a nevasca some.
 local function drawFlakes()
     if #flakes == 0 then return end
     local P = px()

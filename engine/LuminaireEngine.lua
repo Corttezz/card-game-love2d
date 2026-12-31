@@ -365,9 +365,6 @@ local function hash01(n)
     return (math.sin(n * 127.1 + 311.7) * 43758.5453) % 1
 end
 
--- campos opcionais da brasa: spread (largura da chama onde nasce, fração de sh), drift (deriva
--- lateral que cresce com a subida), hot/cool (nasce mais clara e apaga avermelhada), lift/rise
--- (onde nasce acima da âncora e quanto sobe, frações de sh: a brasa precisa sair da chama para aparecer)
 local function emberColor(em, life)
     local c, hot, cool = em.color, em.hot, em.cool
     if not hot then return c[1], c[2], c[3] end

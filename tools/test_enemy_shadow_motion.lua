@@ -171,6 +171,9 @@ function M.run()
         local fxWas = EL.fxEnabled
         EL.fxEnabled = false
         ShadowEngine.silhouette = function() return true end
+        local BL = require("engine.BodyLight")
+        local blWas = BL.on
+        BL.on = false
         local underFail = {}
         for _, id in ipairs({ "frost_troll", "pit_brute", "plague_rats", "winter_monarch", "dusk_bat", "rot_colossus" }) do
             EnemyRenderer.clearCache()
@@ -200,6 +203,7 @@ function M.run()
             if n > 8 then underFail[#underFail + 1] = id .. "(" .. n .. ")" end
         end
         EL.fxEnabled = fxWas
+        BL.on = blWas
         love.graphics.ellipse = realEl
         ShadowEngine.silhouette = origSil
         love.timer.getTime = realTime

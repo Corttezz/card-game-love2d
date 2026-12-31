@@ -87,7 +87,7 @@ function M.run()
                         for ri = 1, rn do
                             local q = reqs[ri]
                             if math.abs(q.x - ge.px) < ge.iw * ge.s * 0.6
-                               and math.abs(q.rel - (f.markZ - WorldRoad._camZ)) < 0.3 then
+                               and q.rel <= f.markZ - WorldRoad._camZ and q.rel > f.markZ - WorldRoad._camZ - 0.3 then
                                 tuftAt[#tuftAt + 1] = act .. ":" .. ty
                             end
                         end

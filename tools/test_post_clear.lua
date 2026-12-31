@@ -1,14 +1,11 @@
 local M = {}
 
--- #1093: nada pequeno do chão (pedra, toco, moita, tufo de clutter) pode ser desenhado
--- por cima do poste de luz da beira da estrada. Viaja por cada ato em 1920x1080 e, a cada
--- quadro, cruza a caixa de cada poste com o que foi desenhado depois dele.
 local W, H, TOP = 1920, 1080, 52
 M.FRAMES = tonumber(os.getenv("POST_FRAMES") or "") or 420
-M.BASE_Y = 0.35     -- pé do poste: a parte de baixo do sprite, onde pedra e toco encostam
-M.SMALL_X = 0.36    -- miolo da pedra/toco
+M.BASE_Y = 0.35
+M.SMALL_X = 0.36
 M.MIN_A = 0.05
-M.CREST_REL = 25    -- além disso o pé do poste ainda está escondido atrás da crista
+M.CREST_REL = 25
 M.SEEDS = { 42, 1093 }
 M.SMALL = { rock = true, stump = true, bush = true, flowers = true, tuft = true, stones = true }
 
@@ -22,8 +19,6 @@ local function patchDims(w, h)
     end
 end
 
--- largura opaca do pé do poste, em fração da largura do sprite, a partir do centro
--- (vale para os dois lados, o poste pode estar espelhado)
 local baseCache = {}
 local function baseHalf(img)
     local c = baseCache[img]

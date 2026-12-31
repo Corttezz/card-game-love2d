@@ -43,7 +43,6 @@ function M.run()
         LuminaireEngine.drawEmbersSpec = realSpec
         t:eq("drawEmbers delega em drawEmbersSpec", calls, 1)
 
-        -- brasas da fogueira: nascem espalhadas na chama, esfriam ao subir e o modo leve corta pela metade
         local em = WorldRoad.EMBERS
         local xs, cols, nN = {}, {}, 0
         local realColor = love.graphics.setColor

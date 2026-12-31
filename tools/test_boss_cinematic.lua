@@ -386,7 +386,6 @@ function M.run()
             return false
         end
         local cd = Data.rot_colossus
-        -- Entrada padrão: Casulo de Raízes (#538). A antiga (montagem em blocos) segue testada como variante.
         t:truthy("colosso: intro e casulo (coracao + casulo)", hasKind(cd.intro, "heart_glow")
             and hasKind(cd.intro, "cocoon"))
         t:truthy("colosso (reduced): casulo tambem", hasKind(cd.introReduced, "heart_glow")

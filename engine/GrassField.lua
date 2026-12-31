@@ -473,8 +473,6 @@ local function sameKey()
     return true
 end
 
--- modo leve (PC fraco): menos tufos por fileira (mais largos, cobrem o mesmo chão),
--- menos preenchimento na beira, franja da estrada pela metade e, ao longe, fileiras mais espaçadas
 GrassField.LITE = { nk = 56, fill = 2, fringe = 0.5, rowGap = 0.44, rowNK = 96 }
 function GrassField.lite()
     return (_G.gameSettings and _G.gameSettings.lightMode) and true or false

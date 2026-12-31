@@ -52,6 +52,7 @@ M.TOOL_RESULT_PRINTERS = {
     "tools/screenshot_worldroad.lua", "tools/screenshot_integracao_terreno.lua", "tools/screenshot_borda_estrada.lua", "tools/screenshot_sol_coerente.lua", "tools/screenshot_rodada4.lua", "tools/sfx_envelope.lua", "tools/sheet.lua", "tools/sheet_card_art.lua",
     "tools/shot_boss_aura.lua", "tools/shot_fork_ideias.lua", "tools/shot_boss_cinematic.lua", "tools/shot_act_map_509.lua", "tools/shot_act_map_v3.lua", "tools/shot_act_map_v4.lua", "tools/shot_hand_fx_538.lua", "tools/video_fx_538.lua", "tools/sim_combos_509.lua", "tools/sim_floors_509.lua", "tools/shot_enemy_sheet.lua",
     "tools/shot_porta_castelo.lua",
+    "tools/export_card_faces.lua", "tools/perf_viagem.lua", "tools/record_intro_insert.lua", "tools/screenshot_castelo_andares.lua", "tools/screenshot_fork_clearing.lua", "tools/screenshot_realismo_atos.lua", "tools/shot_collection_538.lua", "tools/shot_store.lua", "tools/store_deck.lua", "tools/trailer_crt_post.lua", "tools/trailer_record.lua", "tools/travel_bench.lua",
     "tools/study_enemy_stage.lua", "tools/validate_cards.lua",
 }
 

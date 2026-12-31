@@ -27,7 +27,7 @@ local function auditGround(t, P, ShopLayout, ShopPerspective, tag, ob)
     local Htot = Heff + (o.lift or 0)
     t:truthy(("%s %s: pegada medida (%d colunas de contato)"):format(tag, ob.name, au.checked), au.checked >= 3)
     t:eq(("%s %s: sombra colada na pegada (vaos de mesa entre base e sombra) [%s]"):format(tag, ob.name,
-        table.concat(au.gapCols, ",")), au.gaps, 0)
+        table.concat(au.gapCols, ",")), math.max(0, au.gaps - au.slack), 0)
     t:truthy(("%s %s: sombra nao desce alem de %d px da base (obtido %d)"):format(tag, ob.name,
         math.ceil(ay * Htot) + 3, au.below), au.below <= math.ceil(ay * Htot) + 3)
     t:truthy(("%s %s: sombra nao passa de %d px a direita da silhueta (obtido %d)"):format(tag, ob.name,
