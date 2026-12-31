@@ -203,7 +203,8 @@ function M.lights(WorldRoad)
         local ground = math.min(a.gy or a.fy, math.max(a.fy + size * K.drop, love.graphics.getHeight() * K.floor))
         SL.add(a.fx, a.fy, ground,
             math.max(K.minRadius * love.graphics.getHeight() / 1080, size * K.radius), def.light.color,
-            K.power * (P.biome[bid] or 1) * (0.55 + 0.45 * math.min(1, size / (love.graphics.getHeight() * 0.22))) * M.flicker(a.seed or 0, kind == "lantern") * (a.alphaK or 1) * Lum.dayK(a.tod), K.halo * (P.haloBiome[bid] or 1), "poste", K.own)
+            K.power * (P.biome[bid] or 1) * (0.55 + 0.45 * math.min(1, size / (love.graphics.getHeight() * 0.22))) * M.flicker(a.seed or 0, kind == "lantern") * (a.alphaK or 1) * Lum.dayK(a.tod), K.halo * (P.haloBiome[bid] or 1), "poste", K.own,
+            math.max(0, math.min(1, (WorldRoad.CREST_REL - (a.rel or 0)) / 2.5)))
     end
     WorldRoad.landmarkGlow = function(key, px, py, iw, ih, s, seed, alpha)
         alpha = alpha < 1 and alpha * alpha * alpha or 1 + (alpha - 1) * 0.35

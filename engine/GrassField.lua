@@ -331,7 +331,8 @@ vec4 position(mat4 transform_projection, vec4 vertex_position) {
 }
 ]]
 GrassField.VOL = nil
-GrassField.SHADER_PIXEL = LightSpill.GLSL .. [[
+GrassField.curvature = require("engine.Curvature")
+GrassField.SHADER_PIXEL = LightSpill.GLSL .. GrassField.curvature.GLSL .. [[
 uniform vec4 uVol;
 uniform float uVolBase;
 vec4 effect(vec4 color, Image tex, vec2 uv, vec2 sc) {
@@ -342,6 +343,7 @@ vec4 effect(vec4 color, Image tex, vec2 uv, vec2 sc) {
         vec3 base = vec3(1.0 - uVolBase);
         c.rgb *= mix(tip, base, k);
     }
+    c.rgb = curve(c.rgb, sc);
     if (uSpN > 0.5) c.rgb = lightLeaf(c.rgb, sc, uv.y);
     return c;
 }
@@ -552,6 +554,7 @@ function GrassField.draw(ctx)
         end
         sliceIdx = 0
         shader:send("uT", ctx.time)
+        GrassField.curvature.send(shader)
         shader:send("uP", { P.gustSpeed, P.gustAmp, P.windAmp, P.dir })
         local V = GrassField.VOL
         if V and V[ctx.biomeId] then V = V[ctx.biomeId] elseif V and not V.tip then V = nil end

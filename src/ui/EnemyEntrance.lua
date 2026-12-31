@@ -802,6 +802,13 @@ function EE.deferShadow(img, x, y, s, t, opts, contactA, mk)
     q.img, q.x, q.y, q.s, q.t, q.o, q.ca, q.mk = img, x, y, s, t, opts, contactA, mk
 end
 
+function EE.eachPending(fn)
+    for i = 1, pendN do
+        local q = pendSh[i]
+        for j = 1, q.mk and q.mk.n or 0 do fn(q.mk[j], q.y) end
+    end
+end
+
 function EE.flushShadows()
     if pendN == 0 then return end
     local SE = require("engine.ShadowEngine")
@@ -1276,6 +1283,7 @@ function K.acordar(S, dt)
     local awaken = S.clips.awaken
     local lift = (spec.anchor and spec.anchor.lift or 0)
     local ih = S.idleImg and S.idleImg:getHeight() or 100
+    S.pose.perched = lift > 0 and (not S.stopped or S.sKL < 0.3)
     if not S.stopped then
         S.img = awaken and chainFrame(S, "awaken", 0) or idleFrame1(S)
         if awaken then S.used.awaken = true; S.view.currentFrame = 1 end
@@ -1587,11 +1595,12 @@ local function hash2(x, y)
     return v - math.floor(v)
 end
 
-function EE.fragments(id, clip)
-    local key = "frags|" .. tostring(id) .. "|" .. tostring(clip)
+function EE.fragments(id, clip, frame)
+    frame = frame or 0
+    local key = "frags|" .. tostring(id) .. "|" .. tostring(clip) .. "|" .. frame
     local hit = anchorImgs[key]
     if hit ~= nil then return hit or nil end
-    local path = "assets/sprites/characters/enemies/" .. id .. "/animations/" .. clip .. "/south/0.png"
+    local path = "assets/sprites/characters/enemies/" .. id .. "/animations/" .. clip .. "/south/" .. frame .. ".png"
     local ok, d = pcall(love.image.newImageData, path)
     if not ok or not d then anchorImgs[key] = false; return nil end
     local W, H = d:getWidth(), d:getHeight()
@@ -1652,15 +1661,70 @@ function EE.fragments(id, clip)
             local okI, im = pcall(love.graphics.newImage, fd)
             if okI and im then
                 im:setFilter("nearest", "nearest")
-                list[#list + 1] = { img = im, x = sd.minx, y = sd.miny, cx = sd.sx / sd.n - sd.minx, cy = sd.sy / sd.n - sd.miny }
+                list[#list + 1] = { img = im, x = sd.minx, y = sd.miny, cx = sd.sx / sd.n - sd.minx, cy = sd.sy / sd.n - sd.miny,
+                    r = math.min(fw, fh) * 0.5, high = 1 - (sd.sy / sd.n - y0) / bh, mid = (sd.sx / sd.n - x0) / bw - 0.5, w = bw, n = i }
             end
         end
     end
+    for _, f in ipairs(list) do f.depth = ((f.n * 0.618) % 1 - 0.45) * 13 end
+    table.sort(list, function(a, b) return a.depth < b.depth end)
     anchorImgs[key] = (#list > 0) and list or false
     return anchorImgs[key] or nil
 end
 
-EE.ROCK_ROLL = 1.5
+EE.ROCK_ROLL = 2.2
+EE.FRAG_FRAME = 3
+
+local function blob(x, y, rx, ry, a, u)
+    for k = 1, 2 do
+        local ax, ay = rx * (k == 1 and 1.25 or 0.9), ry * (k == 1 and 1.25 or 0.9)
+        love.graphics.setColor(0.02, 0.02, 0.05, a * 0.55)
+        local rows = math.max(1, math.floor(ay / u + 0.5))
+        for i = -rows, rows do
+            local f = i / (rows + 0.5)
+            local half = math.floor(ax * math.sqrt(1 - f * f) / u + 0.5) * u
+            if half > 0 then love.graphics.rectangle("fill", math.floor(x - half), math.floor(y + i * u), half * 2, u) end
+        end
+    end
+end
+
+local fragAt = {}
+function EE.drawFrags(S, w, ox, oy, sy, s, ih, c)
+    local BL = require("engine.BodyLight")
+    local K, cx = S.rocksK, ox + S.enc.iw * s * 0.5
+    for i, f in ipairs(S.frags) do
+        local sd = f.mid >= 0 and 1 or -1
+        local roll = clamp01((K / 0.56 - (f.n * 0.37) % 1 * 0.22) / 0.78)
+        local left = (1 - roll) * (1 - roll)
+        local px = cx + (f.mid * 1.25 * f.w + sd * 3) * s
+        local gx = px + sd * (w * 0.5 + 90) * left
+        local floor = sy + f.depth * s
+        local gy = floor - f.r * s * 0.82 - math.abs(math.sin(roll * math.pi * 4)) * left * ih * 0.10
+        local up = easeInOutCubic(clamp01((K - 0.62 - f.high * 0.20) / 0.18))
+        local hx, hy = ox + (f.x + f.cx) * s, oy + (f.y + f.cy) * s
+        local rest = ((f.n * 3) % 4 - 1.5) * math.pi / 4
+        local rot = (rest + sd * (gx - px) * sd / math.max(6, f.r * s)) * (1 - up)
+        local a = fragAt[i] or {}
+        fragAt[i] = a
+        a.x, a.y = gx + (hx - gx) * up, gy + (hy - gy) * up - math.sin(up * math.pi) * ih * 0.05
+        a.rot = up >= 1 and 0 or math.floor(rot / (math.pi / 8) + 0.5) * (math.pi / 8)
+        a.floor = floor + (sy - floor) * up
+        local h = clamp01((a.floor - a.y - f.r * s) / ih)
+        local n, L = BL.propShadows(a.x, a.floor, f.r * 2 * s, f.r * 2 * s)
+        local lx = n > 0 and L[1].ox * L[1].a * (0.35 + h) or 0
+        blob(a.x + lx * 0.5, a.floor, f.r * s * 1.05 + math.abs(lx) * 0.35, f.r * s * 0.30, 0.62 * (1 - 0.65 * h), math.max(1, math.floor(s)))
+    end
+    for i, f in ipairs(S.frags) do
+        local a = fragAt[i]
+        love.graphics.setColor(c[1] * S.tintK, c[2] * S.tintK, c[3] * S.tintK, 1)
+        love.graphics.draw(f.img, math.floor(a.x), math.floor(a.y), a.rot, s, s, f.cx, f.cy)
+        local iw, fh = f.img:getDimensions()
+        BL.draw({ x = a.x - f.cx * s, y = a.y - f.cy * s, s = s, iw = iw, ih = fh, img = f.img, floating = true, fn = function(k)
+            love.graphics.setColor(1, 1, 1, k)
+            love.graphics.draw(f.img, math.floor(a.x), math.floor(a.y), a.rot, s, s, f.cx, f.cy)
+        end })
+    end
+end
 
 function K.montar(S, dt)
     local spec = S.spec
@@ -1668,14 +1732,15 @@ function K.montar(S, dt)
     local rw = S.red and 0.4 or EE.ROCK_ROLL
     local r0 = S.dur - rw
     S.rocksK = clamp01((S.t - r0) / rw)
-    if S.frags == nil then S.frags = assemble and EE.fragments(S.id, "assemble") or false end
+    if S.frags == nil then S.frags = assemble and EE.fragments(S.id, "assemble", EE.FRAG_FRAME) or false end
     local rise = S.settle > 0 and clamp01(S.sT / (S.settle * 0.8)) or (S.stopped and 1 or 0)
     if assemble then
-        S.img = chainFrame(S, "assemble", rise)
+        local skip = S.frags and EE.FRAG_FRAME / math.max(1, #assemble.frames - 1) or 0
+        S.img = chainFrame(S, "assemble", skip + (1 - skip) * rise)
         S.view.currentFrame = 1
         S.pose.hidden = S.frags and not S.stopped or false
         if rise >= 1 then S.endFrame1 = true end
-        S.pose.shadowA = S.frags and (S.stopped and clamp01(0.3 + rise) or 0) or clamp01(0.3 + rise)
+        S.pose.shadowA = S.frags and (S.stopped and clamp01(0.6 + rise) or 0) or clamp01(0.3 + rise)
     else
         S.img = idleFrame1(S)
         S.endFrame1 = true
@@ -1701,7 +1766,7 @@ function EE.update(dt, tr)
     S.sKL = S.settle > 0 and clamp01(S.sT / math.max(0.01, S.settle - S.lead)) or (S.stopped and 1 or 0)
     S.tail = tr.duration - tr.t
     S.left = S.total - tr.t
-    S.pose.relOff, S.pose.hidden, S.pose.liftK, S.pose.shadowA = 0, false, 0, 1
+    S.pose.relOff, S.pose.hidden, S.pose.liftK, S.pose.shadowA, S.pose.perched = 0, false, 0, 1, false
     S.alpha, S.tintK, S.riseK, S.crouch, S.squash = 1, 1, 1, 0, 0
     S.padDy = 0
     S.sideFrac, S.offFrac, S.dxK = 0, 0, 0
@@ -1930,20 +1995,7 @@ function EE.drawUnder(e, g, w, cx, sy, s, t, lift)
         local pad = (e.framePads and e.framePads[1]) or e.footPad or 0
         local ox = cx - e.iw * s / 2
         local oy = sy - e.ih * s + pad * s + (e.footSink or 0) * math.min(1, kk)
-        love.graphics.setColor(c[1] * S.tintK, c[2] * S.tintK, c[3] * S.tintK, 1)
-        for i, f in ipairs(S.frags) do
-            local sd = (i % 2 == 0) and 1 or -1
-            local k = clamp01(S.rocksK * 1.25 - ((i * 0.37) % 1) * 0.25)
-            local ke = easeOutCubic(k)
-            local hx = ox + (f.x + f.cx) * s
-            local hy = oy + (f.y + f.cy) * s
-            local dist = (w * 0.5 + 40) * (1 - ke)
-            local turns = (1 - ke) * (2.5 + (i % 3)) * math.pi * 2 * sd
-            local hop = math.abs(math.sin(k * math.pi * 3)) * (1 - ke) * e.ih * s * 0.12
-            local rot = math.floor(turns / (math.pi / 2) + 0.5) * (math.pi / 2)
-            if ke >= 0.999 then rot = 0 end
-            love.graphics.draw(f.img, math.floor(hx + sd * dist), math.floor(hy - hop), -rot, s, s, f.cx, f.cy)
-        end
+        EE.drawFrags(S, w, ox, oy, sy, s, e.ih * s, c)
         love.graphics.setColor(1, 1, 1, 1)
     elseif not S.frags and S.rocksK > 0 and (S.rocksA or 1) > 0.01 then
         local a = S.rocksA or 1
@@ -2136,6 +2188,10 @@ function EE.drawProp(p, g, x, w, t, rel, camZ, em)
             o.alphaK, o.flip, o.footPad = EE.ANCHOR_SHADOW_A * alpha, 1, 0
             o.baseK = prof and prof.baseK or EE.ANCHOR_SHADOW_BASE
             o.riseK, o.lenK = prof and prof.riseK or nil, prof and prof.lenK or nil
+            if require("engine.BodyLight").on then
+                o.lift, o.ambient = 1, 0.07
+                o.lenK = (o.lenK or 1) * 1.7
+            end
             src._mk = src._mk or { n = 0 }
             EE.deferShadow(img, pxX, groundY, s, t, o, 0.8 * alpha, src._mk)
         elseif EE.CONTACT_ANCHORS[src.name] then
@@ -2178,7 +2234,10 @@ function EE.drawProp(p, g, x, w, t, rel, camZ, em)
         love.graphics.draw(img, math.floor(pxX), math.floor(sy), 0, sx, sy2, iw / 2, half)
     else
         love.graphics.draw(img, math.floor(pxX), math.floor(sy), rot, sx, sy2, iw / 2, ih)
-        if tall and not behind then maskAdd(src, img, nil, math.floor(pxX), math.floor(sy), rot, sx, sy2, iw / 2, ih) end
+        if tall and not behind then
+            maskAdd(src, img, nil, math.floor(pxX), math.floor(sy), rot, sx, sy2, iw / 2, ih)
+            require("engine.BodyLight").prop(src.name == "icespike" and "ice" or "anchor", img, nil, math.floor(pxX), math.floor(sy), rot, sx, sy2, iw / 2, ih, 0)
+        end
     end
     if src.mist and not p.front and not behind and not reducedMotion() then
         local ph = WorldRoad._time or 0

@@ -23,14 +23,16 @@ function M.run()
     local shots = os.getenv("GLOW_SHOTS")
 
     local function frame(on)
-        love.math.setRandomSeed(11)
         WorldRoad.castleLights = on
-        love.graphics.setCanvas(cv)
-        love.graphics.clear(0, 0, 0, 1)
-        love.graphics.origin()
-        WorldRoad.draw(0, 0, W, H, WorldRoad._testAct)
-        WorldRoad.drawLightComposite(0, 0, W, H)
-        love.graphics.setCanvas()
+        for _ = 1, 2 do
+            love.math.setRandomSeed(11)
+            love.graphics.setCanvas(cv)
+            love.graphics.clear(0, 0, 0, 1)
+            love.graphics.origin()
+            WorldRoad.draw(0, 0, W, H, WorldRoad._testAct)
+            WorldRoad.drawLightComposite(0, 0, W, H)
+            love.graphics.setCanvas()
+        end
         WorldRoad.castleLights = nil
         return cv:newImageData()
     end

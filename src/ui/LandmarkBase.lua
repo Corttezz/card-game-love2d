@@ -228,6 +228,7 @@ local function drawProp(img, x, y, s, t, alpha, col, flip)
     Contact.queue(img, x, y - 1, s, t, alpha, flip)
     love.graphics.setColor(col[1], col[2], col[3], alpha)
     love.graphics.draw(img, math.floor(x), math.floor(fy), 0, s * flip, s, w / 2, h)
+    require("engine.BodyLight").prop("default", img, nil, math.floor(x), math.floor(fy), 0, s * flip, s, w / 2, h)
     ShadowEngine.mask(img, nil, math.floor(x), math.floor(fy), 0, s * flip, s, w / 2, h, 0, t)
     grow(x - w * s / 2, fy - h * s, x + w * s / 2, fy)
     LandmarkBase.stats.parts = LandmarkBase.stats.parts + 1

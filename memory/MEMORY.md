@@ -103,3 +103,4 @@
 - [Abertura de pacote: Balatro x Runemoire](pack_opening_study.md) — estudo batida a batida (tempos, sons, fundo, escolha, pular), lacunas e a v2 (clima por tipo, carga, rasgo com a própria arte, cartas dadas, carimbo de raridade, adiantar/pular, travas)
 
 - [Cena V2: controle da revisão visual](cena_v2_revisao.md): LER PRIMEIRO ao retomar o acabamento da cena; matriz, fila e diário.
+- [Luz dos corpos e curvatura](luz_dos_corpos.md): relevo e sombra de inimigos e objetos pela luz do lugar, curvatura do chão; padrão desde 31/12/2026.

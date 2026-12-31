@@ -98,14 +98,15 @@ vec4 effect(vec4 color, Image tex, vec2 uv, vec2 sc) {
         vec2 dir = normalize(vec2(v.x, -v.y) + vec2(0.001));
         vec4 o = Texel(geo, (p + dir * px * 2.0) / size);
         float edge = (o.a < 0.75 || o.r < g.r - 6.0) ? 1.0 : 0.0;
-        k += edge * 1.25 * clamp(0.55 + 0.45 * dot(n.xy, l.xy), 0.0, 1.0);
+        k += edge * 1.25 * smoothstep(0.0, 0.55, dot(n.xy, l.xy)) * clamp(k * 1.6, 0.0, 1.0);
         if (abs(g.r - lp.z) < 3.0 + lp.w * 0.035) k = min(k, 1.0) * lc.a;
     } else {
         vec3 n = normalize(vec3(g.g, 1.0, g.b));
         k = clamp((dot(n, l) + 0.45) / 1.45, 0.0, 1.0);
         if (shade > 0.0 && back < 0.5 && att * k > 0.004) k *= 1.0 - shade * blocked(p);
     }
-    return vec4(lc.rgb * att * k * floorK, 1.0);
+    float hid = g.a > 0.75 && back < 0.5 && g.r <= lp.z + 6.0 ? 1.0 : floorK;
+    return vec4(lc.rgb * att * k * hid, 1.0);
 }
 ]]
 
@@ -129,10 +130,24 @@ extern Image light;
 extern Image geo;
 extern Image mean;
 extern float gain;
+extern vec2 cell;
+vec3 owned(vec2 uv, vec3 li) {
+    vec4 g = Texel(geo, uv);
+    if (g.a > 0.75) li = min(li, Texel(light, (floor(uv / cell) + 0.5) * cell).rgb);
+    for (int i = 0; i < 8; i++) {
+        float an = float(i) * 0.7853982;
+        vec2 q = uv + vec2(cos(an), sin(an)) * cell * 1.25;
+        vec4 o = Texel(geo, q);
+        if (o.a > 0.75 && (g.a < 0.75 || o.r > g.r + 6.0)) li = min(li, Texel(light, (floor(q / cell) + 0.5) * cell).rgb);
+    }
+    return li;
+}
 vec4 effect(vec4 color, Image tex, vec2 uv, vec2 sc) {
     vec3 li = Texel(light, uv).rgb * gain;
     float m = max(li.r, max(li.g, li.b));
     if (m < 0.002) discard;
+    li = owned(uv, li / gain) * gain;
+    m = max(li.r, max(li.g, li.b));
     li /= 1.0 + m / 5.0;
     vec3 a = Texel(tex, uv).rgb;
     float y = dot(a, vec3(0.30, 0.59, 0.11));
@@ -247,6 +262,7 @@ function SceneLight.isActive()
 end
 
 function SceneLight.begin()
+    require("engine.BodyLight").remember(L)
     L.n, S.n = 0, 0
     F.active = SceneLight.isActive() and true or false
     F.base, F.captured = nil, false
@@ -383,6 +399,55 @@ local function drawDepth()
     love.graphics.origin()
 end
 
+local function putDepth(img, quad, x, y, rot, sx, sy, ox, oy, kx, foot, side, a, abs, fn)
+    local f = math.floor(math.max(0, math.min(1, foot / R.H)) * 65535 + 0.5)
+    love.graphics.setColor(math.floor(f / 256) / 255, (f % 256) / 255, side, a)
+    love.graphics.origin()
+    love.graphics.scale(1 / SceneLight.SCALE)
+    if not abs then love.graphics.applyTransform(F.base) end
+    if fn then
+        fn()
+    elseif quad then
+        love.graphics.draw(img, quad, x, y, rot, sx, sy, ox, oy, kx, 0)
+    else
+        love.graphics.draw(img, x, y, rot, sx, sy, ox, oy, kx, 0)
+    end
+end
+
+function SceneLight.objects(x0, y0, x1, y1)
+    if not F.active or x1 <= x0 then return nil end
+    setBase()
+    local w, h = R.cDepth:getDimensions()
+    if not R.cObj or R.cObj:getWidth() ~= w or R.cObj:getHeight() ~= h then
+        if R.cObj then R.cObj:release() end
+        R.cObj = love.graphics.newCanvas(w, h, { format = "rgba16f" })
+        R.cObj:setFilter("nearest", "nearest")
+    end
+    local count = 0
+    love.graphics.push("all")
+    love.graphics.reset()
+    love.graphics.setCanvas(R.cObj)
+    love.graphics.clear(0, 0, 0, 0)
+    love.graphics.setShader(R.depth)
+    R.depth:send("dome", F.clip)
+    R.depth:send("px", SceneLight.SCALE)
+    love.graphics.setBlendMode("none")
+    for i = 1, S.n do
+        local e = S[i]
+        if not e.fn and e.x1 > x0 and e.x0 < x1 and e.y1 > y0 and e.y0 < y1 and e.foot > y0 then
+            count = count + 1
+            putDepth(e.img, e.quad, e.x, e.y, e.rot, e.sx, e.sy, e.ox, e.oy, e.kx, e.foot, e.side, e.a, e.abs)
+        end
+    end
+    require("src.ui.EnemyEntrance").eachPending(function(e, foot)
+        count = count + 1
+        putDepth(e.img, e.quad, e.x, e.y, e.r or 0, e.sx, e.sy, e.ox, e.oy, 0, foot, 1, 1, false)
+    end)
+    love.graphics.pop()
+    SceneLight.stats.objects = count
+    return count > 0 and R.cObj or nil
+end
+
 local function v4(a, b, c, d)
     local t = F.v4
     t[1], t[2], t[3], t[4] = a, b, c, d
@@ -449,6 +514,9 @@ local function relight(target, x, y, w, h)
     R.comp:send("geo", R.cGeo)
     R.comp:send("mean", R.cMean)
     R.comp:send("gain", SceneLight.GAIN)
+    F.cell = F.cell or { 0, 0 }
+    F.cell[1], F.cell[2] = 1 / R.cGeo:getWidth(), 1 / R.cGeo:getHeight()
+    R.comp:send("cell", F.cell)
     love.graphics.draw(R.cScene)
     local sky = F.sky
     if sky and sky.on then

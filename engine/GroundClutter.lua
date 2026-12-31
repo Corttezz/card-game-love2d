@@ -271,6 +271,7 @@ function GroundClutter.draw(p, env)
     if spSh then love.graphics.setShader(spSh) end
     love.graphics.draw(fr and env.frameOf(fr, hash01(p.ph)) or img, px, py + sink, rot, s * flip, s, iw / 2, ih)
     if spSh then love.graphics.setShader(prevSh) end
+    require("engine.BodyLight").prop(e.kind, img, nil, px, py + sink, rot, s * flip, s, iw / 2, ih, 0, fr and env.frameOf(fr, hash01(p.ph)) or nil)
     if env.seq then env.seq("clutter", p, 0, px, py + sink, iw * s, ih * s, a) end
     ShadowEngine.mask(img, nil, px, py + sink, rot, s * flip, s, iw / 2, ih, 0, t)
     if e.tufts ~= false and (e.solid or e.tufts) and t >= DATA.tuftT then

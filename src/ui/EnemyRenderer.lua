@@ -1075,7 +1075,7 @@ function EnemyRenderer.draw(game, cx, cy, opts)
               lenK = shK * pLenK * EnemyRenderer.SHADOW_LEN,
               baseK = pBaseK, riseK = pRiseK,
               contentH = frameH * scale,
-              alphaK = shA * sceneShadowA },
+              alphaK = shA * sceneShadowA * require("engine.BodyLight").sunK() },
             function(tint)
                 if hasAnim then
                     currentAnim:draw(sx0, sy0, scale, tint)
@@ -1089,6 +1089,13 @@ function EnemyRenderer.draw(game, cx, cy, opts)
                     end
                 end
             end)
+    end
+
+    if hasAnim then
+        require("engine.BodyLight").contact({ floating = floating, groundY = cy + sink + math.max(0, atkDY), id = id, img = currentAnim.frames[currentAnim.currentFrame], x = math.floor(drawX), y = math.floor(drawY), s = scale, iw = iw, ih = ih,
+            pad = footPad, alpha = (opts and opts.alpha) or 1, hall = opts and opts.hall, hallTr = opts and opts.hallTr, fn = function(a)
+                currentAnim:draw(drawX, drawY, scale, { 1, 1, 1, a })
+            end })
     end
 
     if #dust > 0 then
@@ -1185,6 +1192,14 @@ function EnemyRenderer.draw(game, cx, cy, opts)
         if staticImg then
             love.graphics.draw(staticImg, drawX, drawY, 0, scale, scale)
         end
+    end
+
+    if hasAnim then
+        require("engine.BodyLight").draw({ x = math.floor(drawX), y = math.floor(drawY), s = scale, iw = iw, ih = ih,
+            pad = footPad, alpha = bodyA, hall = opts and opts.hall, hallTr = opts and opts.hallTr, floating = floating,
+            id = id, img = currentAnim.frames[currentAnim.currentFrame], fn = function(a)
+                currentAnim:draw(drawX, drawY, scale, { 1, 1, 1, a })
+            end })
     end
 
     if hasAnim and bodyA >= 1 then

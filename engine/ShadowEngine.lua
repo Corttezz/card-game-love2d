@@ -79,6 +79,7 @@ SH.COMP_SRC = [[
 uniform Image maskTex;
 uniform vec4 tint;
 uniform float useMask;
+uniform float stand;
 uniform float eps;
 uniform float selfBias;
 uniform vec2 px;
@@ -92,6 +93,7 @@ vec4 effect(vec4 color, Image tex, vec2 tc, vec2 sc) {
                        max(Texel(maskTex, tc + vec2(0.0, px.y)).r, Texel(maskTex, tc - vec2(0.0, px.y)).r));
         if (max(m, md) > s.r + eps + selfBias) pa = 0.0;
         if (m > s.r + eps) pa = 0.0;
+        if (stand > 0.5 && m > 0.0 && m < s.r - 0.02) pa = 0.0;
         if (s.g > 0.0 && m > 0.0 && abs(m - s.b) <= eps) oa = s.g;
     }
     float a = 1.0 - (1.0 - pa) * (1.0 - oa);
@@ -180,6 +182,7 @@ local function composite(cv, aMul, mask)
         SH.comp:send("tint", SH.vT)
         SH.comp:send("useMask", mask and 1 or 0)
         SH.comp:send("eps", SH.eps)
+        SH.comp:send("stand", require("engine.BodyLight").on and 1 or 0)
         SH.comp:send("selfBias", ShadowEngine.SELF_BIAS * SH.eps)
         SH.comp:send("maskTex", mask or cv)
         local cw, ch = cv:getDimensions()
@@ -259,6 +262,7 @@ function ShadowEngine.sprite(img, feetX, feetY, s, opts)
     opts = opts or NO_OPTS
     local iw, ih = img:getWidth(), img:getHeight()
     local pad = opts.footPad or 0
+    local low = opts.baseK and ShadowEngine.lowK(ih * s, opts.lift) or 0
     local lenK = opts.lenK or 1
     local d = math.max(1.5, iw * s * 0.035)
     local rb, pv, pvP = measuredFoot(img, ih, pad, opts)
@@ -282,9 +286,13 @@ function ShadowEngine.sprite(img, feetX, feetY, s, opts)
     end
     pad = ih - rb
     local solo = not batching
-    if solo then ShadowEngine.beginBatch() end
+    local k = 1 + 1.1 * low
+    if solo then
+        ShadowEngine.beginBatch()
+        soloAlphaK = (soloAlphaK or 1) * k
+    end
     local shd = tipShift(feetX)
-    love.graphics.setColor(SH.depth, 0, 1, SH.alpha)
+    love.graphics.setColor(SH.depth, 0, 1, solo and 1 or low > 0 and math.min(0.75, SH.alpha * k) or SH.alpha)
     local oy = ih - pad - baseH
     local sl = s * frame.len * lenK
     if yCut and sl > 0 then
@@ -436,9 +444,40 @@ local function grouped(list, n, done, key, fn)
     end
 end
 
+function ShadowEngine.lowK(h, lift)
+    if not require("engine.BodyLight").on then return 0 end
+    local H = love.graphics.getHeight()
+    return math.max(lift or 0, math.min(1, (0.24 * H - h) / (0.10 * H)))
+end
+
+function ShadowEngine.lamps(img, x, y, s, opts)
+    local BL = require("engine.BodyLight")
+    if not BL.on then return 0 end
+    local iw, ih = img:getDimensions()
+    local pad = opts.footPad or 0
+    local rb = measuredFoot(img, ih, pad, opts)
+    y = y + (rb - (ih - pad)) * s
+    local flip, tall = opts.flip or 1, rb * s
+    local n, L, top = BL.propShadows(x, y, iw * s, tall, opts.ambient)
+    for i = 1, n do
+        local l = L[i]
+        local a = math.min(0.75, 0.72 * l.a) * (opts.alphaK or 1)
+        if a > 0.02 then
+            for k = tall > 0.16 * love.graphics.getHeight() and 1 or 2, 2 do
+                love.graphics.setColor(SH.depth, 0, 1, k == 1 and a * 0.5 or a)
+                love.graphics.draw(img, math.floor(x), math.floor(y), 0, s * flip * (k == 1 and 1.14 or 1), -s * l.oy / tall * (k == 1 and 1.05 or 1),
+                    iw / 2, rb, -l.ox / tall * flip, 0)
+            end
+        end
+    end
+    return top
+end
+
 local function drawQueued(q)
     SH.depth = q.t - ShadowEngine.SELF_BIAS * (SH.eps or 0.006)
     SH.alpha = math.min(0.75, frame.alpha * frame.alphaK * ((q.o and q.o.alphaK) or 1))
+    local lampK = ShadowEngine.lamps(q.img, q.x, q.y, q.s, q.o or NO_OPTS)
+    if lampK > 0 then SH.alpha = SH.alpha * (1 - require("engine.BodyLight").PROP.sun * lampK) end
     ShadowEngine.sprite(q.img, q.x, q.y, q.s, q.o)
     q.img, q.o = nil, nil
 end

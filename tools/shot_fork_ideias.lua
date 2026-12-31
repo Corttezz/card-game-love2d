@@ -109,10 +109,13 @@ function M.run()
 
     local function shoot(name)
         if ordem then for k = #ordem.rec, 1, -1 do ordem.rec[k] = nil end end
-        love.graphics.setCanvas(cv)
-        love.graphics.clear(0, 0, 0, 1)
-        love.graphics.origin()
-        love.draw()
+        for _ = 1, 4 do
+            if ordem then for k = #ordem.rec, 1, -1 do ordem.rec[k] = nil end end
+            love.graphics.setCanvas(cv)
+            love.graphics.clear(0, 0, 0, 1)
+            love.graphics.origin()
+            love.draw()
+        end
         love.graphics.setCanvas()
         if ordem then checkOrder(name) end
         love.graphics.present()
@@ -133,9 +136,9 @@ function M.run()
     local okRun, errRun = pcall(function()
         CheatMode.rush = false
         local Rng = require("src.systems.Rng")
-        Rng.setActive(Rng.new(618))
-        love.math.setRandomSeed(618)
-        math.randomseed(618)
+        Rng.setActive(Rng.new(tonumber(os.getenv("IDEIA_SEED") or "618")))
+        love.math.setRandomSeed(tonumber(os.getenv("IDEIA_SEED") or "618"))
+        math.randomseed(tonumber(os.getenv("IDEIA_SEED") or "618"))
         local r = api().game().runManager.currentRun
         r.actMap = nil
         CheatMode.goToAct(tonumber(os.getenv("IDEIA_ACT") or "1"), false)
@@ -145,7 +148,7 @@ function M.run()
         r.currentFloor = 2
         r.pendingNodes = nil
         local nodes = {}
-        for i, ty in ipairs(os.getenv("IDEIA_NOS") == "evento" and { "event", "elite", "shop" } or { "rest", "battle", "shop" }) do nodes[i] = MapManager._makeNode(ty, 3, 1) end
+        for i, ty in ipairs(os.getenv("IDEIA_NOS") == "evento" and { "event", "elite", "shop" } or os.getenv("IDEIA_NOS") == "direita" and { "battle", "shop", "rest" } or { "rest", "battle", "shop" }) do nodes[i] = MapManager._makeNode(ty, 3, 1) end
         require("src.systems.EnemyRoster").assignNodes(r, nodes)
         r.pendingNodes = nodes
         r.floorInAct = 3
@@ -163,6 +166,28 @@ function M.run()
             shoot(("%s_hora%03d"):format(tag, math.floor(hr * 100 + 0.5)))
         end
     end)
+    if okRun and os.getenv("IDEIA_POSTE_CURVA") then
+        okRun, errRun = pcall(function()
+            local LE = require("engine.LuminaireEngine")
+            local post
+            for _, p in ipairs(WorldRoad._props) do
+                local d = LE.def(p.bid, p.kind)
+                if d and d.roadside then post = p end
+            end
+            local draw, z = WorldRoad.draw, post.z
+            local rel
+            WorldRoad.draw = function(...)
+                post.z = WorldRoad._camZ + rel
+                table.sort(WorldRoad._props, function(m, n) return m.z > n.z end)
+                return draw(...)
+            end
+            for i, r in ipairs({ 31, 28.5, 26.6, 25.4, 24, 20 }) do
+                rel = r
+                shoot("poste" .. i)
+            end
+            WorldRoad.draw, post.z = draw, z
+        end)
+    end
     if okRun and os.getenv("IDEIA_AUDIT") then
         okRun, errRun = pcall(function()
             local r = api().game().runManager.currentRun
@@ -197,6 +222,120 @@ function M.run()
             end
             tick(240)
             shoot(tag .. "_batalha")
+        end)
+    end
+    if okRun and os.getenv("IDEIA_INIMIGOS") then
+        okRun, errRun = pcall(function()
+            local act = tonumber(os.getenv("IDEIA_ACT") or "1")
+            local r = api().game().runManager.currentRun
+            local BL = require("engine.BodyLight")
+            local function par(name)
+                BL.on = false
+                shoot(name .. "_antes")
+                BL.on = true
+                shoot(name .. "_depois")
+                if os.getenv("IDEIA_CUSTO") then
+                    local px = love.graphics.newCanvas(1, 1)
+                    local function go(on)
+                        BL.on = on
+                        local t0 = love.timer.getTime()
+                        for _ = 1, 20 do
+                            love.graphics.setCanvas({ cv, stencil = true })
+                            love.draw()
+                            love.graphics.setCanvas()
+                        end
+                        love.graphics.setCanvas(px)
+                        love.graphics.draw(cv)
+                        love.graphics.setCanvas()
+                        px:newImageData()
+                        return (love.timer.getTime() - t0) * 50
+                    end
+                    go(true) go(false)
+                    local on, off = 1e9, 1e9
+                    local p0 = BL.stats.props
+                    for _ = 1, 12 do on, off = math.min(on, go(true)), math.min(off, go(false)) end
+                    love.filesystem.append(dir .. "/custo.txt", ("%s com %.2f ms sem %.2f ms, %.0f objetos por quadro, %d mapas, %.0f MB\n"):format(name, on, off,
+                        (BL.stats.props - p0) / 240, BL._S.baked, love.graphics.getStats().texturememory / 1048576))
+                    BL.on = true
+                end
+            end
+            for id in os.getenv("IDEIA_INIMIGOS"):gmatch("[%w_]+") do
+                CheatMode.leaveCurrent()
+                r.floorInAct = 5
+                r.currentFloor = (act - 1) * MapManager.FLOORS_PER_ACT + 5
+                local nodes = { MapManager._makeNode("battle", 5, act), MapManager._makeNode("rest", 5, act) }
+                require("src.systems.EnemyRoster").assignNodes(r, nodes)
+                nodes[1].enemyId = id
+                r.pendingNodes = nodes
+                WorldRoad._fork, WorldRoad._landmark = nil, nil
+                api().showMapSelection()
+                settle()
+                WorldRoad.forkChoose(1)
+                local n = 0
+                tick(1500, function()
+                    n = n + 1
+                    if n % 6 == 0 then
+                        love.graphics.setCanvas(cv)
+                        love.graphics.origin()
+                        love.draw()
+                        love.graphics.setCanvas()
+                    end
+                    return n > 110 and state() == "playing" and not WorldRoad._travel and CheatMode.combatReady(true)
+                end)
+                local ER = require("src.ui.EnemyRenderer")
+                local calm = 0
+                tick(900, function()
+                    n = n + 1
+                    if n % 6 == 0 then
+                        love.graphics.setCanvas(cv)
+                        love.graphics.origin()
+                        love.draw()
+                        love.graphics.setCanvas()
+                    end
+                    calm = ER.getLastFoot() and not ER.isArriving() and calm + 1 or 0
+                    return calm > 150
+                end)
+                WorldRoad._landmark = nil
+                for h in (os.getenv("IDEIA_LUZ_HORAS") or "0.82"):gmatch("[%d%.]+") do
+                    forced = tonumber(h)
+                    realSet(forced, true)
+                    tick(12)
+                    shoot("aquece")
+                    par(tag .. "_" .. id .. "_" .. math.floor(forced * 100 + 0.5))
+                    if os.getenv("IDEIA_AUDIT_LUZ") then
+                        local P, out = BL._S.prev, {}
+                        for i = 1, P.n do out[i] = ("%.0f,%.0f r%.0f c%.2f z%s"):format(P[i].x, P[i].y, P[i].r, P[i].c[1], tostring(P[i].z)) end
+                        love.filesystem.append(dir .. "/luzes.txt", id .. " " .. h .. " pick" .. #BL._S.pick .. " | " .. table.concat(out, " ; ") .. "\n")
+                    end
+                end
+                local b = ER.getLastFoot()
+                love.filesystem.write(dir .. "/" .. tag .. "_" .. id .. ".txt",
+                    ("%d %d %d %d"):format(b.drawX, b.drawY, b.iw * b.scale, b.ih * b.scale))
+            end
+        end)
+    end
+    if okRun and os.getenv("IDEIA_CHEFE") then
+        okRun, errRun = pcall(function()
+            local BL, ER, BC = require("engine.BodyLight"), require("src.ui.EnemyRenderer"), require("src.ui.BossCinematic")
+            CheatMode.goToAct(tonumber(os.getenv("IDEIA_ACT") or "1"), true)
+            settle()
+            WorldRoad.forkChoose(1)
+            local n, calm = 0, 0
+            tick(4200, function()
+                n = n + 1
+                if n % 6 == 0 then
+                    love.graphics.setCanvas(cv)
+                    love.graphics.origin()
+                    love.draw()
+                    love.graphics.setCanvas()
+                end
+                calm = state() == "playing" and ER.getLastFoot() and CheatMode.combatReady(true) and calm + 1 or 0
+                return calm > 90
+            end)
+            BL.on = false
+            shoot(tag .. "_chefe_antes")
+            BL.on = true
+            shoot(tag .. "_chefe_depois")
         end)
     end
     if okRun and os.getenv("IDEIA_PARADAS") then

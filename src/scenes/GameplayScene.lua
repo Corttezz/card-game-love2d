@@ -544,6 +544,7 @@ function GameplayScene.draw()
             return EnemyRenderer.draw(game, enemyCx, enemyCy, {
                 deathCy = deathCy,
                 alpha = interiorHall and BossCinematic.bossAlpha() or nil,
+                hall = interiorHall,
                 hallTr = interiorHall and SceneBackground.getCoverTransform(sceneKey, width, sceneH) or nil,
                 shadowA = anchor.shadowA,
                 lightXr = anchor.lightXr,

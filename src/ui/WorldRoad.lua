@@ -155,7 +155,8 @@ function PropCut.get(img, kind)
 end
 function PropCut.mask(img, kind, x, y, rot, sx, sy, kx, t)
     local q, ihv = PropCut.get(img, kind)
-    ShadowEngine.mask(img, q, x, y, rot, sx, sy, img:getWidth() / 2, ihv, kx or 0, t)
+    local shown = PropCut.shownOf == img and PropCut.shown or img
+    ShadowEngine.mask(shown, q, x, y, rot, sx, sy, img:getWidth() / 2, ihv, kx or 0, t)
 end
 function PropCut.occlude(img, kind, x, y, sx, sy, t, occ)
     local q, ihv = PropCut.get(img, kind)
@@ -163,6 +164,7 @@ function PropCut.occlude(img, kind, x, y, sx, sy, t, occ)
         occ.k, occ.down, occ.side)
 end
 function PropCut.draw(img, kind, x, y, rot, sx, sy, kx, fimg)
+    PropCut.shownOf, PropCut.shown = img, fimg
     local q, ihv = PropCut.get(img, kind)
     local iw = img:getWidth()
     local spSh = PropCut.spill[kind] and Scene.Spill.reaches(x, y, math.abs(iw * sx) * 0.5, ihv * math.abs(sy))
@@ -175,6 +177,7 @@ function PropCut.draw(img, kind, x, y, rot, sx, sy, kx, fimg)
         love.graphics.draw(fimg or img, x, y, rot, sx, sy, iw / 2, ihv, kx or 0, 0)
     end
     if spSh then love.graphics.setShader(prevSh) end
+    require("engine.BodyLight").prop(LuminaireEngine.isLuminaire(kind) and "post" or kind, img, q, x, y, rot, sx, sy, iw / 2, ihv, kx, fimg)
 end
 
 local WorldRoad = {}
@@ -191,6 +194,7 @@ local UNIT_PX       = 0.115
 local BLEND_DURATION = 2.2
 
 WorldRoad.ROAD_EDGE = 0.80
+WorldRoad.CREST_REL = REL_CREST
 WorldRoad.POST_JAG = 0.08
 function WorldRoad.postLateral(halfR, bid)
     return halfR * (1 + WorldRoad.POST_JAG + 2 * LuminaireEngine.edgeGap(bid))
@@ -3059,7 +3063,8 @@ local function drawDomeTexOf(g, x, w, bid, alpha, slot)
     love.graphics.setColor(1, 1, 1, 1)
 end
 
-local function drawDome(g, x, y, w)
+local function drawDome(g, x, y, w, curvature)
+    curvature.bind()
     local grassA = envColor("grassA")
     local grassB = envColor("grassB")
     local gc = Scene.Grade.color("ground", 1, LMG.c)
@@ -4277,8 +4282,9 @@ WorldRoad.ROAD_TIP = { t = 0.085, dark = 0.62, pow = 1.4 }
 -- degradê contínuo (#1093): arredondar em degraus deixava faixas visíveis na ponta
 function WorldRoad.roadTipK(t)
     local T = WorldRoad.ROAD_TIP
-    if t >= T.t then return 1 end
-    return 1 - T.dark * (1 - WorldRoad.arriveK()) * (1 - math.max(0, t) / T.t) ^ T.pow
+    local span = require("engine.Curvature").active and T.t * 2 or T.t
+    if t >= span then return 1 end
+    return 1 - T.dark * (1 - WorldRoad.arriveK()) * (1 - math.max(0, t) / span) ^ T.pow
 end
 WorldRoad._tipSpans = { n = 0, l = {}, r = {}, a = {}, sl = {}, sr = {}, y = {} }
 WorldRoad.FORK_RECEDE = { by = 0.5 }
@@ -4959,6 +4965,7 @@ local function drawProps(g, x, w, camZ)
         end
         WorldRoad._flagKx = kxF
         love.graphics.draw(img, math.floor(lx), math.floor(py), 0, s, s, iw / 2, ih, kxF, 0)
+        require("engine.BodyLight").prop("landmark", img, nil, math.floor(lx), math.floor(py), 0, s, s, iw / 2, ih, kxF)
         if WorldRoad._seq then WorldRoad._seq("landmark", lm.key, lm.z, lx, py, iw * s, ih * s, aL) end
         ShadowEngine.mask(img, nil, math.floor(lx), math.floor(py), 0, s, s, iw / 2, ih, kxF, t)
         LMG.Base.over(lm.key, lx, py, iw, LMG.refH(lm.key, ih), s, t, aL, lc, lm.side)
@@ -5054,6 +5061,7 @@ local function drawProps(g, x, w, camZ)
                 end
                 WorldRoad._flagKx = kxF
                 love.graphics.draw(img, math.floor(px), math.floor(py), 0, s, s, iw / 2, ih, kxF, 0)
+                require("engine.BodyLight").prop("landmark", img, nil, math.floor(px), math.floor(py), 0, s, s, iw / 2, ih, kxF)
                 if WorldRoad._seq then WorldRoad._seq("landmark", key, f.markZ, px, py, iw * s, ih * s, aMul) end
                 ShadowEngine.mask(img, nil, math.floor(px), math.floor(py), 0, s, s, iw / 2, ih, kxF, tM)
                 LMG.Base.over(key, px, py, iw, LMG.refH(key, ih), s, tM, aMul, LMG.lcH, cs)
@@ -5590,7 +5598,7 @@ function LMG.drawEncounterFront(g, x, w, camZ)
     if WorldRoad._traceEnemy then WorldRoad._traceEnemy(dx0, dy0, "encounter", lat, s) end
     if e.anim then
         ShadowEngine.silhouette(shX, sy - 1 + lift * 0.16, { smear = e.iw * s * 0.035 * (es.smearK or 1),
-                widthK = es.widthK, lenK = es.lenK, alphaK = (es.alphaK or 1) * pz.shadowA,
+                widthK = es.widthK, lenK = es.lenK, alphaK = (es.alphaK or 1) * pz.shadowA * require("engine.BodyLight").sunK(),
                 baseK = e.shadowBaseK, riseK = e.shadowRiseK,
                 contentH = (e.contentH or (e.ih - pad)) * s },
             function(tint)
@@ -5600,6 +5608,11 @@ function LMG.drawEncounterFront(g, x, w, camZ)
         ShadowEngine.sprite(e.img, cx, sy - 1, s,
             { alphaK = 0.9, footPad = e.footPad,
               baseK = e.shadowBaseK, riseK = e.shadowRiseK })
+    end
+    if e.anim then
+        require("engine.BodyLight").contact({ x = dx0, y = dy0, s = s, iw = e.iw, ih = e.ih, pad = pad, floating = es.floating, perched = pz.perched, groundY = sy + (es.floating and 0 or sink),
+            alpha = pz.alpha, id = e.spriteId, img = e.anim.frames and e.anim.frames[e.anim.currentFrame] or e.anim.st and e.anim.st.img,
+            fn = function(a) e.anim:draw(dx0, dy0, s, { 1, 1, 1, a }) end })
     end
     if e.anim and (pz.alpha or 1) >= 0.999 then
         require("src.ui.EnemyRenderer").drawRim(function(ox, oy) e.anim:draw(dx0 + ox, dy0 + oy, s) end, cx, s)
@@ -5612,6 +5625,9 @@ function LMG.drawEncounterFront(g, x, w, camZ)
     love.graphics.setColor(ec[1], ec[2], ec[3], 1)
     if e.anim then
         e.anim:draw(dx0, dy0, s, t4)
+        require("engine.BodyLight").draw({ x = dx0, y = dy0, s = s, iw = e.iw, ih = e.ih, pad = pad, floating = es.floating,
+            id = e.spriteId, img = e.anim.frames and e.anim.frames[e.anim.currentFrame] or e.anim.st and e.anim.st.img,
+            fn = function(a) e.anim:draw(dx0, dy0, s, { 1, 1, 1, a }) end })
     else
         love.graphics.draw(e.img, dx0, dy0, 0, s, s)
     end
@@ -5782,12 +5798,15 @@ function WorldRoad.draw(x, y, w, h, actNumber)
     drawCastle(g, x, w, WorldRoad._camZ)
     drawEncounterBehind(g, x, w, WorldRoad._camZ)
     drawPropsBehind(g, x, w, WorldRoad._camZ)
+    local Curvature = require("engine.Curvature")
+    Curvature.begin(g, w, rawBiome().id, envColor("skyHorizon"))
     WeatherEngine.flushTo(REL_CREST)
     _profMark('castle')
-    drawDome(g, x, y, w)
+    drawDome(g, x, y, w, Curvature)
     WorldRoad._horizonLight(g, x, w)
     _profMark('dome')
     drawTerrainDetail(g, x, w, WorldRoad._camZ)
+    if Curvature.active then love.graphics.setShader() end
     _profMark('terrain')
     WorldRoad.drawRoadPass(g, x, w, WorldRoad._camZ)
     _profMark('road')

@@ -165,6 +165,7 @@ function SceneGrade.color(family, t, out)
         bright = bright * lerp(1, S.treeGain, k) * lerp(1, S.tdBright, dk)
         r, g, b = r * lerp(1, S.tnr, k), g * lerp(1, S.tng, k), b * lerp(1, S.tnb, k)
     end
+    if family == "prop" or family == "rock" then bright = bright * require("engine.Curvature").at(t) end
     out[1] = clamp01(r * bright)
     out[2] = clamp01(g * bright)
     out[3] = clamp01(b * bright)
