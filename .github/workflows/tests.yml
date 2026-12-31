@@ -1,18 +1,28 @@
 name: Tests
 
-# Roda a suite completa (love . test_all) a cada push/PR.
+# Roda a suite completa (love . test_all) a cada PR e a cada push na main,
+# dividida em 4 partes que correm ao mesmo tempo.
 # Os testes renderizam molduras de carta (love.graphics), então precisam de um
 # contexto GL — usamos xvfb (framebuffer virtual) + mesa software rendering.
 # O exit code de love.event.quit(0/1) propaga: verde = 0, falha = 1.
 
 on:
   push:
-    branches: ["**"]
+    branches: [main]
   pull_request:
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v4
 
@@ -25,5 +35,8 @@ jobs:
       - name: Versão do LÖVE
         run: love --version
 
-      - name: Suite completa (test_all)
+      - name: Suite, parte ${{ matrix.parte }} de 4 (test_all)
+        env:
+          TEST_SHARD: ${{ matrix.parte }}/4
+          ALSOFT_DRIVERS: "null"
         run: xvfb-run -a love . test_all

@@ -144,10 +144,11 @@ def run_love(args, env_extra):
     env = dict(os.environ, CARDGAME_IDENTITY="card-game-storeart", **env_extra)
     r = subprocess.run([LOVEC, "."] + args, cwd=ROOT, env=env,
                        capture_output=True, text=True, encoding="utf-8",
-                       errors="replace", timeout=600)
+                       errors="replace", timeout=600,
+                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     out = (r.stdout or "") + (r.stderr or "")
     for line in out.splitlines():
-        if "salvo" in line or "rror" in line:
+        if "salvo" in line or "rror" in line or "[FAIL]" in line:
             print("   ", line.strip())
     return out
 
@@ -310,50 +311,26 @@ def community_icon():
     base.alpha_composite(src)
     return base.convert("RGB").resize((184, 184), Image.LANCZOS)
 
-# (arquivo final, args do love, env extra, arquivo gerado no save dir)
-# TOOL_WINDOW abre a janela de captura em 1920x1080 antes do tool;
-# TOOL_LOCALE / *_LOCALE escolhem o idioma ({loc}).
-SHOTS = [
-    ("01_menu", ["screenshot_menu_v2"], {}, "menu_v2_osd.png"),
-    ("02_class_select", ["screenshot_class_select"],
-     {"CS_SIZES": "1920x1080"}, "class_select_1920x1080_pick.png"),
-    ("03_road_battle", ["test_one", "screenshot_damage_preview"],
-     {"PREVIEW_W": "1920", "PREVIEW_H": "1080", "PREVIEW_LOCALE": "{loc}"},
-     "dmgprev_1920x1080_{loc}_sel3.png"),
-    ("04_boss_room", ["screenshot_enemy_scene", "3_boss"],
-     {"ENEMY_SCENE_VIRTUAL": "1920x1080", "ENEMY_SCENE_CLEAN": "1",
-      "ENEMY_SCENE_INTENT": "kind=strong,perHit=24,hits=1", "TOOL_WINDOW": ""},
-     "enemy_scene_3_boss_intent_strong_1920x1080.png"),
-    ("05_shop", ["screenshot_shop"], {"SHOP_LOCALE": "{loc}"},
-     "shop_1_repouso.png"),
-    ("06_road_fork", ["screenshot_worldroad", "b1_forkhover"],
-     {"STORE_NOTOPBAR": "1"}, "worldroad_screenshot.png"),
-    ("07_act_map", ["test_one", "shot_act_map_509"], {"STORE_NOCHEAT": "1"},
-     "act_map_509/ato1_andar1_mapa.png"),
-    ("08_collection", ["screenshot_collection", "warrior_bash"],
-     {"STORE_REVEAL": "1"}, "collection_grid.png"),
-    ("09_victory", ["test_one", "screenshot_end_screens", "{loc}"], {},
-     "end_victory_{loc}_1920x1080.png"),
-]
+# Todas pelo mesmo tool, que desenha pelo love.draw do jogo com o CRT ligado.
+SHOTS = ["01_menu", "02_class_select", "03_road_battle", "04_boss_room",
+         "05_shop", "06_road_fork", "07_act_map", "08_collection"]
 
 
-def shots(locales=("en", "pt_BR")):
+def shots(locales=("en", "pt_BR"), only=None):
     for loc in locales:
         dest = os.path.join(OUT, "screenshots", loc)
         os.makedirs(dest, exist_ok=True)
-        for name, args, env, produced in SHOTS:
-            env = {k: v.format(loc=loc) for k, v in env.items()}
-            env.setdefault("TOOL_WINDOW", "1920x1080")
-            if env["TOOL_WINDOW"] == "":
-                env.pop("TOOL_WINDOW")
-            env["TOOL_LOCALE"] = loc
-            args = [a.format(loc=loc) for a in args]
+        for name in SHOTS:
+            if only and name not in only:
+                continue
             print(f"[shot] {loc} {name}", flush=True)
-            src = os.path.join(SAVE, produced.format(loc=loc))
+            src = os.path.join(SAVE, "shot_store", name + ".png")
             if os.path.exists(src):
                 os.remove(src)
             try:
-                run_love(args, env)
+                run_love(["test_one", "shot_store", name],
+                         {"TOOL_LOCALE": loc, "STORE_DECK": "1",
+                          "CARDGAME_HEADLESS": "1"})
             except subprocess.TimeoutExpired:
                 print("   TIMEOUT")
             if not os.path.exists(src):

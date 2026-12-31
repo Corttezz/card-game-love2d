@@ -2,7 +2,11 @@ local M = {}
 
 function M.run()
     local Flow = require("tools.estrada_fluxo")
-    Flow.boot(1280, 720)
+    local w, h = (os.getenv("PORTA_SIZE") or "1280x720"):match("^(%d+)x(%d+)$")
+    local loc = os.getenv("TOOL_LOCALE") or "pt_BR"
+    _G.TOOL_FORCE_LOCALE = loc
+    Flow.boot(tonumber(w), tonumber(h))
+    require("src.i18n.I18n").setLocale(loc)
     local WR = require("src.ui.WorldRoad")
     local CM = require("src.systems.CheatMode")
     local Lum = require("engine.LuminaireEngine")
@@ -10,11 +14,21 @@ function M.run()
     local a0, a1 = (os.getenv("PORTA_ACTS") or "1-6"):match("(%d)-(%d)")
     local seeds = tonumber(os.getenv("PORTA_SEEDS") or "2")
     CM.rush = false
+    if os.getenv("STORE_NOCHEAT") == "1" and _G.gameSettings then _G.gameSettings.screenshake = 0 end
     local function shot(name)
         love.graphics.setCanvas()
         love.graphics.origin()
         love.graphics.clear(0, 0, 0, 1)
-        love.draw()
+        local cheatWas = CM.active
+        if os.getenv("STORE_NOCHEAT") == "1" then CM.active = false end
+        local g = _G.__cheatApi.game()
+        require("src.ui.NavCursor").deactivate()
+        local Mouse = require("src.ui.CursorManager")
+        local mouseDraw = Mouse.draw
+        if os.getenv("STORE_NOCHEAT") == "1" then Mouse.draw = function() end end
+        require("tools.store_deck").during(g, g.runManager.currentRun.actNumber, love.draw)
+        Mouse.draw = mouseDraw
+        CM.active = cheatWas
         love.graphics.captureScreenshot(function(d)
             d:encode("png", ("fork_ideias/%s_%s.png"):format(tag, name))
         end)

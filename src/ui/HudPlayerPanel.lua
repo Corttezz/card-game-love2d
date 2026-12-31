@@ -214,7 +214,7 @@ function HudPlayerPanel:drawPassiveChip(game)
         IconLoader.drawFit("seal_grimoire", cx + chip / 2, cy + chip / 2, 24)
     end
 
-    require("src.ui.NavCursor").target("hud:passive", cx, cy, chip, chip)
+    require("src.ui.NavCursor").target("hud:passive", cx, cy, chip, chip, { quiet = true })
     local mx, my = love.mouse.getPosition()
     if mx >= cx and mx <= cx + chip and my >= cy and my <= cy + chip then
         StatusTooltip.show("passive_" .. game.selectedClass, mx, my)

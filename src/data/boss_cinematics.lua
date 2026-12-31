@@ -43,7 +43,6 @@ return {
             flash = { 0.70, 0.88, 1.00 }, ghost = { 0.50, 0.70, 1.00 }, rim = { 0.60, 0.85, 1.00 },
             particle = { 0.55, 0.70, 0.86 }, particle2 = { 0.86, 0.96, 1.00 },
         },
-        -- Ritual da Lua (#538, aprovada pelo Daniel em 24/11/2026).
         intro = {
             { kind = "snuff", dur = 1.50, to = 0.95 },
             { kind = "moon",  dur = 0.90, beam = true },
@@ -75,7 +74,6 @@ return {
             { kind = "desat",  dur = 0,    peak = 0.45, rise = 0.30, fall = 0.80 },
             { kind = "hold",   dur = 0.90 },
         },
-        -- Alternativas para prévia (BossCinematic.forceVariant); fora do jogo normal.
         variants = {
             antiga = {
                 { kind = "dark",  dur = 0.80, to = 0.86 },
@@ -106,7 +104,6 @@ return {
             flash = { 1.00, 0.55, 0.20 }, ghost = { 0.90, 0.40, 0.20 }, rim = { 1.00, 0.50, 0.20 },
             particle = { 0.35, 0.12, 0.06 }, particle2 = { 1.00, 0.60, 0.20 },
         },
-        -- Forja do Abismo (#538, aprovada pelo Daniel em 24/11/2026).
         intro = {
             { kind = "dark",       dur = 0.40, to = 0.92 },
             { kind = "skull_wake", dur = 1.70 },
@@ -138,7 +135,6 @@ return {
             { kind = "desat",  dur = 0,    peak = 0.35, rise = 0.30, fall = 0.80 },
             { kind = "hold",   dur = 0.90 },
         },
-        -- Alternativas para prévia (BossCinematic.forceVariant); fora do jogo normal.
         variants = {
             antiga = {
                 { kind = "dark",       dur = 0.70, to = 0.86 },
@@ -169,7 +165,6 @@ return {
             flash = { 0.88, 0.95, 1.00 }, ghost = { 0.60, 0.80, 1.00 }, rim = { 0.70, 0.90, 1.00 },
             particle = { 0.60, 0.75, 0.90 }, particle2 = { 0.92, 0.97, 1.00 },
         },
-        -- Nevasca (#538, aprovada pelo Daniel em 24/11/2026).
         intro = {
             { kind = "dark",       dur = 0.30, to = 0.55 },
             { kind = "frostrim",   dur = 0,    life = 6.0, grow = 3.0 },
@@ -198,7 +193,6 @@ return {
             { kind = "title",      dur = 1.50 },
             { kind = "hud",        dur = 0 },
         },
-        -- Alternativas para prévia (BossCinematic.forceVariant); fora do jogo normal.
         variants = {
             antiga = {
                 { kind = "dark",       dur = 0.30, to = 0.50 },
@@ -231,7 +225,6 @@ return {
             flash = { 0.55, 0.85, 0.35 }, ghost = { 0.40, 0.70, 0.30 }, rim = { 0.50, 0.90, 0.40 },
             particle = { 0.25, 0.40, 0.18 }, particle2 = { 0.65, 0.90, 0.45 },
         },
-        -- Casulo de Raízes (#538, aprovada pelo Daniel em 24/11/2026): cresce no lugar do chefe e estoura.
         intro = {
             { kind = "dark",       dur = 0.50, to = 0.90 },
             { kind = "heart_glow", dur = 1.50 },
@@ -250,7 +243,6 @@ return {
             { kind = "title",      dur = 1.50, clip = false },
             { kind = "hud",        dur = 0 },
         },
-        -- Alternativas para prévia (BossCinematic.forceVariant); fora do jogo normal.
         variants = {
             antiga = {
                 { kind = "dark",      dur = 0.60, to = 0.70 },
@@ -273,7 +265,6 @@ return {
                 { kind = "title",      dur = 2.30, clip = false },
                 { kind = "hud",        dur = 0 },
             },
-            -- Gota de seiva cai do coração, vira poça e o chefe cresce dela.
             fruto = {
                 { kind = "dark",       dur = 0.50, to = 0.92 },
                 { kind = "heart_glow", dur = 1.80, fast = true },

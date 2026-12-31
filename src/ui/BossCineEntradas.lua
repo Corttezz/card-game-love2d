@@ -1,5 +1,3 @@
--- Passos extras das entradas de chefe (Lich da Torre e Tirano do Abismo).
--- Vive à parte do BossCinematic: ele liga a API com Ent.bind e chama enter/update/draw.
 local InteriorFX = require("src.ui.InteriorFX")
 
 local Ent = {}
@@ -87,8 +85,6 @@ local function hallImage(hall)
     return hallImgs[hall] or nil
 end
 
--- Luz que "fura" a escuridão: redesenha um pedaço do salão numa elipse,
--- em degraus com dither 2x2 no pixel da arte (sem gradiente liso, sem retângulo).
 local LIGHT_GLSL = [[
 extern vec2 tex;
 extern vec4 ell;
@@ -162,7 +158,6 @@ local function startFade(e, dur)
     if e and not e.fade then e.fade = 0; e.fadeDur = dur or FADE end
 end
 
--- Pedaços de sprite que voam (gelo do túmulo, vitral, rochas).
 local function addBit(b)
     b.rot = b.rot or 0
     b.rv = b.rv or 0
@@ -252,9 +247,6 @@ local function drawPixelLine(x1, y1, x2, y2, P)
     end
 end
 
-----------------------------------------------------------------------------
--- entrar nos passos
-----------------------------------------------------------------------------
 
 local function enterSnuff(st)
     local stg = A.stage()
@@ -424,9 +416,6 @@ local function landDrop()
     A.queueSfx(0.02, "impactFire", nil, 0.6)
 end
 
-----------------------------------------------------------------------------
--- Monarca do Inverno: geada nas bordas, espinhos de gelo no golpe
-----------------------------------------------------------------------------
 
 local FROST_PATH = MONARCH .. "mechanic/frost_corner.png"
 local SPIKE_PATH = MONARCH .. "entrance/ice_spike.png"
@@ -440,7 +429,6 @@ local function imageData(path)
     return dataCache[path] or nil
 end
 
--- A arte do canto nasce no canto de baixo-esquerda; espelha para os outros três.
 local function frostCorners(w, h)
     return { { 0, h, 1, 1 }, { w, h, -1, 1 }, { 0, 0, 1, -1 }, { w, 0, -1, -1 } }
 end
@@ -451,7 +439,6 @@ local function frostScale(fr, ih, w, h)
     return math.min(w, h) * 0.36 / ih * (0.25 + 0.75 * k)
 end
 
--- Do disco de geada fica só o gelo (estrela e rachaduras); a pedra vira transparente.
 local patchImg = nil
 local function iceOnlyPatch()
     if patchImg == nil then
@@ -514,7 +501,6 @@ local function shatterFrost()
     end
 end
 
--- O golpe do cajado: a geada estoura e um anel de espinhos de gelo brota em volta dele.
 function Ent.strike()
     if not A then return end
     shatterFrost()
@@ -563,12 +549,8 @@ local function breakSpikes()
     shake(6, 0.3)
 end
 
-----------------------------------------------------------------------------
--- Colosso Podre: o coração acorda, veias de raiz, poço de lama
-----------------------------------------------------------------------------
 
 local HEART = { 200, 115 }
--- pontos no salão (px da arte) e, por último, o deslocamento no pé (em larguras do chefe)
 local VEINS = {
     { { 186, 168 }, { 168, 196 }, -0.25 },
     { { 214, 168 }, { 234, 196 }, 0.25 },
@@ -694,7 +676,6 @@ local function riseGeom(r)
     local floorY = math.floor((st.cy or (dy + sh)) + 3 * s)
     local bg = E.bog
     if bg then
-        -- Corte na mesma linha da borda da poça (ver lipCut): sobe de dentro da lama.
         local _, fy, s2 = feet()
         if fy then
             local g = easeOut(clamp01(bg.t / bg.grow))
@@ -722,15 +703,11 @@ local function popRise()
     A.play("mudSplash", "shopPotionBubble", 0.7, 0)
 end
 
-----------------------------------------------------------------------------
--- Colosso Podre, entradas novas: coração nítido, casulo de raízes, gota de seiva
-----------------------------------------------------------------------------
 
 local HEART_C = { 202, 112 }
 local HEART_R = { 48, 62 }
 local HEART_TIP = { 192, 166 }
 local COCOON = "root_cocoon"
--- raízes que correm pelo chão até o pé (px da arte; por último o deslocamento em larguras)
 local CROOTS = {
     { { 24, 254 }, { 86, 240 }, -0.32 },
     { { 376, 254 }, { 314, 240 }, 0.32 },
@@ -740,7 +717,6 @@ local CROOTS = {
     { { 250, 256 }, 0.05 },
 }
 
--- Mesmo recorte do salão que reveal(), mas sem dither: o coração fica nítido.
 local CLEAR_GLSL = [[
 extern vec2 tex;
 extern vec4 ell;
@@ -792,7 +768,6 @@ local function backOut(k)
     return 1 + (c1 + 1) * q * q * q + c1 * q * q
 end
 
--- coração do salão: acende nítido e bate (as outras peças pulsam junto)
 local function enterHeartGlow(st)
     local dur = math.max(0.5, st.dur or 1.6)
     local list = st.fast and { 0.10, 0.55, 0.90, 1.15, 1.36, 1.55 } or { 0.15, 0.85, 1.35 }
@@ -969,7 +944,6 @@ local function burstCocoon()
     A.setLanded(true)
 end
 
--- gota de seiva: nasce na ponta do coração, cai e vira poça
 local function enterSapDrop(st)
     local dur = math.max(0.6, st.dur or 1.5)
     local x0, y0 = H(HEART_TIP[1], HEART_TIP[2])
@@ -1075,7 +1049,6 @@ local function drawPuddle()
     love.graphics.setColor(1, 1, 1, 1)
 end
 
--- o colosso cresce de dentro da seiva: silhueta verde que estica e ganha cor
 local function enterSapGrow(st)
     local dur = math.max(0.8, st.dur or 2.6)
     E.grow = { t = 0, dur = dur, anim = A.ownAnim(st.clip or "idle", dur), drip = 0, glug = 0 }
@@ -1224,7 +1197,6 @@ function Ent.exit(st)
     end
 end
 
--- Chamado em todo passo, inclusive os antigos (land/title encerram os efeitos daqui).
 function Ent.onStep(st)
     if st.kind == "land" then
         if E.snuff then E.snuff.relight = 0 end
@@ -1247,9 +1219,6 @@ function Ent.onStep(st)
     end
 end
 
-----------------------------------------------------------------------------
--- update
-----------------------------------------------------------------------------
 
 local function tickFade(name, dt)
     local e = E[name]
@@ -1629,9 +1598,6 @@ function Ent.reset()
     splashes = {}
 end
 
-----------------------------------------------------------------------------
--- desenho
-----------------------------------------------------------------------------
 
 local function drawSnuff()
     local sn = E.snuff
@@ -1706,7 +1672,6 @@ local function drawGlassHole()
         A.glowBlob(wx, wy, 80 * s, 150 * s, VIOLET, 0.35 * flick, 1)
         return
     end
-    -- buraco do vitral: céu de noite com a lua, em pixel
     local a = fadeK(g)
     local P = math.max(1, math.floor(s + 0.5))
     local x0, y0 = H(176, 12)
@@ -1761,7 +1726,6 @@ local function drawSigil(front)
             A.glowBlob(fx_, fy - 40 * s, 260 * s, 200 * s, ICE_HI, 0.7 * k, 1)
         end
     end
-    -- runas em órbita: atrás quando sin < 0, na frente quando >= 0
     local rx = 128 * sc * 0.6
     local ry = rx * 0.28
     local lift = 26 * s * smooth(clamp01(sg.t / sg.dur))
@@ -1992,7 +1956,6 @@ local function drawDropActor()
     local k = clamp01(dp.t / dp.dur)
     local y0 = -sh - 30
     local function yAt(q) return lerp(y0, dy, q * q) end
-    -- sombra crescendo no chão
     if fx_ then
         love.graphics.setColor(0, 0, 0, 0.45 * k)
         love.graphics.ellipse("fill", math.floor(fx_), math.floor(fy), iw * s * 0.35 * (0.4 + 0.6 * k), math.max(3, iw * s * 0.06))
@@ -2170,7 +2133,6 @@ local function drawPatch()
     love.graphics.setColor(1, 1, 1, 1)
 end
 
--- As chamas do salão viram fogo-frio azul por um instante.
 local function drawFlare()
     local fl = E.flare
     if not fl then return end
@@ -2307,8 +2269,6 @@ local function drawRise(w)
     if sx then love.graphics.setScissor(sx, sy, sw, sh) else love.graphics.setScissor() end
 end
 
--- Borda da frente: a metade de baixo da poça redesenhada na frente dele,
--- então ele sobe "de dentro" da lama (e o corte reto some).
 local function lipCut(cy, ps)
     return math.floor(cy - 3 * ps)
 end
@@ -2331,7 +2291,6 @@ local function drawLip()
     drawBubbles(bg, cx, cy, ps, g, a * ba, cut)
 end
 
--- Fundo: depois da escuridão, antes do chefe.
 function Ent.drawBack(w, h)
     if not A then return end
     drawSnuff()
@@ -2352,7 +2311,6 @@ function Ent.drawBack(w, h)
     drawSpikes(false)
 end
 
--- Atores: o chefe ainda escondido desenhado por nós (túmulo, erupção, queda).
 function Ent.drawActors(w, h)
     if not A then return end
     drawWisps(false)
@@ -2365,7 +2323,6 @@ function Ent.drawActors(w, h)
     drawSap()
 end
 
--- Frente: tudo que passa na frente do chefe.
 function Ent.drawFront()
     if not A then return end
     drawSigil(true)
@@ -2375,7 +2332,6 @@ function Ent.drawFront()
     drawBits(false)
 end
 
--- Por cima de tudo (depois da silhueta): geada nas bordas, espinhos da frente, cacos.
 function Ent.drawOver(w, h)
     if not A then return end
     lastW, lastH = w, h

@@ -1,5 +1,5 @@
 require("src.core.Release").install()
-if jit and jit.opt then jit.opt.start("maxtrace=8000", "maxmcode=65536", "maxrecord=8000") end
+if jit and jit.opt then jit.opt.start("maxtrace=30000", "maxmcode=65536", "maxrecord=8000") end
 
 local Game = require("src.core.Game")
 local CardFrame = require("src.ui.CardFrame")
@@ -962,6 +962,12 @@ function love.load(loveArgs)
         return
     end
 
+    if loveArgs and loveArgs[1] and tostring(loveArgs[1]):match("^sim_") then
+        local ok = require("tools." .. loveArgs[1]).run(loveArgs[2])
+        love.event.quit(ok and 0 or 1)
+        return
+    end
+
     if loveArgs and loveArgs[1] == "test_all" then
         local ok = require("tools.run_all_tests").run()
         love.event.quit(ok and 0 or 1)
@@ -1679,6 +1685,7 @@ function love.update(dt)
 end
 
 function love.draw()
+    require("engine.DrawFrame").begin()
     require("src.ui.NavCursor").beginFrame()
     require("src.ui.UiScale").reset()
     require("src.ui.UiScale").setChromeScaled(true)

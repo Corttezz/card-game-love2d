@@ -1,6 +1,5 @@
 local M = {}
 
--- Painel de inspecao da Colecao no tamanho de janela (SHOT_W/H) e escala (SHOT_K) pedidos.
 function M.run(tag)
     local W = tonumber(os.getenv("SHOT_W") or "") or 1280
     local H = tonumber(os.getenv("SHOT_H") or "") or 720

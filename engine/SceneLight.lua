@@ -366,6 +366,54 @@ local function near(e)
     return false
 end
 
+local function reach(e)
+    local x0, x1, y0, y1 = e.x0, e.x1, e.y0, e.y1
+    if e.img and not e.fn then
+        local iw, ih = e.img:getDimensions()
+        local w, h = iw * math.abs(e.sx), ih * math.abs(e.sy)
+        local pad = 2 + math.abs(e.rot) * (w + h) + math.abs(e.kx) * w / iw * ih
+        x0, x1, y0, y1 = x0 - pad, x1 + pad, y0 - pad, y1 + pad
+        if not e.quad then y1 = y1 + math.max(0, ih - e.oy) * math.abs(e.sy) end
+    end
+    e.rx0, e.rx1, e.ry0, e.ry1 = x0, x1, y0, y1
+end
+
+local B = { n = 0 }
+function SceneLight._batches(list, n, keep)
+    for i = B.n, 1, -1 do B[i].head, B[i].tail = nil, nil end
+    B.n = 0
+    for i = 1, n do
+        local e = list[i]
+        if keep(e) then
+            reach(e)
+            e.nextInBatch = nil
+            local into
+            if SceneLight.BATCH and e.img and not e.fn then
+                for b = B.n, 1, -1 do
+                    local g = B[b]
+                    if g.img == e.img then into = g break end
+                    local o, hit = g.head, false
+                    while o and not hit do
+                        hit = e.rx0 < o.rx1 and e.rx1 > o.rx0 and e.ry0 < o.ry1 and e.ry1 > o.ry0
+                        o = o.nextInBatch
+                    end
+                    if hit then break end
+                end
+            end
+            if into then
+                into.tail.nextInBatch, into.tail = e, e
+            else
+                B.n = B.n + 1
+                local g = B[B.n] or {}
+                B[B.n] = g
+                g.img, g.head, g.tail = not e.fn and e.img or nil, e, e
+            end
+        end
+    end
+    return B
+end
+SceneLight.BATCH = true
+
 local function drawDepth()
     local s = SceneLight.SCALE
     love.graphics.setCanvas(R.cDepth)
@@ -375,9 +423,10 @@ local function drawDepth()
     R.depth:send("px", s)
     love.graphics.setBlendMode("none")
     local count = 0
-    for i = 1, S.n do
-        local e = S[i]
-        if near(e) then
+    local groups = SceneLight._batches(S, S.n, near)
+    for b = 1, groups.n do
+        local e = groups[b].head
+        while e do
             count = count + 1
             local f = math.floor(math.max(0, math.min(1, e.foot / R.H)) * 65535 + 0.5)
             love.graphics.setColor(math.floor(f / 256) / 255, (f % 256) / 255, e.side, e.a)
@@ -393,9 +442,10 @@ local function drawDepth()
                     love.graphics.draw(e.img, e.x, e.y, e.rot, e.sx, e.sy, e.ox, e.oy, e.kx, 0)
                 end
             end
+            e = e.nextInBatch
         end
     end
-    SceneLight.stats.sprites = count
+    SceneLight.stats.sprites, SceneLight.stats.batches = count, groups.n
     love.graphics.origin()
 end
 

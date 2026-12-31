@@ -122,3 +122,9 @@ Origem: `src/ui/NavCursor.lua` em `7dbdb60d` (16 de 41 blocos de comentário tin
 > glifo de confirmar POR FORA do canto superior direito (dentro ele
 > cobria o selo de preço/custo das cartas)
 
+
+## 0.9.5 (#2154)
+
+- `local function idleChrome(t)`: foco que caiu sozinho na barra do topo (só ela tem alvo): não vale como hover nem mostra o anel
+
+- 0.9.6: `opts.quiet` marca alvo que só abre balão com foco pedido (chip da passiva). Ordem do foco automático: cena, quieto, barra do topo. Trava: `test_navcursor` e `test_nav_ouro`.

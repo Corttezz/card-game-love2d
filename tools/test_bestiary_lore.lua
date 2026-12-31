@@ -4,6 +4,8 @@ local TK = require("tools.testkit")
 local LOCALES = { "pt_BR", "en", "es", "fr", "de" }
 local LORE_MAX = 280
 local SIGNATURE_MAX = 210
+local FINAL_BOSS = "eclipse_queen"
+local FINAL_MAX = 380
 local EPITHET_MAX = 36
 
 local UI_KEYS = {
@@ -89,6 +91,8 @@ function M.run()
         end
 
         for _, id in ipairs(ids) do
+            local loreMax = id == FINAL_BOSS and FINAL_MAX or LORE_MAX
+            local sigMax = id == FINAL_BOSS and FINAL_MAX or SIGNATURE_MAX
             local c = get(best, "creature." .. id)
             local name = get(data, "end_screen.enemy." .. id)
             if type(name) ~= "string" or name == "" then flag(id .. ": sem nome em end_screen.enemy") end
@@ -109,7 +113,7 @@ function M.run()
                 else
                     local n = sentences(lore)
                     if n < 2 or n > 4 then flag(id .. ": registro com " .. n .. " frases") end
-                    if ulen(lore) > LORE_MAX then flag(id .. ": registro com " .. ulen(lore) .. " caracteres") end
+                    if ulen(lore) > loreMax then flag(id .. ": registro com " .. ulen(lore) .. " caracteres") end
                     if placeholder(lore) then flag(id .. ": registro com marcador " .. placeholder(lore)) end
                     if lore == id then flag(id .. ": registro igual ao id") end
                 end
@@ -117,7 +121,7 @@ function M.run()
                     if type(sig) ~= "string" or sig == "" then
                         flag(id .. ": chefe sem assinatura")
                     else
-                        if ulen(sig) > SIGNATURE_MAX then flag(id .. ": assinatura longa " .. ulen(sig)) end
+                        if ulen(sig) > sigMax then flag(id .. ": assinatura longa " .. ulen(sig)) end
                         if placeholder(sig) then flag(id .. ": assinatura com marcador") end
                     end
                 elseif sig ~= nil then

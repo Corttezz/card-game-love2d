@@ -33,6 +33,7 @@ function M.prepare(WorldRoad, act, p, tod)
     WorldRoad._blend = nil
     WorldRoad._prevBiomeIndex = nil
     WorldRoad._birdTimer = 1e9
+    WorldRoad._time = 2.8
     WorldRoad._segBase = 0
     WorldRoad._camZ = p * WorldRoad.TRAVEL_DISTANCE * 8
     WorldRoad._entry = nil
@@ -115,6 +116,22 @@ function M.roadProfile(WorldRoad, W, H, d)
         bins[#bins + 1] = sum / n * 255
     end
     return bins
+end
+
+M.PHASES = { 0.7, 2.8, 4.9, 7.0, 9.1, 11.2 }
+function M.meanProfile(WorldRoad, cv, W, H, act)
+    local keep, mean = WorldRoad._time, nil
+    for _, time in ipairs(M.PHASES) do
+        WorldRoad._time = time
+        M.draw(WorldRoad, cv, W, H, act, nil, true)
+        local d = cv:newImageData()
+        local bins = M.roadProfile(WorldRoad, W, H, d)
+        d:release()
+        mean = mean or {}
+        for i, v in ipairs(bins) do mean[i] = (mean[i] or 0) + v / #M.PHASES end
+    end
+    WorldRoad._time = keep
+    return mean
 end
 
 function M.bandStep(bins)

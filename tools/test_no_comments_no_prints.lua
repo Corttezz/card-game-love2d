@@ -19,7 +19,7 @@ M.TOOL_RESULT_PRINTERS = {
     "tools/check_music.lua", "tools/check_seal_sfx.lua", "tools/check_sfx.lua", "tools/demo_worldroad.lua",
     "tools/dim.lua", "tools/grade_locais.lua", "tools/instant_engine.lua", "tools/intent_fog_report.lua",
     "tools/measure_lightpool.lua", "tools/orb_anim_compare.lua", "tools/orb_compare.lua", "tools/orb_zoom.lua",
-    "tools/perf_card_anim_units.lua", "tools/perf_collection.lua", "tools/perf_probe.lua", "tools/perf_visual_diff.lua",
+    "tools/perf_card_anim_units.lua", "tools/perf_collection.lua", "tools/perf_probe.lua", "tools/perf_visual_diff.lua", "tools/perf_caminhada.lua",
     "tools/preview_anim.lua", "tools/preview_battle_hud.lua", "tools/preview_button_border.lua",
     "tools/preview_card_anim.lua", "tools/preview_card_art_fix.lua", "tools/preview_card_live.lua",
     "tools/preview_cards.lua", "tools/preview_coinburst.lua", "tools/preview_editions.lua", "tools/preview_fx.lua",
@@ -52,6 +52,7 @@ M.TOOL_RESULT_PRINTERS = {
     "tools/screenshot_worldroad.lua", "tools/screenshot_integracao_terreno.lua", "tools/screenshot_borda_estrada.lua", "tools/screenshot_sol_coerente.lua", "tools/screenshot_rodada4.lua", "tools/sfx_envelope.lua", "tools/sheet.lua", "tools/sheet_card_art.lua",
     "tools/shot_boss_aura.lua", "tools/shot_fork_ideias.lua", "tools/shot_boss_cinematic.lua", "tools/shot_act_map_509.lua", "tools/shot_act_map_v3.lua", "tools/shot_act_map_v4.lua", "tools/shot_hand_fx_538.lua", "tools/video_fx_538.lua", "tools/sim_combos_509.lua", "tools/sim_floors_509.lua", "tools/shot_enemy_sheet.lua",
     "tools/shot_porta_castelo.lua",
+    "tools/export_card_faces.lua", "tools/perf_viagem.lua", "tools/record_intro_insert.lua", "tools/screenshot_castelo_andares.lua", "tools/screenshot_fork_clearing.lua", "tools/screenshot_realismo_atos.lua", "tools/shot_collection_538.lua", "tools/shot_store.lua", "tools/store_deck.lua", "tools/trailer_crt_post.lua", "tools/trailer_record.lua", "tools/travel_bench.lua",
     "tools/study_enemy_stage.lua", "tools/validate_cards.lua",
 }
 

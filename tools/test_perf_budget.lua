@@ -13,6 +13,7 @@ function M.run()
 
     local WorldRoad = require("src.ui.WorldRoad")
     local GrassField = require("engine.GrassField")
+    local GroundRoll = require("engine.GroundRoll")
     local W, H = love.graphics.getDimensions()
     local canvas = love.graphics.newCanvas(W, H)
     local topBarH = 52
@@ -21,7 +22,12 @@ function M.run()
     WorldRoad.resetRun()
     WorldRoad._birdTimer = 1e9
 
+    local realTime = love.timer.getTime
+    local clock = 50
+    love.timer.getTime = function() return clock end
+
     local function frame(bio)
+        clock = clock + 1 / 60
         WorldRoad.update(1 / 60)
         love.graphics.setCanvas(canvas)
         love.graphics.clear(0, 0, 0, 1)
@@ -42,11 +48,26 @@ function M.run()
         for _ = 1, 110 do frame(1) end
 
         GrassField.resetStats()
-        local domeBefore = WorldRoad._domeBuilds or 0
-        local s0 = love.graphics.getStats().drawcalls
+        local domeBefore = GroundRoll.builds
+        local guard = require("tools.mem_guard")
+        local presentEvery = guard.PRESENT_EVERY
+        guard.PRESENT_EVERY = 0
+        local calls = {}
+        local held = clock
+        for i = 1, 60 do
+            clock = i == 1 and 5184.1 or 50 + i * 133.7
+            frame(1)
+            local s0 = love.graphics.getStats().drawcalls
+            frame(1)
+            calls[i] = love.graphics.getStats().drawcalls - s0
+        end
+        table.sort(calls)
+        local dc = calls[#calls]
+        clock = held
         frame(1)
-        local dc = love.graphics.getStats().drawcalls - s0
-        t:check(("draw calls por frame ≤ %d (obtido %d)"):format(DRAWCALL_BUDGET, dc),
+        GrassField.resetStats()
+        guard.PRESENT_EVERY = presentEvery
+        t:check(("draw calls por frame ≤ %d no pior de 60 instantes (obtido %d)"):format(DRAWCALL_BUDGET, dc),
             dc > 0 and dc <= DRAWCALL_BUDGET)
         for _ = 1, 29 do frame(1) end
         local st = GrassField.stats
@@ -56,7 +77,7 @@ function M.run()
         t:check(("grama com câmera parada: fatias reusadas (%d)"):format(st.replays),
             st.replays >= 30)
         t:eq("chão do domo com câmera parada: malha não reconstruída",
-            WorldRoad._domeBuilds or 0, domeBefore)
+            GroundRoll.builds, domeBefore)
 
         local samples = {}
         for r = 1, 3 do
@@ -74,12 +95,12 @@ function M.run()
 
         WorldRoad._camZ = WorldRoad._camZ + 0.37
         GrassField.resetStats()
-        domeBefore = WorldRoad._domeBuilds or 0
+        domeBefore = GroundRoll.builds
         frame(1)
         t:check("câmera andou → grama reconstrói (nada reusado)",
             GrassField.stats.builds > 0 and GrassField.stats.replays == 0)
-        t:check("câmera andou → chão do domo reconstrói",
-            (WorldRoad._domeBuilds or 0) > domeBefore)
+        t:eq("câmera andou → chão do domo só rola (malha não reconstruída)",
+            GroundRoll.builds, domeBefore)
         for _ = 1, 3 do frame(1) end
 
         WorldRoad.showFork({ { type = "battle" }, { type = "rest" },
@@ -181,6 +202,7 @@ function M.run()
         WR._biomeIndex = prevIdx
     end
 
+    love.timer.getTime = realTime
     WorldRoad.resetRun()
     WorldRoad.clearCache()
     return t:done()

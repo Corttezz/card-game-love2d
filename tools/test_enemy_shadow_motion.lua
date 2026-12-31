@@ -171,6 +171,9 @@ function M.run()
         local fxWas = EL.fxEnabled
         EL.fxEnabled = false
         ShadowEngine.silhouette = function() return true end
+        local BL = require("engine.BodyLight")
+        local blWas = BL.on
+        BL.on = false
         local underFail = {}
         for _, id in ipairs({ "frost_troll", "pit_brute", "plague_rats", "winter_monarch", "dusk_bat", "rot_colossus" }) do
             EnemyRenderer.clearCache()
@@ -200,6 +203,7 @@ function M.run()
             if n > 8 then underFail[#underFail + 1] = id .. "(" .. n .. ")" end
         end
         EL.fxEnabled = fxWas
+        BL.on = blWas
         love.graphics.ellipse = realEl
         ShadowEngine.silhouette = origSil
         love.timer.getTime = realTime
@@ -228,6 +232,22 @@ function M.run()
         t:truthy(string.format("golpe forte agacha e escurece no preparo (squash %.2f, escuro %.2f)", sq, dk), sq > 0.05 and dk > 0.2)
         local sq2, dk2 = EnemyRenderer.strongPose(st)
         t:truthy("golpe forte volta ao normal no fim", sq2 == 0 and dk2 == 0)
+    end
+    do
+        local DrawFrame = require("engine.DrawFrame")
+        local SG = require("engine.SceneGrade")
+        love.timer.getTime = function() return clock end
+        DrawFrame.begin()
+        ShadowEngine.setFrame(0, W, 0.85, 0.8)
+        SG.begin("abyss", 0.85, nil, 1, { 1, 1, 1 })
+        love.timer.getTime = function() return clock + 5 end
+        t:truthy("quadro lento: a sombra e a luz da cena valem ate o fim do proprio quadro",
+            ShadowEngine.isActive() and SG.isActive())
+        DrawFrame.begin()
+        t:truthy("quadro seguinte sem cena: sombra e luz antigas nao valem mais",
+            not ShadowEngine.isActive() and not SG.isActive())
+        DrawFrame.finish()
+        love.timer.getTime = realTime
     end
     do
         local GS = require("src.scenes.GameplayScene")

@@ -70,6 +70,7 @@ function M.run(mode)
         end
     end
 
+    require("tools.store_deck").deal(game, act)
     _G.game = game
     local topBar = TopBar:new()
     topBar:setGame(game)

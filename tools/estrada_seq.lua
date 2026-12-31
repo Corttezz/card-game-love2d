@@ -158,6 +158,7 @@ function M.capture(act, types, pick, opts)
         return n > 0 and sum / n or 0
     end
     local frame = 0
+    local clock0 = 1000
     local phase = "fork"
     local function draw()
         frame = frame + 1
@@ -172,7 +173,12 @@ function M.capture(act, types, pick, opts)
         love.graphics.setCanvas(cv)
         love.graphics.clear(0, 0, 0, 1)
         GameplayScene.WORLD_ONLY = true
-        GameplayScene.draw()
+        local realClock = love.timer.getTime
+        local simNow = clock0 + frame * M.DT
+        love.timer.getTime = function() return simNow end
+        local drawn, drawErr = pcall(GameplayScene.draw)
+        love.timer.getTime = realClock
+        if not drawn then error(drawErr, 0) end
         GameplayScene.WORLD_ONLY = nil
         love.graphics.setCanvas()
         local d = cv:newImageData()

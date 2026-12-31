@@ -163,6 +163,7 @@ function PropCut.occlude(img, kind, x, y, sx, sy, t, occ)
     ShadowEngine.occlude(img, q, x, y, sx, sy, img:getWidth() / 2, ihv, t,
         occ.k, occ.down, occ.side)
 end
+function PropCut.light() return package.loaded["engine.BodyLight"] or require("engine.BodyLight") end
 function PropCut.draw(img, kind, x, y, rot, sx, sy, kx, fimg)
     PropCut.shownOf, PropCut.shown = img, fimg
     local q, ihv = PropCut.get(img, kind)
@@ -177,7 +178,7 @@ function PropCut.draw(img, kind, x, y, rot, sx, sy, kx, fimg)
         love.graphics.draw(fimg or img, x, y, rot, sx, sy, iw / 2, ihv, kx or 0, 0)
     end
     if spSh then love.graphics.setShader(prevSh) end
-    require("engine.BodyLight").prop(LuminaireEngine.isLuminaire(kind) and "post" or kind, img, q, x, y, rot, sx, sy, iw / 2, ihv, kx, fimg)
+    PropCut.light().prop(LuminaireEngine.isLuminaire(kind) and "post" or kind, img, q, x, y, rot, sx, sy, iw / 2, ihv, kx, fimg)
 end
 
 local WorldRoad = {}
@@ -1365,6 +1366,11 @@ function WorldRoad.isTraveling()
     return WorldRoad._travel ~= nil
 end
 
+function WorldRoad.wobbleS(worldZ)
+    return math.sin(worldZ * 0.11) * 0.5
+        + math.sin(worldZ * 0.30 + 2.1) * 0.32
+        + math.sin(worldZ * 0.71 + 0.7) * 0.18
+end
 local function roadWobble(worldZ, t, w)
     return (math.sin(worldZ * 0.11) * 0.5
         + math.sin(worldZ * 0.30 + 2.1) * 0.32
@@ -1736,7 +1742,6 @@ local function submitLandmarkLight(key, px, py, iw, ih, s, rel, seed, alphaK, lm
         L.color, L.intensity * fi * alphaK, rel)
     local G = L.ground
     if G then
-        -- poça de luz no chão em volta da fogueira (tronco, pedras e grama recebem o calor)
         local gxT, gyT = love.graphics.transformPoint(fx, py - ih * s * 0.06)
         LightEngine.submit({
             x = gxT, y = gyT, radius = iw * s * G.radiusK * fr, sy = G.sy,
@@ -2514,7 +2519,6 @@ WorldRoad.CASTLE_LIGHT_Z = 999
 WorldRoad.GATE_SPILL = { minY = 0.75, radiusK = 0.16, sy = 0.30, intensity = 0.30, doorK = 0.6 }
 WorldRoad.HORIZON_Z = 998
 WorldRoad.HORIZON = { rimK = 0.95, steps = { 0.935, 0.955, 0.972, 0.988 }, rimH = 0.003, stepH = 0.012 }
--- perspectiva aérea: castelo longe desbota para a cor da névoa e volta a ter contraste ao chegar
 WorldRoad.CASTLE_HAZE = { k = 0.40, pow = 1.4 }
 function WorldRoad.castleHazeK(progress)
     local H = WorldRoad.CASTLE_HAZE
@@ -3008,58 +3012,16 @@ local function getGroundTexture(bid)
     return groundTexCache[bid]
 end
 
-local GROUND_V_DENSITY = 4.8
-local domeSlots = {}
+local domeSlots, domeParams = {}, nil
 local function drawDomeTexOf(g, x, w, bid, alpha, slot)
+    local GroundRoll = require("engine.GroundRoll")
     local tex = getGroundTexture(bid)
-    local ds = domeSlots[slot]
-    if not ds then
-        ds = { qm = QuadMesh.new(4096) }
-        domeSlots[slot] = ds
-    end
-    local camZ = WorldRoad._camZ
-    if ds.camZ ~= camZ or ds.x ~= x or ds.w ~= w or ds.cx ~= g.cx
-       or ds.top ~= g.crestApexY or ds.bottom ~= g.bottomY or ds.R ~= g.R
-       or ds.tex ~= tex then
-        ds.camZ, ds.x, ds.w, ds.cx = camZ, x, w, g.cx
-        ds.top, ds.bottom, ds.R = g.crestApexY, g.bottomY, g.R
-        ds.tex = tex
-        WorldRoad._domeBuilds = (WorldRoad._domeBuilds or 0) + 1
-        local qm = ds.qm
-        qm:reset()
-        local domeTop = g.crestApexY
-        local H = g.bottomY - domeTop
-        local step = 3
-        local TW, TH = GROUND_TEX_W, GROUND_TEX_H
-        for sy = 0, H - 1, step do
-            local t = sy / H
-            local tn = math.min(1, (sy + step) / H)
-            local rel = REL_CREST * (1 - t ^ (1 / T_POW))
-            local relNext = REL_CREST * (1 - tn ^ (1 / T_POW))
-            local worldZ = camZ + rel
-            local dv = math.min(20, math.max(0.05, (rel - relNext) * GROUND_V_DENSITY))
-            local v = (worldZ * GROUND_V_DENSITY) % GROUND_TEX_H
-            local hs = GROUND_TEX_SCALE * (0.44 + 1.06 * t)
-            local syK = (step + 1) / dv
-            local v0, v1 = v / TH, (v + dv) / TH
-            local SEG = (t < 0.3) and 8 or 32
-            for segX = x, x + w - 1, SEG do
-                local segW = math.min(SEG, x + w - segX)
-                local dxMid = (segX + segW / 2) - g.cx
-                local segY = g.latY(dxMid, t)
-                if segY < g.bottomY + 30 then
-                    local vx, vw = (segX - g.cx) / hs, segW / hs
-                    qm:rect(segX, math.floor(segY), hs * vw, syK * dv,
-                        vx / TW, v0, (vx + vw) / TW, v1, 1, 1, 1, 1)
-                end
-            end
-        end
-        ds.count = qm.n
-        qm:upload(0, qm.n)
-    end
+    domeSlots[slot] = domeSlots[slot] or GroundRoll.new()
+    domeParams = domeParams or { relCrest = REL_CREST, tPow = T_POW, density = 4.8,
+        scale = GROUND_TEX_SCALE, tw = GROUND_TEX_W, th = GROUND_TEX_H }
     local c = Scene.Grade.color("ground", 1, LMG.c)
     love.graphics.setColor(c[1], c[2], c[3], alpha)
-    ds.qm:draw(0, ds.count, tex.img)
+    GroundRoll.draw(domeSlots[slot], g, x, w, WorldRoad._camZ, tex.img, domeParams)
     love.graphics.setColor(1, 1, 1, 1)
 end
 
@@ -3854,6 +3816,17 @@ function LMG.layoutMarks(f)
                 end
             end
             if not bestBox then strained = true end
+            if WorldRoad.avoidUI and not bestBox and LMG.uiBlocked(boxAt(i, best, 0)) then
+                for j = 1, math.floor(0.84 / F.step) do
+                    local k = k0 + (j % 2 == 0 and 1 or -1) * math.floor((j + 1) / 2) * F.step
+                    local b = math.abs(k) <= 0.42 and (d == 0 or k * d >= F.sideMin * 0.5) and boxAt(i, k, 0)
+                    local free = b and not LMG.uiBlocked(b)
+                    for _, q in ipairs(free and placed or {}) do
+                        if q.x1 < b.x2 and q.x2 > b.x1 then free = false break end
+                    end
+                    if free then best = k break end
+                end
+            end
             if tr == 3 and not bestBox then require("src.core.Debug").warn("WorldRoad: marco sem lugar livre de poste") end
             offK[i] = best
             placed[#placed + 1] = bestBox or boxAt(i, best, 0)
@@ -3889,6 +3862,15 @@ function WorldRoad.stopFarK(rel)
     local endRel = (s.z - WorldRoad._camZ) + E.from + (REL_CREST + EMERGE_BAND) * r
     local e = math.min(1, math.max(0, (rel - endRel) / E.len))
     return 1 - e * e * (3 - 2 * e)
+end
+
+function WorldRoad.plainRel()
+    if WorldRoad._fork then return FORK_REL end
+    local s = WorldRoad._stop
+    if not s or s.reveal >= 1 then return math.huge end
+    local r = s.reveal
+    r = r * r * (3 - 2 * r)
+    return (s.z - WorldRoad._camZ) + WorldRoad.FORK_END.from + (REL_CREST + EMERGE_BAND) * r
 end
 
 function WorldRoad.landmarkSlide(lm, t, w)
@@ -4100,6 +4082,10 @@ local function drawGrass(g, x, w, camZ, relFrom, relTo)
                 return cs, 1, ws
             end,
             roadEdgeOff = WorldRoad.roadEdgeOff,
+            roadEdgeParts = WorldRoad.roadEdgeParts,
+            wobbleS = WorldRoad.wobbleS,
+            tPow = T_POW, arrive = WorldRoad.arriveK(), farK = WorldRoad.roadFar(),
+            halfW = ROAD_HALF * w, vis = vis, plainRel = WorldRoad.plainRel(),
             colors = {
                 mid   = { gA[1] * 0.98 * gc[1], gA[2] * 0.98 * gc[2], gA[3] * 0.98 * gc[3] },
                 light = { math.min(1, gA[1] * lk) * gc[1],
@@ -4215,7 +4201,6 @@ function WorldRoad.roadWidthK(z, side)
     local sd = side < 0 and 11.3 or 29.7
     local VN = WorldRoad.valueNoise
     local k = (VN(z * S.wanderF, sd) * 0.65 + VN(z * S.wanderF * 2.3, sd + 5.1) * 0.35 - 0.5) * 2 * S.wander
-    -- sem if: math.max vira instrução sem desvio e o JIT consegue compilar o laço da franja
     local nb = VN(z * S.bayF, sd + 17.9)
     k = k + math.max(0, nb - S.bayT) / (1 - S.bayT) * S.bay
     local nn = VN(z * S.bayF * 1.3, sd + 41.3)
@@ -4244,6 +4229,24 @@ function WorldRoad.roadEdgeOff(z, t, side, half)
     return e
 end
 
+function WorldRoad.roadEdgeParts(z, side)
+    local e
+    if side < 0 then
+        e = -(math.sin(z * 0.55) * 0.6 + math.sin(z * 0.21 + 1.4) * 0.4)
+    else
+        e = (math.sin(z * 0.47 + 3.1) * 0.6 + math.sin(z * 0.17 + 4.2) * 0.4)
+    end
+    local u = z * 2.3
+    local i = math.floor(u)
+    local f = u - i
+    f = f * f * (3 - 2 * f)
+    local k = side < 0 and 13 or 19
+    local h0 = math.sin((i * k + 7) * 12.9898) * 43758.5453
+    local h1 = math.sin(((i + 1) * k + 7) * 12.9898) * 43758.5453
+    h0, h1 = h0 - math.floor(h0), h1 - math.floor(h1)
+    return e, (h0 + (h1 - h0) * f - 0.5) * 9, WorldRoad.roadWidthK(z, side)
+end
+
 WorldRoad.BITE = { cell = 44, amp = 2.4, ampT = 1.2, notchCell = 10, notch = 0.32, notchPx = 5 }
 function WorldRoad.edgeBite(z, t, side)
     local B = WorldRoad.BITE
@@ -4268,10 +4271,14 @@ end
 WorldRoad.FORK_MARK_REL = MARK_REL
 WorldRoad.FORK_REL_MIN = FORK_REL
 WorldRoad.ROAD_FAR = 0.30
-function WorldRoad.roadK(t)
+function WorldRoad.roadFar()
     local F = WorldRoad.ROAD_FAR
     local a = WorldRoad.arriveK()
     if a > 0 then F = F + (WorldRoad.arriveFar() - F) * a end
+    return F
+end
+function WorldRoad.roadK(t)
+    local F = WorldRoad.roadFar()
     return F + (1 - F) * (t ^ 1.15)
 end
 function WorldRoad.forkClearK(a)
@@ -4279,7 +4286,6 @@ function WorldRoad.forkClearK(a)
 end
 WorldRoad.FORK_END = { from = 0.4, len = 2.4 }
 WorldRoad.ROAD_TIP = { t = 0.085, dark = 0.62, pow = 1.4 }
--- degradê contínuo (#1093): arredondar em degraus deixava faixas visíveis na ponta
 function WorldRoad.roadTipK(t)
     local T = WorldRoad.ROAD_TIP
     local span = require("engine.Curvature").active and T.t * 2 or T.t
@@ -4379,6 +4385,15 @@ local function drawRoad(g, x, w, camZ)
                     VA[k] = VA[k + 1] + ln
                     SH[k] = da / ln
                     L[k] = ln
+                end
+            end
+            local ck = fork.converge and i == fork.chosen and math.min(1, fork.converge.k or 0) or 0
+            if ck > 0 then
+                ck = ck * ck * (3 - 2 * ck)
+                for k = 1, nRows do
+                    VA[k] = VA[k] + (RV[k] - VA[k]) * ck
+                    SH[k] = SH[k] * (1 - ck)
+                    L[k] = L[k] + (RDV[k] - L[k]) * ck
                 end
             end
         end
@@ -4614,7 +4629,7 @@ local function drawForkMarks(g, x, w, camZ)
         local node = f.nodes[i]
         local geo = f._geo[i]
         local lk = f.converge and math.max(0, 1 - (f.converge.t or 0) / 0.25) or 1
-        if geo and lk > 0.01 then
+        if geo and lk > 0.01 and not WorldRoad.hideForkLabels then
             local px, py = geo.px, geo.py
             local ihs = geo.ih * geo.s
             local aMul = geo.aMul * lk
@@ -4691,9 +4706,6 @@ function LMG.clutterCastleK(px, t)
     local kx = math.min(1, math.max(0, (math.abs(px - ct.cx) - ct.w * 0.5) / (ct.w * 0.24)))
     return (1 - math.min(1, math.max(0, (t - 0.24) / 0.12))) * (1 - kx)
 end
--- #1093: pedra, toco ou tufo solto não nasce no pé do poste da beira da estrada
--- (front/back em unidades de z do clutter em relação ao poste, u = afastamento em meias-estradas).
--- Devolve 0..1: o poste recém-sorteado na borda da crista apaga o clutter em fade, sem estalo.
 WorldRoad.POST_CLEAR = { front = 4.5, back = 3.6, u = 2.7 }
 function LMG.clutterPostNear(z, side, u)
     local e, C = LMG.cEnv, WorldRoad.POST_CLEAR
@@ -4728,8 +4740,6 @@ function LMG.clutterEnv(g, x, w, camZ)
     e.forkK = WorldRoad._fork and LMG.clutterForkK or nil
     e.castleK = WorldRoad._castleTop and LMG.clutterCastleK or nil
     local pz, ps, pk, pn = e.postZ or {}, e.postS or {}, e.postK or {}, 0
-    -- o pé limpa enquanto o poste sobe pela faixa da crista: por distância, não por tempo,
-    -- para valer igual em qualquer velocidade de viagem
     local cz, far = WorldRoad._camZ or 0, REL_CREST + EMERGE_BAND
     local GH = LMG.postGhost or { z = {}, s = {}, n = 0, pz = {}, ps = {}, pn = 0 }
     LMG.postGhost = GH
@@ -5583,7 +5593,9 @@ function LMG.drawEncounterFront(g, x, w, camZ)
     if es.floating then
         local ER = require("src.ui.EnemyRenderer")
         local now = love.timer.getTime()
-        lift = -ER.poseOffsetY(e.spriteId, e.ih * s, now, 0)
+        local F = ER._flap
+        local flapPh = (F.n > 0 and F.id == e.spriteId) and F.ph or nil
+        lift = -ER.poseOffsetY(e.spriteId, e.ih * s, now, 0, flapPh, F.k)
         shX = cx + ShadowEngine.tipShiftAt(cx) * lift * 0.55
         cx = cx + ER.poseOffsetX(e.spriteId, e.ih * s, now, 0)
         shX = shX + ER.poseOffsetX(e.spriteId, e.ih * s, now, 0)
@@ -5991,20 +6003,20 @@ local function prewarmJobs(idx)
     kinds[#kinds + 1] = "tuft"
     for _, kind in ipairs(kinds) do
         for v = 0, PropCut.nvar(bid, kind) - 1 do
-            getSprite(kind, v, bid)
+            PropCut.light().warm(kind, (getSprite(kind, v, bid)))
             PropCut.treeFrames(bid, kind, v)
             y()
         end
     end
     for _, e in ipairs(Scene.Clutter.entries(bid) or PropCut.EMPTY) do
-        for v = 0, (e.n or 1) - 1 do getSprite(e.kind, v, bid); PropCut.treeFrames(bid, e.kind, v) end
+        for v = 0, (e.n or 1) - 1 do PropCut.light().warm(e.kind, (getSprite(e.kind, v, bid))); PropCut.treeFrames(bid, e.kind, v) end
         y()
     end
     PropCut.depthShader(); y()
     local lumCat = LuminaireEngine.catalog(bid)
     for _, kind in ipairs(kindOrder(lumCat)) do
         for v = 0, 2 do
-            getSprite(kind, v, bid)
+            PropCut.light().warm("post", (getSprite(kind, v, bid)))
             luminaireFrames(bid, kind, v)
             LuminaireEngine.anchor(bid, kind, v, luminairePath(bid, kind, v))
             y()
@@ -6013,7 +6025,7 @@ local function prewarmJobs(idx)
     for _, nt in ipairs(PREWARM_NODE_TYPES) do
         local key = landmarkKeyFor(nt, bid)
         if key then
-            getLandmark(key)
+            PropCut.light().warm("landmark", (getLandmark(key)))
             landmarkFrames(key)
             local hk = landmarkHoverAnimKey(key)
             if hk then landmarkFrames(hk) end

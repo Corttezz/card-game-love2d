@@ -140,6 +140,7 @@ function M.run()
     local ok, err = pcall(unit, t)
     t:truthy("unidade sem erro" .. (ok and "" or (": " .. tostring(err))), ok)
     ok, err = pcall(flow, t)
+    require("src.ui.InputFocus").hideAll()
     t:truthy("fluxo sem erro" .. (ok and "" or (": " .. tostring(err))), ok)
     _G.ACT_INTRO_FORCE = nil
     return t:done()

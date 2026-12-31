@@ -2494,3 +2494,17 @@ idênticos (427/453/444/467/475/418 por bioma), texmem +0.3 MB.
 **ESTRADA FINAL POR ATO (23/Out/2026, frente estrada-final):** o dono escolheu ato 1 A, 2 A, 3 A, 4 A, 5 B (passarela) e 6 A; as variantes, `RoadVariants`, `CARDGAME_ROAD`, Home/End e o `RoadWear` sairam. Tile por bioma em `engine/RoadTiles.lua` (nada redondo: pedra poligonal facetada, folha em lente), encruzilhada como um chao so em `engine/RoadFork.lua` (um dono por pixel, transicao curta, escolhido inteiro na convergencia, v integrado ao longo do ramo com cisalhamento por vertice, deck no pantano) e faixa de 2 px amostrada de cima para baixo (acabou o fiapo horizontal espelhado). Detalhes, perf e travas em `memory/roadwear_engine.md`; provas em `tools/preview_out/estrada_final/`. **Rodada 8 (24/Out/2026):** o ato 5 perdeu TODAS as tábuas (trilha de lama e turfa com poças em tronco e ramos, mesmo sistema dos atos 1 a 4) e o ato 3 virou cinza vulcânica com escória e fendas esparsas; provas em `tools/preview_out/chao_v8/`.
 
 **Pé do poste livre e ponta do caminho em degradê (01/Dez/2026, #1093, dono: "pedra na frente do poste não faz sentido" e "sombras meio quadradas a cada camada"):** o clutter (pedra, toco, tufo, galho, neve) não nasce perto do poste de luz da beira da estrada: `WorldRoad.POST_CLEAR` (front 4,5 / back 3,6 em z, só com `u` < 2,7) via `env.postNear` no `GroundClutter.collect` (lista de postes montada por quadro no `LMG.clutterEnv`; vale também no `collectBehind`, e enquanto o poste sobe pela faixa da crista (rel 35→26) o clutter do pé some em fade por distância, sem estalo e igual em qualquer velocidade). Trava `test_post_clear`: viaja 420 quadros por ato, 2 sementes, e cruza o pé opaco de cada poste com o que é desenhado depois dele. O escurecimento da ponta (`WorldRoad.roadTipK`) é contínuo; o arredondamento em 6 níveis fazia faixas de ~14 px visíveis.
+
+## Custo da caminhada (0.9.5, #2154)
+- Grama: `engine/GrassKernel.lua` (passadas planas sobre arrays FFI). Chão do
+  domo: `engine/GroundRoll.lua` (malha parada na GPU, só o V por linha muda no
+  shader).
+- **Armadilha do LuaJIT**: função minúscula chamada várias vezes por retângulo
+  (`c8`/`put` do QuadMesh) esquenta antes do laço que a chama, falha ao compilar
+  e entra na lista negra pelo processo todo. O laço passa a rodar interpretado
+  e o quadro fica ~1,7x mais caro em algumas aberturas do jogo e em outras não.
+  No caminho quente, escrever em linha. Laço com valores vivos demais
+  (erro 34) se resolve quebrando em passadas planas.
+- Medir: `tools/perf_caminhada.lua` (`BENCH_ACTS`, `STAGES=1` por etapa), PC
+  parado, sozinho, várias aberturas alternadas com a versão antiga. Visual:
+  `perf_visual_diff ref` no código antigo e `cmp` no novo, 0 pixel diferente.

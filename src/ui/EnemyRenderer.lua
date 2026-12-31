@@ -1067,6 +1067,7 @@ function EnemyRenderer.draw(game, cx, cy, opts)
         if not frameH or frameH <= 0 then frameH = ih - footPad end
         local idleH = idleM.frameHeights and idleM.frameHeights[1]
         if not idleH or idleH <= 0 then idleH = idleM.h - idleM.pad end
+        if floating and currentAnimName ~= "death" then frameH = idleH end
         local pBaseK, pRiseK, pLenK = EnemyRenderer.shadowProfile(
             pose, currentAnimName, frameH, idleH)
         ShadowEngine.silhouette(shX, shY,

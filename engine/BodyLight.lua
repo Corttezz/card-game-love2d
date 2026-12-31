@@ -351,12 +351,10 @@ local function maps(img)
     return m
 end
 
-local function byWeight(a, b) return a.w > b.w end
-
 local function choose(P, cx, cy, foot, h, own, most)
     local pick = S.pick
     local far
-    for i = #pick, 1, -1 do pick[i] = nil end
+    local np = 0
     for i = 1, P.n do
         local l = P[i]
         local r = l.r * 1.45 + h * 0.6
@@ -376,13 +374,26 @@ local function choose(P, cx, cy, foot, h, own, most)
                 l.w = l.w * 0.4
                 if not far or l.w > far.w then far = l end
             else
-                pick[#pick + 1] = l
+                np = np + 1
+                local at = np
+                while at > 1 and pick[at - 1].w < l.w do
+                    pick[at] = pick[at - 1]
+                    at = at - 1
+                end
+                pick[at] = l
             end
         end
     end
-    if far then pick[#pick + 1] = far end
-    table.sort(pick, byWeight)
-    local n = math.min(#pick, most or BodyLight.MAX)
+    if far then
+        np = np + 1
+        local farAt = np
+        while farAt > 1 and pick[farAt - 1].w < far.w do
+            pick[farAt] = pick[farAt - 1]
+            farAt = farAt - 1
+        end
+        pick[farAt] = far
+    end
+    local n = math.min(np, most or BodyLight.MAX)
     for i = 1, n do
         local l, a, c = pick[i], S.lp[i], S.lc[i]
         a[1], a[2], a[3], a[4] = l.x, l.y, l.z, l.reach
@@ -415,7 +426,8 @@ local function hallLights(hall, tr)
     return H
 end
 
-local function data() return require("src.data.body_light") end
+local loaded = package.loaded
+local function data() return loaded["src.data.body_light"] or require("src.data.body_light") end
 
 local function scene(o)
     local data = data()
@@ -570,6 +582,8 @@ local function castShadows(o, L, foot, cw, ch, mx, my)
     love.graphics.setShader(prev)
 end
 
+function BodyLight.prevCount() return S.prev.n end
+
 function BodyLight.propShadows(x, y, w, tall, ambient)
     if not BodyLight.on or S.prev.n == 0 or tall < BodyLight.PROP.shadow * love.graphics.getHeight() / 1080 then return 0, S.pick, 0 end
     if x + w + tall < 0 or x - w - tall > love.graphics.getWidth() then return 0, S.pick, 0 end
@@ -649,12 +663,25 @@ end
 
 local NOBODY = {}
 
+local sent = {}
+local function sendLite(sh, name, v, n)
+    local c = sent[name]
+    if not c then c = {}; sent[name] = c end
+    local same = c.sh == sh
+    for i = 1, n do
+        if c[i] ~= v[i] then same = false; c[i] = v[i] end
+    end
+    if same then return end
+    c.sh = sh
+    sh:send(name, v)
+end
+
 local function bind(sh, D, tint, m, n, tx, hall, coat, dirt, wet)
     local W = love.graphics.getWidth()
     local dx = math.max(-0.8, math.min(0.8, (W * D.sunX - tx) / (W * 0.22)))
     local len = math.sqrt(dx * dx + 1)
     S.dir[1], S.dir[2] = dx / len, -1 / len
-    local wr = package.loaded["src.ui.WorldRoad"]
+    local wr = loaded["src.ui.WorldRoad"]
     local day = hall and 0 or math.max(0, math.min(1, 1 - ((wr and wr._timeOfDay) or 1) / 0.6))
     local noon = D.day or D.sky
     for i = 1, 3 do S.sky[i] = D.sky[i] + (noon[i] - D.sky[i]) * day end
@@ -664,13 +691,29 @@ local function bind(sh, D, tint, m, n, tx, hall, coat, dirt, wet)
         sh:send("relief", m.relief)
         sh:send("ember", m.ember)
     end
-    sh:send("rows", S.rows)
     sh:send("count", n)
-    sh:send("lp", unpack(S.lp))
-    sh:send("lc", unpack(S.lc))
-    sh:send("sky", S.sky)
-    sh:send("skyDir", S.dir)
-    sh:send("K", S.k)
+    if sh == S.lite then
+        sendLite(sh, "rows", S.rows, 2)
+        sendLite(sh, "sky", S.sky, 4)
+        sendLite(sh, "skyDir", S.dir, 2)
+        sendLite(sh, "K", S.k, 4)
+        sendLite(sh, "mat", S.mat, 3)
+        S.wet = S.wet or {}
+        if S.wet.sh ~= sh or S.wet.v ~= wet then S.wet.sh, S.wet.v = sh, wet; sh:send("wet", wet) end
+        if n > 0 then
+            sh:send("lp", unpack(S.lp, 1, n))
+            sh:send("lc", unpack(S.lc, 1, n))
+        end
+    else
+        sh:send("rows", S.rows)
+        sh:send("lp", unpack(S.lp))
+        sh:send("lc", unpack(S.lc))
+        sh:send("sky", S.sky)
+        sh:send("skyDir", S.dir)
+        sh:send("K", S.k)
+        sh:send("wet", wet or 0)
+        sh:send("mat", S.mat)
+    end
     if sh ~= S.lite or S.liteFrame ~= S.frame then
         if sh == S.lite then S.liteFrame = S.frame end
         sh:send("shadowC", tint)
@@ -678,8 +721,6 @@ local function bind(sh, D, tint, m, n, tx, hall, coat, dirt, wet)
         sh:send("coat", coat or NONE)
         sh:send("dirt", dirt or NONE)
     end
-    sh:send("wet", wet or 0)
-    sh:send("mat", S.mat)
     local prev = love.graphics.getShader()
     local bm, am = love.graphics.getBlendMode()
     love.graphics.setShader(sh)
@@ -707,22 +748,28 @@ function BodyLight.draw(o)
     return true
 end
 
+function BodyLight.warm(kind, img)
+    if not BodyLight.on or not img or data().props[kind] == false or not BodyLight.ready() then return end
+    maps(img)
+end
+
 function BodyLight.prop(kind, img, quad, x, y, rot, sx, sy, ox, foot, kx, fimg)
     if not BodyLight.on or not img then return false end
     local P, h = BodyLight.PROP, foot * math.abs(sy)
-    local half = img:getWidth() * math.abs(sx) * 0.5
-    local left, top = love.graphics.transformPoint(x, y - h)
-    if left + half < 0 or left - half > love.graphics.getWidth() or top > love.graphics.getHeight() then return false end
     local M = data().props[kind]
     if M == nil then M = data().props.default end
     if not M then return false end
-    local k = (h * 1080 / love.graphics.getHeight() - (M.from or P.from)) / ((M.full or P.full) - (M.from or P.from))
+    local H = love.graphics.getHeight()
+    local k = (h * 1080 / H - (M.from or P.from)) / ((M.full or P.full) - (M.from or P.from))
     if k <= 0 then return false end
+    local iw, ih = img:getDimensions()
+    local half = iw * math.abs(sx) * 0.5
+    local tx, tfoot = love.graphics.transformPoint(x, y)
+    local left, top = love.graphics.transformPoint(x, y - h)
+    if left + half < 0 or left - half > love.graphics.getWidth() or top > H then return false end
     local D, L, tint = scene(NOBODY)
     if not D or not BodyLight.ready() then return false end
     local r, g, b, a = love.graphics.getColor()
-    local iw, ih = img:getDimensions()
-    local tx, tfoot = love.graphics.transformPoint(x, y)
     local n = choose(L, tx, tfoot - h * 0.5, tfoot, h, iw * math.abs(sx) * 0.7, 2)
     S.size[1], S.size[2] = iw, ih
     S.rows[1], S.rows[2] = 0, foot

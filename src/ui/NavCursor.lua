@@ -33,7 +33,7 @@ function NavCursor.target(obj, x, y, w, h, opts)
     opts = opts or {}
     targets[#targets + 1] = {
         key = opts.key or obj, x = x1, y = y1, w = x2 - x1, h = y2 - y1,
-        px = opts.px or 0.5, py = opts.py or 0.5, group = opts.group,
+        px = opts.px or 0.5, py = opts.py or 0.5, group = opts.group, quiet = opts.quiet,
         layer = require("src.ui.InputFocus").current(),
     }
 end
@@ -77,14 +77,19 @@ local function under(list, x, y)
     end
 end
 
+local function rank(t)
+    if t.layer == require("src.ui.InputFocus").CHROME then return 1 end
+    return t.quiet and 2 or 3
+end
+
 local function pickDefault(list)
     if #list == 0 then return nil end
-    local IF = require("src.ui.InputFocus")
-    local main = {}
+    local top, main = 0, {}
+    for _, t in ipairs(list) do top = math.max(top, rank(t)) end
     for _, t in ipairs(list) do
-        if t.layer ~= IF.CHROME then main[#main + 1] = t end
+        if rank(t) == top then main[#main + 1] = t end
     end
-    if #main > 0 then list = main end
+    list = main
     if lastMouseX then
         local t = under(list, lastMouseX, lastMouseY)
         if t then return t end
@@ -110,9 +115,10 @@ end
 local function current()
     local list = eligible()
     local t = focusKey and find(list, focusKey)
-    if t and not focusExplicit and t.layer == require("src.ui.InputFocus").CHROME then
+    if t and not focusExplicit and rank(t) < 3 then
+        local r = rank(t)
         for _, c in ipairs(list) do
-            if c.layer ~= t.layer then t = nil break end
+            if rank(c) > r then t = nil break end
         end
     end
     if not t then
@@ -125,11 +131,16 @@ local function current()
 end
 NavCursor.focused = function() return (current()) end
 
+local function idle(t)
+    return not focusExplicit and rank(t) < 3
+end
+
 local function activate(dev)
     device = dev
     if not active then
         active = true
         focusKey = nil
+        focusExplicit = false
     end
 end
 
@@ -148,6 +159,10 @@ function NavCursor.position()
     if not active then return nil end
     local t = current()
     if not t then return nil end
+    if idle(t) then
+        local off = require("src.ui.InputFocus").OFFSCREEN
+        return off, off
+    end
     return center(t)
 end
 
@@ -180,7 +195,12 @@ function NavCursor.move(dir)
     local t, list = current()
     if not t then return false end
     local d = DIRS[dir]
-    local n = neighbor(list, t, d[1], d[2])
+    local n
+    if idle(t) then
+        if rank(t) == 2 or dir ~= "down" then n = t end
+    else
+        n = neighbor(list, t, d[1], d[2])
+    end
     if n then
         focusKey = n.key
         focusExplicit = true
@@ -254,7 +274,7 @@ function NavCursor.intent(it, dev)
         local t = current()
         if not t then return false end
         if not wasActive then return true end
-        if t.layer == require("src.ui.InputFocus").CHROME and not focusExplicit then
+        if idle(t) then
             return true
         end
         return NavCursor.click(1)
@@ -367,7 +387,7 @@ function NavCursor.draw()
     local t = current()
     local k = require("src.ui.UiScale").k()
     local size = math.max(26, math.floor(22 * k))
-    if t then
+    if t and not idle(t) then
         local MenuKit = require("src.ui.MenuKit")
         MenuKit.focusRing(t.x, t.y, t.w, t.h, love.timer.getTime(), math.floor(3 * k))
         local lw = math.max(size, math.floor(size * 0.55) * #labelFor("confirm") + 8)
@@ -385,6 +405,7 @@ end
 function NavCursor._reset()
     targets, prev, actions, prevActions = {}, {}, {}, {}
     active, device, focusKey, focusPt = false, "mouse", nil, nil
+    focusExplicit = false
     lastMouseX, lastMouseY = nil, nil
 end
 function NavCursor._targets() return eligible() end

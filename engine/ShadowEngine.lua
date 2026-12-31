@@ -1,5 +1,6 @@
 local Debug = require("src.core.Debug")
 local Contact = require("engine.ContactShadow")
+local DrawFrame = require("engine.DrawFrame")
 
 local ShadowEngine = {}
 
@@ -27,13 +28,13 @@ function ShadowEngine.setFrame(sunX, w, tod, luma)
     frame.len = 0.55 + 0.45 * math.max(0, math.min(1, tod or 1))
     local l = math.max(0, math.min(1, luma or 1))
     frame.alpha = 0.15 + 0.15 * l
-    frame.stamp = love.timer.getTime()
+    frame.stamp, frame.id = love.timer.getTime(), DrawFrame.id
         ShadowEngine.stats.queued = 0
     ShadowEngine.stats.bands = 0
 end
 
 function ShadowEngine.isActive()
-    return (love.timer.getTime() - frame.stamp) < 0.1
+    return DrawFrame.fresh(frame.id, frame.stamp)
 end
 
 local function tipShift(px)
@@ -171,6 +172,7 @@ local function closeCanvas()
     end
 end
 
+function ShadowEngine.light() return package.loaded["engine.BodyLight"] or require("engine.BodyLight") end
 local function composite(cv, aMul, mask)
     love.graphics.push()
     love.graphics.origin()
@@ -182,7 +184,7 @@ local function composite(cv, aMul, mask)
         SH.comp:send("tint", SH.vT)
         SH.comp:send("useMask", mask and 1 or 0)
         SH.comp:send("eps", SH.eps)
-        SH.comp:send("stand", require("engine.BodyLight").on and 1 or 0)
+        SH.comp:send("stand", ShadowEngine.light().on and 1 or 0)
         SH.comp:send("selfBias", ShadowEngine.SELF_BIAS * SH.eps)
         SH.comp:send("maskTex", mask or cv)
         local cw, ch = cv:getDimensions()
@@ -445,16 +447,17 @@ local function grouped(list, n, done, key, fn)
 end
 
 function ShadowEngine.lowK(h, lift)
-    if not require("engine.BodyLight").on then return 0 end
+    if not ShadowEngine.light().on then return 0 end
     local H = love.graphics.getHeight()
     return math.max(lift or 0, math.min(1, (0.24 * H - h) / (0.10 * H)))
 end
 
 function ShadowEngine.lamps(img, x, y, s, opts)
-    local BL = require("engine.BodyLight")
+    local BL = ShadowEngine.light()
     if not BL.on then return 0 end
     local iw, ih = img:getDimensions()
     local pad = opts.footPad or 0
+    if BL.prevCount() == 0 or ih * s < BL.PROP.shadow * love.graphics.getHeight() / 1080 then return 0 end
     local rb = measuredFoot(img, ih, pad, opts)
     y = y + (rb - (ih - pad)) * s
     local flip, tall = opts.flip or 1, rb * s
@@ -477,7 +480,7 @@ local function drawQueued(q)
     SH.depth = q.t - ShadowEngine.SELF_BIAS * (SH.eps or 0.006)
     SH.alpha = math.min(0.75, frame.alpha * frame.alphaK * ((q.o and q.o.alphaK) or 1))
     local lampK = ShadowEngine.lamps(q.img, q.x, q.y, q.s, q.o or NO_OPTS)
-    if lampK > 0 then SH.alpha = SH.alpha * (1 - require("engine.BodyLight").PROP.sun * lampK) end
+    if lampK > 0 then SH.alpha = SH.alpha * (1 - ShadowEngine.light().PROP.sun * lampK) end
     ShadowEngine.sprite(q.img, q.x, q.y, q.s, q.o)
     q.img, q.o = nil, nil
 end

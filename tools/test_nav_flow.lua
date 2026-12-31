@@ -9,10 +9,15 @@ end
 local NavCursor = require("src.ui.NavCursor")
 local function state() return _G.getCurrentState and _G.getCurrentState() end
 
-local function frames(n) for _ = 1, n or 1 do coroutine.yield() end end
 local function sleep(secs)
     local t = 0
     while t < secs do t = t + (coroutine.yield() or 0) end
+end
+local function frames(n)
+    n = n or 1
+    local t = 0
+    for _ = 1, n do t = t + (coroutine.yield() or 0) end
+    if n >= 10 then sleep(n / 60 - t) end
 end
 
 local function snap(name)
@@ -29,9 +34,11 @@ local function key(k) love.keypressed(k); frames(2) end
 local function pad(b) love.gamepadpressed(nil, b); frames(2) end
 
 local function waitFor(pred, maxFrames, label)
-    for _ = 1, maxFrames or 600 do
+    local n, t, limit = 0, 0, maxFrames or 600
+    while n < limit or t < limit / 60 do
         if pred() then return true end
-        frames(1)
+        t = t + (coroutine.yield() or 0)
+        n = n + 1
     end
     print("    (timeout esperando: " .. tostring(label) .. ", estado=" .. tostring(state()) .. ")")
     return false
@@ -51,7 +58,8 @@ end
 local function navigateTo(match, label, useKeys)
     local press = useKeys == false and function(d) pad("dp" .. d) end or key
     if not NavCursor.isActive() then press("down") end
-    for _ = 1, 40 do
+    local used = {}
+    for _ = 1, 60 do
         noteFocus()
         local f = NavCursor.focused()
         if f and match(f) then return true end
@@ -63,9 +71,16 @@ local function navigateTo(match, label, useKeys)
             local fx, fy = f.x + f.w / 2, f.y + f.h / 2
             local gx, gy = goal.x + goal.w / 2, goal.y + goal.h / 2
             local dx, dy = gx - fx, gy - fy
-            local dir
-            if math.abs(dy) > math.abs(dx) * 0.6 then dir = dy > 0 and "down" or "up"
-            else dir = dx > 0 and "right" or "left" end
+            local v, h = dy > 0 and "down" or "up", dx > 0 and "right" or "left"
+            local order = math.abs(dy) > math.abs(dx) * 0.6 and { v, h } or { h, v }
+            order[3], order[4] = v == "down" and "up" or "down", h == "right" and "left" or "right"
+            local dir = order[1]
+            for _, d in ipairs(order) do
+                local id = tostring(f.key) .. d
+                if (used[id] or 0) <= (used[tostring(f.key) .. dir] or 0) - 1 then dir = d end
+            end
+            local id = tostring(f.key) .. dir
+            used[id] = (used[id] or 0) + 1
             press(dir)
         end
     end
@@ -156,12 +171,11 @@ function M.script()
     frames(90)
 
     local MapManager = require("src.systems.MapManager")
-    local realGen = MapManager.generate
+    local realGen = MapManager.choicesFrom
     local forced = { "shop", "rest", "event" }
-    local idx = 0
-    MapManager.generate = function(...)
+    local idx = 1
+    MapManager.choicesFrom = function(...)
         local nodes = realGen(...)
-        idx = idx + 1
         local want = forced[idx]
         if want and nodes then
             for _, n in ipairs(nodes) do n.type = want end
@@ -184,10 +198,11 @@ function M.script()
 
     local function chooseFork(label)
         ok = navigateTo(function(t)
-            return type(t.key) == "string" and (t.key:sub(1, 5) == "fork:" or t.key:sub(1, 5) == "node:")
+            return type(t.key) == "string" and t.key:find("^fork:%d") ~= nil
         end, label)
         check("encruzilhada: setas chegam num marco (" .. label .. ")", ok)
         snap("fork_" .. label)
+        idx = idx + 1
         key("return")
     end
 
@@ -233,6 +248,12 @@ function M.script()
     check("descanso: D-pad chega numa escolha", ok)
     snap("rest")
     pad("a")
+    for _ = 1, 8 do
+        if waitFor(function() return state() ~= "rest" end, 90, "sair do descanso") then break end
+        local t = NavCursor.focused()
+        print("      descanso: foco em " .. tostring(t and (type(t.key) == "table" and t.key.text or t.key)))
+        pad("a")
+    end
     waitFor(function() return state() == "mapSelection" end, 900, "encruzilhada 3")
     check("descanso → encruzilhada", state() == "mapSelection")
     frames(120)
@@ -254,7 +275,7 @@ function M.script()
     end
     waitFor(function() return state() ~= "event" end, 600, "saída do evento")
     check("evento resolvido pelo teclado (" .. tostring(state()) .. ")", state() ~= "event")
-    MapManager.generate = realGen
+    MapManager.choicesFrom = realGen
 
     frames(60)
     pad("start")

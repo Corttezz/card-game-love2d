@@ -225,13 +225,16 @@ function M.capture(act, seed, scenario, saveDir, creature)
             gap = (roadC and roadHalf) and ((x - roadC) * p.side - roadHalf) / (2 * roadHalf) or nil }
     end
 
+    local DrawFrame = require("engine.DrawFrame")
     local shotN = 0
     local function draw()
         frame = frame + 1
         log.phase[frame] = phase
         love.graphics.setCanvas(cv)
         love.graphics.clear(0, 0, 0, 1)
+        DrawFrame.begin()
         GameplayScene.draw()
+        DrawFrame.finish()
         love.graphics.setCanvas()
         checkCover(frame, phase)
         love.graphics.present()

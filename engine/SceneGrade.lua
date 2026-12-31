@@ -1,4 +1,5 @@
 local LightEngine = require("engine.LightEngine")
+local DrawFrame = require("engine.DrawFrame")
 local DATA = require("src.data.scene_integration")
 
 local SceneGrade = {}
@@ -97,11 +98,11 @@ function SceneGrade.begin(bid, tod, fromBid, blendK, amb)
     else
         S.ar, S.ag, S.ab = LightEngine.ambientColor()
     end
-    S.stamp = love.timer.getTime()
+    S.stamp, S.frameId = love.timer.getTime(), DrawFrame.id
 end
 
 function SceneGrade.isActive()
-    return (love.timer.getTime() - S.stamp) < 0.1
+    return DrawFrame.fresh(S.frameId, S.stamp)
 end
 
 function SceneGrade.biome() return S.bid end

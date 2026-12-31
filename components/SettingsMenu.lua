@@ -311,7 +311,6 @@ end
 function SettingsMenu:rebuild()
     self.tabs = self:_tabs()
     if self.tab > #self.tabs then self.tab = 1 end
-    -- altura fixa entre abas: a maior aba manda (no mínimo 6 linhas)
     local MAX_ROWS = MIN_ROWS
     for _, tb in ipairs(self.tabs) do MAX_ROWS = math.max(MAX_ROWS, #tb.rows) end
 
@@ -328,7 +327,6 @@ function SettingsMenu:rebuild()
             + ZONE_GAP + BACK_H + PAD
     end
     while total(rowH) > sh - 24 and rowH > 30 do rowH = rowH - 2 end
-    -- janela muito baixa: aperta o vão entre linhas e deixa a linha descer até 26
     if total(rowH) > sh - 24 then
         ROW_GAP = math.min(ROW_GAP, 2)
         while total(rowH) > sh - 24 and rowH > 26 do rowH = rowH - 2 end

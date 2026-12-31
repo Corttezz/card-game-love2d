@@ -1,7 +1,5 @@
 local M = {}
 
--- Tempo de quadro da estrada em 1920x1080, parado e viajando, por ato, com perfil de CPU (jit.profile).
--- PERF_ACTS filtra os atos; PERF_PROF=0 desliga o perfil. Mede CPU do quadro (flushBatch), sem esperar a GPU.
 local W, H, TOP = 1920, 1080, 52
 
 local function patchDims(w, h)
@@ -21,7 +19,6 @@ end
 
 function M.run(arg)
     local label = tostring(arg or "perf")
-    -- "rotulo+grass+weather+contact": desliga camadas para medir quanto cada uma custa
     local off = {}
     for part in label:gmatch("%+(%a+)") do off[part] = true end
     require("src.ui.PixelCanvas").enableNearest()
@@ -38,7 +35,6 @@ function M.run(arg)
     _G.gameSettings = _G.gameSettings or {}
     local prevLite = _G.gameSettings.lightMode
     _G.gameSettings.lightMode = off.lite or nil
-    -- tempo de CPU dentro da grama, por quadro
     local GF = require("engine.GrassField")
     local gfDraw, gfMs = GF.draw, 0
     GF.draw = function(ctx)
