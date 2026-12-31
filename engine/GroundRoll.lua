@@ -1,5 +1,6 @@
 local ffi = require("ffi")
 local QuadMesh = require("engine.QuadMesh")
+local Curvature = require("engine.Curvature")
 local GroundRoll = {}
 
 local floor, ceil, min, max = math.floor, math.ceil, math.min, math.max
@@ -22,8 +23,12 @@ local function rollShader(rows)
                     c < 0.5 ? r.x : (c < 1.5 ? r.y : (c < 2.5 ? r.z : r.w)), 0.0, 1.0);
                 return transform_projection * vertex_position;
             }
-        ]]):format(n), [[
-            vec4 effect(vec4 color, Image tex, vec2 uv, vec2 sc) { return Texel(tex, uv) * color; }
+        ]]):format(n), Curvature.GLSL .. [[
+            vec4 effect(vec4 color, Image tex, vec2 uv, vec2 sc) {
+                vec4 c = Texel(tex, uv) * color;
+                c.rgb = curve(c.rgb, sc);
+                return c;
+            }
         ]])
         sh = false
         if ok then
@@ -79,7 +84,7 @@ end
 function GroundRoll.draw(ds, g, x, w, camZ, img, P)
     local prev = love.graphics.getShader()
     local roll = nil
-    if prev == nil and GroundRoll.ENABLED then
+    if GroundRoll.ENABLED and (prev == nil or Curvature.isBound(prev)) then
         roll = rollShader(ceil((g.bottomY - g.crestApexY) / STEP) + 1)
     end
     if ds.x ~= x or ds.w ~= w or ds.cx ~= g.cx or ds.top ~= g.crestApexY
@@ -98,6 +103,7 @@ function GroundRoll.draw(ds, g, x, w, camZ, img, P)
             fp[i * 2], fp[i * 2 + 1] = v / th, (v + dv[i]) / th
         end
         roll.s:send("ROLL", roll.data)
+        Curvature.send(roll.s, prev == nil)
         love.graphics.setShader(roll.s)
     end
     ds.qm:draw(0, ds.count, img)

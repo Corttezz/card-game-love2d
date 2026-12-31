@@ -42,8 +42,8 @@ function Curvature.begin(g, w, bid, sky)
     V.half = math.max(1, x1 - x)
 end
 
-function Curvature.send(sh)
-    if Curvature.active then
+function Curvature.send(sh, off)
+    if Curvature.active and not off then
         sh:send("uCvDome", V.dome)
         sh:send("uCvRim", V.rim)
         sh:send("uCvHalf", V.half)
@@ -59,6 +59,8 @@ function Curvature.at(t)
     local k = V.k
     return 1 - k[1] * (1 - math.min(1, math.max(0, t) / k[2])) ^ 1.7
 end
+
+function Curvature.isBound(sh) return shader ~= nil and sh == shader end
 
 function Curvature.bind()
     if not Curvature.active then return nil end

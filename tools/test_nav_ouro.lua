@@ -5,7 +5,7 @@ local function state() return api() and api().state() end
 local function game() return api() and api().game() end
 
 local NC, ST
-local seen, lastLine, trace, clock = 0, nil, false, 0
+local seen, seenPassive, lastLine, trace, clock = 0, 0, nil, false, 0
 
 local function up(name)
     for _, f in ipairs({ NC.focused, NC.position, NC.move }) do
@@ -31,7 +31,7 @@ local function step()
         love.event.pump()
         for name in love.event.poll() do if name == "quit" then error("quit") end end
     end
-    seen = 0
+    seen, seenPassive = 0, 0
     love.update(dt)
     love.graphics.origin()
     love.graphics.clear(0, 0, 0, 1)
@@ -44,9 +44,9 @@ local function step()
             if t.layer == "chrome" then chrome = chrome + 1 else scene = scene + 1 end
         end
         local k = NC.focusKey()
-        local l = ("estado=%s ativo=%s foco=%s explicito=%s cena=%d barra=%d balao_ouro=%s"):format(tostring(state()),
+        local l = ("estado=%s ativo=%s foco=%s explicito=%s cena=%d barra=%d balao_ouro=%s balao_passiva=%s"):format(tostring(state()),
             tostring(NC.isActive()), type(k) == "table" and ("<" .. tostring(k.text or k.name or k.type) .. ">") or tostring(k),
-            tostring(up("focusExplicit")), scene, chrome, tostring(seen > 0))
+            tostring(up("focusExplicit")), scene, chrome, tostring(seen > 0), tostring(seenPassive > 0))
         if l ~= lastLine then lastLine = l; print(("[trace] %6.2f %s"):format(clock, l)) end
     end
 end
@@ -70,6 +70,7 @@ function M.run()
     local show = ST.show
     ST.show = function(name, ...)
         if name == "topbar_gold" then seen = seen + 1 end
+        if name == "passive_warrior" then seenPassive = seenPassive + 1 end
         return show(name, ...)
     end
     love.load({})
@@ -97,8 +98,10 @@ function M.run()
             t:truthy(tag .. ": foco ligado", NC.isActive())
             CheatMode.goToAct(act, true)
             local gold = { andando = 0, porta = 0, luta = 0 }
+            local passive = 0
             local walked, entered = false, false
             local ready = wait(60, function()
+                passive = passive + seenPassive
                 if WorldRoad.isTraveling() then walked = true; gold.andando = gold.andando + seen
                 elseif WorldRoad.isEntering() then entered = true; gold.porta = gold.porta + seen
                 else gold.luta = gold.luta + seen end
@@ -109,6 +112,7 @@ function M.run()
             for _, w in ipairs({ "andando", "porta", "luta" }) do
                 t:eq(tag .. ": quadros com o balão do ouro, " .. w, gold[w], 0)
             end
+            t:eq(tag .. ": quadros com o balão da passiva sem pedir, até a luta", passive, 0)
             for _ = 1, 12 do
                 if NC.focusKey() == "topbar:topbar_gold" then break end
                 local f, goal = NC.focused(), nil
@@ -120,6 +124,17 @@ function M.run()
             end
             step()
             t:truthy(tag .. ": andar até o ouro mostra o balão", NC.focusKey() == "topbar:topbar_gold" and seen > 0)
+            for _ = 1, 24 do
+                if NC.focusKey() == "hud:passive" then break end
+                local f, goal = NC.focused(), nil
+                for _, x in ipairs(NC._targets()) do if x.key == "hud:passive" then goal = x end end
+                if not f or not goal then break end
+                local d = f.y + f.h < goal.y and "down" or (goal.x < f.x and "left" or "right")
+                press[dev](d)
+                step() step()
+            end
+            step()
+            t:truthy(tag .. ": andar até a passiva mostra o balão", NC.focusKey() == "hud:passive" and seenPassive > 0)
         end
     end
     ST.show = show

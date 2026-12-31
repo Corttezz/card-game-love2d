@@ -118,6 +118,39 @@ function M.run()
             t:eq(dev .. ": e o balão aparece", NC.position(), 30)
         end
 
+        for _, dev in ipairs({ "keyboard", "pad" }) do
+            NC._reset()
+            IF.clear()
+            local function frame(withCard)
+                IF.resetLayers()
+                IF.push(IF.SCENE)
+                NC.target("passiva", 200, 560, 30, 30, { quiet = true })
+                if withCard then NC.target("carta", 300, 300, 80, 120) end
+                IF.pop()
+                IF.push(IF.CHROME)
+                NC.target("ouro", 10, 5, 40, 30)
+                IF.pop()
+                NC.beginFrame()
+            end
+            frame(true)
+            NC.intent("down", dev)
+            t:eq(dev .. ": com a mão na tela o foco é da carta", NC.focusKey(), "carta")
+            NC.intent("down", dev)
+            t:eq(dev .. ": descer de propósito foca a passiva", NC.focusKey(), "passiva")
+            t:eq(dev .. ": e o balão dela aparece", NC.position(), 215)
+            NC._reset()
+            frame(true)
+            NC.intent("down", dev)
+            frame(false)
+            t:eq(dev .. ": a mão some e o foco não abre o balão da passiva (#2157)", NC.position(), IF.OFFSCREEN)
+            frame(true)
+            t:eq(dev .. ": a mão volta e leva o foco", NC.focused().key, "carta")
+            frame(false)
+            NC.position()
+            NC.intent("down", dev)
+            t:eq(dev .. ": sem mão, seta para baixo foca a passiva", NC.position(), 215)
+        end
+
         t:truthy("telas com navegação própria não são tomadas",
             not NC.claimsInput("gameOver") and not NC.claimsInput("achievements")
             and NC.claimsInput("playing") and not NC.claimsInput("collection", true))

@@ -13,3 +13,5 @@ type: reference
 - `local function build(ds, g, x, w, camZ, P, roll)`: P: relCrest, tPow, density (linhas de textura por unidade), scale, tw, th
 
 - `function GroundRoll.draw(ds, g, x, w, camZ, img, P)`: Desenha com a cor atual.
+
+- 0.9.6: o shader da rolagem inclui `Curvature.GLSL`. Antes, com a luz do horizonte ligada, `drawDome` já chegava com um shader ativo e a rolagem se desligava sozinha: a malha era refeita todo quadro. Trava: `test_dome_roll` (mesma imagem, luz presente, malha não refeita ao andar).
