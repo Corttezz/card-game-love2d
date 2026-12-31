@@ -25,6 +25,38 @@ local function canvas()
     return cv
 end
 
+local HERO = {}
+HERO.id, HERO.k, HERO.x, HERO.y = (os.getenv("LOJA_HERO") or ""):match("^([%w_]+),(%d+),(%d+),(%d+)$")
+
+local function placeHero(WorldRoad)
+    if not HERO.id then return end
+    local ER = require("src.ui.EnemyRenderer")
+    if not HERO.game then
+        local game = require("src.core.Game"):new()
+        game:startGame()
+        _G.game = game
+        game.enemy.spriteId, game.enemy.isBoss = HERO.id, true
+        HERO.game = game
+        for _ = 1, 30 do ER.update(1 / 30) end
+        love.graphics.setCanvas(cv)
+        ER.draw(game, 0, 0)
+        love.graphics.setCanvas()
+        HERO.sizeK = tonumber(HERO.k) / ER.getLastFoot().scale
+        for _ = 1, 30 do ER.update(1 / 30) end
+    end
+    local lo, hi = 0.2, 20
+    for _ = 1, 30 do
+        local mid = (lo + hi) / 2
+        local _, y = WorldRoad.getRoadAnchor(mid, 0, TOPBAR, VW, VH - TOPBAR)
+        if y > tonumber(HERO.y) then lo = mid else hi = mid end
+    end
+    WorldRoad.setBattleRel(hi)
+    WorldRoad.setBattleEnemyDraw(function()
+        ER._debugSetFrame(1)
+        ER.draw(HERO.game, tonumber(HERO.x), tonumber(HERO.y), { sizeK = HERO.sizeK })
+    end, tonumber(HERO.y))
+end
+
 local function setup(bio)
     local WorldRoad = require("src.ui.WorldRoad")
     canvas()
@@ -38,6 +70,7 @@ local function setup(bio)
     local function frame()
         love.graphics.setCanvas(cv)
         love.graphics.clear(0, 0, 0, 1)
+        placeHero(WorldRoad)
         WorldRoad.draw(0, TOPBAR, VW, VH - TOPBAR, bio)
         if os.getenv("LOJA_NOLABELS") == "1" then
             local rp, rr = love.graphics.print, love.graphics.rectangle
