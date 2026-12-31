@@ -49,3 +49,7 @@ Origem: `tools/test_nav_flow2.lua` em `7dbdb60d` (6 de 17 blocos de comentário 
 > MALDIÇÃO DO CICLO (endless): cash out → espólio → a encruzilhada abre
 > a escolha obrigatória; D-pad até a 2ª maldição, A escolhe
 
+
+## 0.9.5 (#2154)
+
+- `local function owned() return #run.currentDeck + #(run.jokers or {}) e`: o pacote pode dar coringa

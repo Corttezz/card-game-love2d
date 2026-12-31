@@ -590,7 +590,9 @@ function GameplayScene.draw()
             height = enemyBbox.height / uiK }
     end
     if enemyCx then enemyCx, enemyCy = enemyCx / uiK, enemyCy / uiK end
+    InputFocus.push(InputFocus.CHROME)
     topBar:draw()
+    InputFocus.pop()
 
     local hoverLift = HOVER_LIFT * handScale()
     if enemyBbox and not traveling and not entering

@@ -83,6 +83,41 @@ function M.run()
         t:eq("sem foco, o mouse é o mouse", NC.position(), nil)
         t:eq("glifo de teclado depois do teclado", (NC.intent("down", "keyboard") and NC.labelFor("confirm")), "ENTER")
 
+        for _, dev in ipairs({ "keyboard", "pad" }) do
+            NC._reset()
+            IF.clear()
+            local function frame(withScene)
+                IF.resetLayers()
+                if withScene then
+                    IF.push(IF.SCENE)
+                    NC.target("carta", 300, 600, 80, 120)
+                    IF.pop()
+                end
+                IF.push(IF.CHROME)
+                NC.target("ouro", 10, 5, 40, 30)
+                NC.target("deck", 110, 5, 40, 30)
+                IF.pop()
+                NC.beginFrame()
+            end
+            frame(false)
+            NC.intent("down", dev)
+            t:eq(dev .. ": só a barra na tela, o 'mouse' fica fora dela (balão do ouro, #2154)", NC.position(), IF.OFFSCREEN)
+            NC.intent("down", dev)
+            t:eq(dev .. ": seta para baixo não chama a barra", NC.position(), IF.OFFSCREEN)
+            frame(true)
+            t:eq(dev .. ": a carta aparece e leva o foco", NC.focused().key, "carta")
+            t:eq(dev .. ": 'mouse' na carta", NC.position(), 340)
+            NC.intent("up", dev)
+            t:eq(dev .. ": subir de propósito foca o ouro ou o vizinho da barra", NC.focused().layer, IF.CHROME)
+            t:truthy(dev .. ": e o 'mouse' vai junto (balão aparece)", (NC.position()) > 0)
+            NC._reset()
+            frame(false)
+            NC.intent("down", dev)
+            NC.intent("up", dev)
+            t:eq(dev .. ": só a barra, seta para cima foca o ouro", NC.focusKey(), "ouro")
+            t:eq(dev .. ": e o balão aparece", NC.position(), 30)
+        end
+
         t:truthy("telas com navegação própria não são tomadas",
             not NC.claimsInput("gameOver") and not NC.claimsInput("achievements")
             and NC.claimsInput("playing") and not NC.claimsInput("collection", true))

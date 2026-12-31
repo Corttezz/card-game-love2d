@@ -64,6 +64,7 @@ function QuadMesh:_grow(cap)
     self.v = ffi.cast(self.ctype, self.data:getFFIPointer())
     self.fp = ffi.cast("float*", self.data:getFFIPointer())
     self.bp = ffi.cast("uint8_t*", self.data:getFFIPointer())
+    self.up = ffi.cast("uint32_t*", self.data:getFFIPointer())
     if oldData then
         ffi.copy(self.v, oldData:getFFIPointer(), oldN * 4 * vs)
         oldData:release()
@@ -95,56 +96,63 @@ local function alloc(self)
 end
 QuadMesh.alloc = alloc
 
-local function put(fp, bp, vi, x, y, u, v, R, G, B, A)
-    local fo, bo = vi * 5, vi * 20 + 16
-    fp[fo], fp[fo + 1], fp[fo + 2], fp[fo + 3] = x, y, u, v
-    bp[bo], bp[bo + 1], bp[bo + 2], bp[bo + 3] = R, G, B, A
-end
-
 function QuadMesh:rect(x, y, w, h, u0, v0, u1, v1, r, g, b, a)
-    local i = alloc(self)
-    local fp, bp = self.fp, self.bp
-    local R, G, B, A = c8(r), c8(g), c8(b), c8(a)
+    local n = self.n
+    if n >= self.cap then self:_grow(self.cap * 2) end
+    self.n = n + 1
+    local fp, up, o = self.fp, self.up, n * 20
+    local K = floor(min(1, max(0, r)) * 255 + 0.5) + floor(min(1, max(0, g)) * 255 + 0.5) * 256
+        + floor(min(1, max(0, b)) * 255 + 0.5) * 65536 + floor(min(1, max(0, a)) * 255 + 0.5) * 16777216
     local x1, y1 = x + w, y + h
-    put(fp, bp, i, x, y, u0, v0, R, G, B, A)
-    put(fp, bp, i + 1, x, y1, u0, v1, R, G, B, A)
-    put(fp, bp, i + 2, x1, y, u1, v0, R, G, B, A)
-    put(fp, bp, i + 3, x1, y1, u1, v1, R, G, B, A)
+    fp[o], fp[o + 1], fp[o + 2], fp[o + 3], up[o + 4] = x, y, u0, v0, K
+    fp[o + 5], fp[o + 6], fp[o + 7], fp[o + 8], up[o + 9] = x, y1, u0, v1, K
+    fp[o + 10], fp[o + 11], fp[o + 12], fp[o + 13], up[o + 14] = x1, y, u1, v0, K
+    fp[o + 15], fp[o + 16], fp[o + 17], fp[o + 18], up[o + 19] = x1, y1, u1, v1, K
 end
 
 function QuadMesh:rectSkew(x, y, w, h, u0, u1, vL, vR, dvv, r, g, b, aL, aR)
-    local i = alloc(self)
-    local fp, bp = self.fp, self.bp
-    local R, G, B = c8(r), c8(g), c8(b)
-    local AL, AR = c8(aL), c8(aR)
+    local n = self.n
+    if n >= self.cap then self:_grow(self.cap * 2) end
+    self.n = n + 1
+    local fp, up, o = self.fp, self.up, n * 20
+    local C = floor(min(1, max(0, r)) * 255 + 0.5) + floor(min(1, max(0, g)) * 255 + 0.5) * 256
+        + floor(min(1, max(0, b)) * 255 + 0.5) * 65536
+    local KL = C + floor(min(1, max(0, aL)) * 255 + 0.5) * 16777216
+    local KR = C + floor(min(1, max(0, aR)) * 255 + 0.5) * 16777216
     local x1, y1 = x + w, y + h
-    put(fp, bp, i, x, y, u0, vL, R, G, B, AL)
-    put(fp, bp, i + 1, x, y1, u0, vL + dvv, R, G, B, AL)
-    put(fp, bp, i + 2, x1, y, u1, vR, R, G, B, AR)
-    put(fp, bp, i + 3, x1, y1, u1, vR + dvv, R, G, B, AR)
+    fp[o], fp[o + 1], fp[o + 2], fp[o + 3], up[o + 4] = x, y, u0, vL, KL
+    fp[o + 5], fp[o + 6], fp[o + 7], fp[o + 8], up[o + 9] = x, y1, u0, vL + dvv, KL
+    fp[o + 10], fp[o + 11], fp[o + 12], fp[o + 13], up[o + 14] = x1, y, u1, vR, KR
+    fp[o + 15], fp[o + 16], fp[o + 17], fp[o + 18], up[o + 19] = x1, y1, u1, vR + dvv, KR
 end
 
 function QuadMesh:quad(x1, y1, u1, v1, x2, y2, u2, v2, x3, y3, u3, v3, x4, y4, u4, v4, r, g, b, a)
-    local i = alloc(self)
-    local fp, bp = self.fp, self.bp
-    local R, G, B, A = c8(r), c8(g), c8(b), c8(a)
-    put(fp, bp, i, x1, y1, u1, v1, R, G, B, A)
-    put(fp, bp, i + 1, x2, y2, u2, v2, R, G, B, A)
-    put(fp, bp, i + 2, x3, y3, u3, v3, R, G, B, A)
-    put(fp, bp, i + 3, x4, y4, u4, v4, R, G, B, A)
+    local n = self.n
+    if n >= self.cap then self:_grow(self.cap * 2) end
+    self.n = n + 1
+    local fp, up, o = self.fp, self.up, n * 20
+    local K = floor(min(1, max(0, r)) * 255 + 0.5) + floor(min(1, max(0, g)) * 255 + 0.5) * 256
+        + floor(min(1, max(0, b)) * 255 + 0.5) * 65536 + floor(min(1, max(0, a)) * 255 + 0.5) * 16777216
+    fp[o], fp[o + 1], fp[o + 2], fp[o + 3], up[o + 4] = x1, y1, u1, v1, K
+    fp[o + 5], fp[o + 6], fp[o + 7], fp[o + 8], up[o + 9] = x2, y2, u2, v2, K
+    fp[o + 10], fp[o + 11], fp[o + 12], fp[o + 13], up[o + 14] = x3, y3, u3, v3, K
+    fp[o + 15], fp[o + 16], fp[o + 17], fp[o + 18], up[o + 19] = x4, y4, u4, v4, K
 end
 
 function QuadMesh:sprite(x, y, sx, sy, ox, oy, kx, qw, qh,
                          u0, v0, u1, v1, R, G, B, A)
-    local i = alloc(self)
-    local fp, bp = self.fp, self.bp
+    local n = self.n
+    if n >= self.cap then self:_grow(self.cap * 2) end
+    self.n = n + 1
+    local fp, up, o = self.fp, self.up, n * 20
+    local K = R + G * 256 + B * 65536 + A * 16777216
     local xl, xr = -ox * sx, (qw - ox) * sx
     local shT, shB = kx * sx * (-oy), kx * sx * (qh - oy)
     local yT, yB = y + sy * (-oy), y + sy * (qh - oy)
-    put(fp, bp, i, x + xl + shT, yT, u0, v0, R, G, B, A)
-    put(fp, bp, i + 1, x + xl + shB, yB, u0, v1, R, G, B, A)
-    put(fp, bp, i + 2, x + xr + shT, yT, u1, v0, R, G, B, A)
-    put(fp, bp, i + 3, x + xr + shB, yB, u1, v1, R, G, B, A)
+    fp[o], fp[o + 1], fp[o + 2], fp[o + 3], up[o + 4] = x + xl + shT, yT, u0, v0, K
+    fp[o + 5], fp[o + 6], fp[o + 7], fp[o + 8], up[o + 9] = x + xl + shB, yB, u0, v1, K
+    fp[o + 10], fp[o + 11], fp[o + 12], fp[o + 13], up[o + 14] = x + xr + shT, yT, u1, v0, K
+    fp[o + 15], fp[o + 16], fp[o + 17], fp[o + 18], up[o + 19] = x + xr + shB, yB, u1, v1, K
 end
 
 function QuadMesh:upload(from, to)

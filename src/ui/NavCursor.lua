@@ -125,11 +125,16 @@ local function current()
 end
 NavCursor.focused = function() return (current()) end
 
+local function idleChrome(t)
+    return not focusExplicit and t.layer == require("src.ui.InputFocus").CHROME
+end
+
 local function activate(dev)
     device = dev
     if not active then
         active = true
         focusKey = nil
+        focusExplicit = false
     end
 end
 
@@ -148,6 +153,10 @@ function NavCursor.position()
     if not active then return nil end
     local t = current()
     if not t then return nil end
+    if idleChrome(t) then
+        local off = require("src.ui.InputFocus").OFFSCREEN
+        return off, off
+    end
     return center(t)
 end
 
@@ -180,7 +189,12 @@ function NavCursor.move(dir)
     local t, list = current()
     if not t then return false end
     local d = DIRS[dir]
-    local n = neighbor(list, t, d[1], d[2])
+    local n
+    if idleChrome(t) then
+        if dir ~= "down" then n = t end
+    else
+        n = neighbor(list, t, d[1], d[2])
+    end
     if n then
         focusKey = n.key
         focusExplicit = true
@@ -254,7 +268,7 @@ function NavCursor.intent(it, dev)
         local t = current()
         if not t then return false end
         if not wasActive then return true end
-        if t.layer == require("src.ui.InputFocus").CHROME and not focusExplicit then
+        if idleChrome(t) then
             return true
         end
         return NavCursor.click(1)
@@ -367,7 +381,7 @@ function NavCursor.draw()
     local t = current()
     local k = require("src.ui.UiScale").k()
     local size = math.max(26, math.floor(22 * k))
-    if t then
+    if t and not idleChrome(t) then
         local MenuKit = require("src.ui.MenuKit")
         MenuKit.focusRing(t.x, t.y, t.w, t.h, love.timer.getTime(), math.floor(3 * k))
         local lw = math.max(size, math.floor(size * 0.55) * #labelFor("confirm") + 8)
@@ -385,6 +399,7 @@ end
 function NavCursor._reset()
     targets, prev, actions, prevActions = {}, {}, {}, {}
     active, device, focusKey, focusPt = false, "mouse", nil, nil
+    focusExplicit = false
     lastMouseX, lastMouseY = nil, nil
 end
 function NavCursor._targets() return eligible() end

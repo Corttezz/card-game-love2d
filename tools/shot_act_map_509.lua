@@ -41,7 +41,9 @@ function M.run()
         love.graphics.origin()
         local cheatWas = CheatMode.active
         if os.getenv("STORE_NOCHEAT") == "1" then CheatMode.active = false end
-        love.draw()
+        local g = api().game()
+        require("src.ui.NavCursor").deactivate()
+        require("tools.store_deck").during(g, g.runManager.currentRun.actNumber, love.draw)
         CheatMode.active = cheatWas
         love.graphics.setCanvas()
         love.graphics.present()
