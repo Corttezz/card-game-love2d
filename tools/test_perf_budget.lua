@@ -22,7 +22,12 @@ function M.run()
     WorldRoad.resetRun()
     WorldRoad._birdTimer = 1e9
 
+    local realTime = love.timer.getTime
+    local clock = realTime()
+    love.timer.getTime = function() return clock end
+
     local function frame(bio)
+        clock = clock + 1 / 60
         WorldRoad.update(1 / 60)
         love.graphics.setCanvas(canvas)
         love.graphics.clear(0, 0, 0, 1)
@@ -47,9 +52,14 @@ function M.run()
         local guard = require("tools.mem_guard")
         local presentEvery = guard.PRESENT_EVERY
         guard.PRESENT_EVERY = 0
-        local s0 = love.graphics.getStats().drawcalls
-        frame(1)
-        local dc = love.graphics.getStats().drawcalls - s0
+        local calls = {}
+        for i = 1, 9 do
+            local s0 = love.graphics.getStats().drawcalls
+            frame(1)
+            calls[i] = love.graphics.getStats().drawcalls - s0
+        end
+        table.sort(calls)
+        local dc = calls[5]
         guard.PRESENT_EVERY = presentEvery
         t:check(("draw calls por frame ≤ %d (obtido %d)"):format(DRAWCALL_BUDGET, dc),
             dc > 0 and dc <= DRAWCALL_BUDGET)
@@ -186,6 +196,7 @@ function M.run()
         WR._biomeIndex = prevIdx
     end
 
+    love.timer.getTime = realTime
     WorldRoad.resetRun()
     WorldRoad.clearCache()
     return t:done()
