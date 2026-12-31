@@ -67,6 +67,39 @@ function M.run()
     t:truthy("sprite bem a frente recebe menos", luma(frente, 384, 420) - luma(semLuz, 384, 420)
         < luma(lado, 384, 300) - 0.23 + 0.02)
 
+    local cut = love.image.newImageData(24, 60)
+    cut:mapPixel(function(x, y) return 1, 1, 1, (x + y) % 7 < 5 and 1 or 0 end)
+    local img2 = love.graphics.newImage(cut)
+    local rng = love.math.newRandomGenerator(77)
+    local crowd = {}
+    for i = 1, 60 do
+        crowd[i] = { rng:random(2) == 1 and img or img2, rng:random(160, 480), rng:random(250, 420),
+            (rng:random() - 0.5) * 0.3, rng:random(2) == 1 and 1 or -1, (rng:random() - 0.5) * 0.4 }
+    end
+    local function depthOf(batch)
+        SL.BATCH = batch
+        render(SL, lamp, function()
+            for _, c in ipairs(crowd) do
+                SL.sprite(c[1], nil, c[2], c[3], c[4], c[5], 1, c[1]:getWidth() / 2, c[1]:getHeight(), c[6])
+            end
+        end)
+        SL.BATCH = true
+        return SL._R.cDepth:newImageData(), SL.stats.batches
+    end
+    local solto, nSolto = depthOf(false)
+    local junto, nJunto = depthOf(true)
+    local dif, cheio = 0, 0
+    for y = 0, solto:getHeight() - 1 do
+        for x = 0, solto:getWidth() - 1 do
+            local r1, g1, b1, a1 = solto:getPixel(x, y)
+            local r2, g2, b2, a2 = junto:getPixel(x, y)
+            if a1 > 0 then cheio = cheio + 1 end
+            if r1 ~= r2 or g1 ~= g2 or b1 ~= b2 or a1 ~= a2 then dif = dif + 1 end
+        end
+    end
+    t:check(("juntar desenhos da mesma imagem nao muda um pixel (%d de %d)"):format(dif, cheio), dif == 0 and cheio > 1000)
+    t:check(("e reduz os grupos (%d -> %d)"):format(nSolto, nJunto), nJunto < nSolto)
+
     SL.on = false
     local desligado = render(SL, lamp)
     SL.on = true

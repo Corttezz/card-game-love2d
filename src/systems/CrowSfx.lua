@@ -109,8 +109,9 @@ function CrowSfx.play(moment, opts)
     local function fire()
         Sfx.playWithVariation(code, 1.0, spec.pitchVar or 0)
     end
-    if delay > 0 and _G.EventManager and _G.EventManager.after then
-        _G.EventManager.after(delay, fire)
+    if delay > 0 and _G.EventManager and _G.EventManager.addEvent then
+        _G.EventManager.addEvent({ trigger = "after", delay = delay, func = fire,
+                                  blocking = false, blockable = false })
     else
         fire()
     end

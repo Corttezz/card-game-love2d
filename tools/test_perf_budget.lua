@@ -23,7 +23,7 @@ function M.run()
     WorldRoad._birdTimer = 1e9
 
     local realTime = love.timer.getTime
-    local clock = realTime()
+    local clock = 50
     love.timer.getTime = function() return clock end
 
     local function frame(bio)
@@ -53,15 +53,21 @@ function M.run()
         local presentEvery = guard.PRESENT_EVERY
         guard.PRESENT_EVERY = 0
         local calls = {}
-        for i = 1, 9 do
+        local held = clock
+        for i = 1, 60 do
+            clock = i == 1 and 5184.1 or 50 + i * 133.7
+            frame(1)
             local s0 = love.graphics.getStats().drawcalls
             frame(1)
             calls[i] = love.graphics.getStats().drawcalls - s0
         end
         table.sort(calls)
-        local dc = calls[5]
+        local dc = calls[#calls]
+        clock = held
+        frame(1)
+        GrassField.resetStats()
         guard.PRESENT_EVERY = presentEvery
-        t:check(("draw calls por frame ≤ %d (obtido %d)"):format(DRAWCALL_BUDGET, dc),
+        t:check(("draw calls por frame ≤ %d no pior de 60 instantes (obtido %d)"):format(DRAWCALL_BUDGET, dc),
             dc > 0 and dc <= DRAWCALL_BUDGET)
         for _ = 1, 29 do frame(1) end
         local st = GrassField.stats

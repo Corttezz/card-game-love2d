@@ -263,6 +263,29 @@ function M.run()
     now = now - 50
     t:truthy("relogio que volta (suite com relogio falso) nao trava", CrowSfx.play("crowDive"))
 
+    local EM = require("engine.EventManager")
+    local keepQueues = EM.queues
+    EM.queues = { base = {}, ui = {} }
+    _G.EventManager = EM
+    CrowSfx.reset()
+    now = 3000
+    local heard = {}
+    EM.after(5, function() heard.card = now end)
+    local before = #audio.log
+    CrowSfx.attack(1, 4)
+    for _ = 1, 9 do
+        now = now + 1 / 30
+        EM.update(1 / 30)
+    end
+    t:eq("mergulho sai na hora mesmo com outra animacao na fila", #audio.log - before, 1)
+    t:falsy("...e a outra animacao segue no tempo dela", heard.card)
+    for _ = 1, 150 do
+        now = now + 1 / 30
+        EM.update(1 / 30)
+    end
+    t:truthy("...e termina normalmente", heard.card)
+    EM.queues = keepQueues
+
     _G.EventManager = savedEM
     _G.audioSystem = savedAudio
     CrowSfx.now = savedNow
