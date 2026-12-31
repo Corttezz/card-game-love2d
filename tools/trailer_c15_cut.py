@@ -3,7 +3,7 @@ import os
 from store_art import TITLE
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SRC = os.environ.get("TRAILER_SRC") or os.path.join(os.environ.get("APPDATA", ""), "LOVE", "card-game-trailer-2128", "trailer")
+SRC = os.environ.get("TRAILER_SRC") or os.path.join(os.environ.get("APPDATA", ""), "LOVE", "card-game-trailer-096", "trailer")
 BEATS = json.load(open(os.path.join(ROOT, "build", "trailer", "music", "boss-eclipse_queen_beats.json"), encoding="utf-8"))
 MUSIC = os.path.join(ROOT, "build", "trailer", "music", "boss-eclipse_queen.mp3")
 OFF = 54.58
@@ -223,14 +223,14 @@ REVEAL = at(Q, R0, b2(108.50), first(Q, "maidenStarFall"), t_fall, sfx_allow=BOS
 shifts = [f for f, c in events(Q) if c == "maidenPhaseShift"]
 P2 = seg(Q, TIMES[REVEAL][1], b2(111.90), 2437, sfx_allow=BOSS_SFX, sfx=0.8, ambient=0.6)
 # c15: quadros medidos sobre o video publicado (match.py): mesmo instante da luta em cada plano
-P3 = seg(Q, TIMES[P2][1], b2(115.94), 3087, sfx_allow=BOSS_SFX, sfx=1.3, ambient=0.6)
-P4 = seg(Q, TIMES[P3][1], b2(118.67), 3791, sfx_allow=BOSS_SFX, sfx=1.3, ambient=0.6)
+P3 = seg(Q, TIMES[P2][1], b2(115.94), 3144, sfx_allow=BOSS_SFX, sfx=1.3, ambient=0.6)
+P4 = seg(Q, TIMES[P3][1], b2(118.67), 3848, sfx_allow=BOSS_SFX, sfx=1.3, ambient=0.6)
 q_launch = first(Q, "buttonClick", after=first(Q, "lethal_ready", kind="mark"))
 # v7: the #462 build plays the lethal hit as a sword strike, not impactFire: first hit after the launch
 q_fire = impacts(Q, q_launch, q_launch + 120)[0]
 t_cut = b2(120.58)
 # last frame shown is the one before the impact: no damage number, no death, no dawn
-LETH = seg(Q, TIMES[P4][1], t_cut, 4688, sfx_allow=BOSS_SFX, sfx=1.4, ambient=0.5)
+LETH = seg(Q, TIMES[P4][1], t_cut, 4745, sfx_allow=BOSS_SFX, sfx=1.4, ambient=0.5)
 assert edl[LETH]["b"] <= q_fire and edl[LETH]["a"] < q_launch
 
 # ---------- 6. hard cut to black on the impact, BREAK THEM BACK. on the black, TITLE + WISHLIST, the TV switches off
