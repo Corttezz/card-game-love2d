@@ -4387,6 +4387,15 @@ local function drawRoad(g, x, w, camZ)
                     L[k] = ln
                 end
             end
+            local ck = fork.converge and i == fork.chosen and math.min(1, fork.converge.k or 0) or 0
+            if ck > 0 then
+                ck = ck * ck * (3 - 2 * ck)
+                for k = 1, nRows do
+                    VA[k] = VA[k] + (RV[k] - VA[k]) * ck
+                    SH[k] = SH[k] * (1 - ck)
+                    L[k] = L[k] + (RDV[k] - L[k]) * ck
+                end
+            end
         end
     end
 
